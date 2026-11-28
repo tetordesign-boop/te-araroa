@@ -294,7 +294,6 @@ const overview = `<section class="page overview">
 const fontDir = W + "node_modules/@fontsource-variable/";
 const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>
 @font-face { font-family: Archivo; src: url(file://${fontDir}archivo/files/archivo-latin-wdth-normal.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
-@font-face { font-family: Literata; src: url(file://${fontDir}literata/files/literata-latin-wght-normal.woff2) format("woff2"); font-weight: 200 900; }
 @page { size: 390px 844px; margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: ${C.night}; color: ${C.ink}; font-family: Archivo, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -313,7 +312,7 @@ small { font-size: .45em; font-weight: 600; margin-left: 2px; letter-spacing: 0;
 .cv-stats div { display: flex; flex-direction: column; }
 .cv-stats .v { white-space: nowrap; font-size: 25px; font-weight: 820; font-stretch: 112%; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .cv-stats .k { font-size: 10.5px; color: ${C.ink2}; }
-.cv-note { margin: 14px 0 0; font-family: Literata, serif; font-size: 11.5px; line-height: 1.5; color: ${C.ink2}; }
+.cv-note { margin: 14px 0 0; font-size: 11.5px; line-height: 1.5; color: ${C.ink2}; }
 /* overview */
 .ov-title { margin: 0; font-size: 26px; line-height: 1.05; font-weight: 820; font-stretch: 116%; letter-spacing: -0.025em; }
 .ov-sub { margin: 6px 0 10px; font-size: 12px; color: ${C.ink2}; }
@@ -321,7 +320,7 @@ small { font-size: .45em; font-weight: 600; margin-left: 2px; letter-spacing: 0;
 .gl { fill: ${C.ink}; font-size: 9px; font-weight: 650; } .gl--d { fill: ${C.ink2}; font-weight: 500; }
 .ov-legend { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 4px 0 0; font-size: 9.5px; color: ${C.ink3}; }
 .ov-legend i { display: inline-block; width: 10px; height: 7px; border-radius: 2px; margin-left: 6px; } .ov-legend i:first-child { margin-left: 0; }
-.ov-note { margin: 6px 0 4px; font-family: Literata, serif; font-size: 10.5px; line-height: 1.45; color: ${C.ink2}; }
+.ov-note { margin: 6px 0 4px; font-size: 10.5px; line-height: 1.45; color: ${C.ink2}; }
 .ov-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 10px; font-variant-numeric: tabular-nums; }
 .ov-table td { padding: 2.9px 0; border-bottom: 1px solid ${C.line}; white-space: nowrap; }
 .ov-table .n { color: ${C.ink3}; width: 18px; } .ov-table .t { max-width: 190px; overflow: hidden; text-overflow: ellipsis; font-weight: 560; }
@@ -333,7 +332,7 @@ small { font-size: .45em; font-weight: 600; margin-left: 2px; letter-spacing: 0;
 .st-n { color: ${C.glacier}; font-weight: 700; } .st-n span { color: ${C.ink3}; font-weight: 500; }
 .st-km { color: ${C.ink3}; font-variant-numeric: tabular-nums; }
 .st-title { margin: 6px 0 0; font-size: 27px; line-height: 1.04; font-weight: 820; font-stretch: 114%; letter-spacing: -0.025em; }
-.st-track { margin: 4px 0 0; font-family: Literata, serif; font-style: italic; font-size: 12.5px; color: ${C.ink2}; }
+.st-track { margin: 4px 0 0; font-size: 12.5px; color: ${C.ink2}; }
 .st-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 12px; }
 .st-stats div { background: ${C.card}; border-radius: 11px; padding: 7px 8px 8px; display: flex; flex-direction: column; box-shadow: inset 0 0 0 1px ${C.line}; }
 .st-stats .k { font-size: 9.5px; color: ${C.ink3}; }
@@ -355,7 +354,7 @@ small { font-size: .45em; font-weight: 600; margin-left: 2px; letter-spacing: 0;
 .sn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sc { flex: none; color: ${C.ink3}; font-size: 9px; }
 .sleep .more { color: ${C.ink3}; font-style: italic; column-span: all; }
-.notes { margin: 0; padding: 0 0 0 14px; font-family: Literata, serif; font-size: 11.8px; line-height: 1.48; color: ${C.ink}; }
+.notes { margin: 0; padding: 0 0 0 14px; font-size: 11.8px; line-height: 1.48; color: ${C.ink}; }
 .notes li { margin: 0 0 5px; } .notes li::marker { color: ${C.marker}; }
 </style></head><body>${cover}${overview}${STAGES.map(stagePage).join("")}</body></html>`;
 
