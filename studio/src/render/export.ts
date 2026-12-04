@@ -1,0 +1,196 @@
+// The final file, made on the phone: every frame drawn at 1080×1920 (render/draw.ts), the sound mixed (the rushs'
+// own sound under Ewan's song), encoded with the phone's video encoder into an MP4 that Instagram, TikTok and Photos
+// read as is.
+
+import { decodeAudio } from "../media/music";
+import { mediabunny, openInput } from "../media/probe";
+import { loadFile } from "../db";
+import { editLength, timeline } from "../brain/montage";
+import type { Project, Style } from "../types";
+import { drawPicture, drawTexts, fontsReady, OUT_H, OUT_W } from "./draw";
+
+export const FPS = 30;
+const SAMPLE_RATE = 48000;
+
+export interface ExportProgress { stage: "son" | "image" | "fin"; done: number }
+
+export class ExportCanceled extends Error {}
+
+/** Which codecs this phone can write (H.264 + AAC on an iPhone). */
+export async function pickCodecs() {
+  const mb = await mediabunny();
+  const video = await mb.getFirstEncodableVideoCodec(["avc", "hevc", "vp9", "av1"], { width: OUT_W, height: OUT_H });
+  if (!video) throw new Error("Ce téléphone ne sait pas encoder de vidéo dans le navigateur (iOS 26 ou plus est nécessaire)");
+  let audio: "aac" | "opus" | null = null;
+  if (await mb.canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: SAMPLE_RATE })) audio = "aac";
+  else {
+    try {
+      const { registerAacEncoder } = await import("@mediabunny/aac-encoder");
+      registerAacEncoder();
+      if (await mb.canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: SAMPLE_RATE })) audio = "aac";
+    } catch { /* below */ }
+    if (!audio && (await mb.canEncodeAudio("opus", { numberOfChannels: 2, sampleRate: SAMPLE_RATE }))) audio = "opus";
+  }
+  return { video, audio };
+}
+
+/** The whole soundtrack, mixed offline: Ewan's song (from where it was set to start) and each shot's own sound. */
+export async function mixSound(project: Project, signal?: AbortSignal): Promise<AudioBuffer | null> {
+  const mb = await mediabunny();
+  const length = editLength(project.edit);
+  const frames = Math.max(1, Math.ceil(length * SAMPLE_RATE));
+  const ctx = new OfflineAudioContext(2, frames, SAMPLE_RATE);
+  let anything = false;
+
+  const music = project.music;
+  if (music && project.edit.musicVolume > 0) {
+    const buf = await decodeAudio(await loadFile(music.fileKey), SAMPLE_RATE);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    const v = project.edit.musicVolume;
+    g.gain.setValueAtTime(0, 0);
+    g.gain.linearRampToValueAtTime(v, 0.04);
+    g.gain.setValueAtTime(v, Math.max(0.05, length - 0.8));
+    g.gain.linearRampToValueAtTime(0, length);
+    src.connect(g).connect(ctx.destination);
+    src.start(0, Math.max(0, music.start));
+    anything = true;
+  }
+
+  if (project.edit.clipVolume > 0) {
+    const bus = ctx.createGain();
+    bus.gain.value = project.edit.clipVolume;
+    bus.connect(ctx.destination);
+    const byRush = new Map(project.rushes.map((r) => [r.id, r]));
+    for (const { seg, start, end } of timeline(project.edit)) {
+      if (signal?.aborted) throw new ExportCanceled();
+      const rush = byRush.get(seg.rushId);
+      if (!rush?.hasAudio) continue;
+      const input = await openInput(await loadFile(rush.fileKey));
+      try {
+        const track = await input.getPrimaryAudioTrack();
+        if (!track || !(await track.canDecode())) continue;
+        // a few milliseconds of fade at each cut, so cuts don't click
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, start);
+        g.gain.linearRampToValueAtTime(1, start + 0.012);
+        g.gain.setValueAtTime(1, Math.max(start + 0.013, end - 0.012));
+        g.gain.linearRampToValueAtTime(0, end);
+        g.connect(bus);
+        const sink = new mb.AudioBufferSink(track);
+        for await (const { buffer, timestamp } of sink.buffers(Math.max(0, seg.in - 0.05), seg.out)) {
+          const at = start + (timestamp - seg.in);
+          const src = ctx.createBufferSource();
+          src.buffer = buffer;
+          src.connect(g);
+          if (at >= end) continue;
+          if (at < start) {
+            const skip = start - at;
+            if (skip >= buffer.duration) continue;
+            src.start(start, skip);
+          } else {
+            src.start(at);
+          }
+          src.stop(end);
+          anything = true;
+        }
+      } finally {
+        input.dispose();
+      }
+    }
+  }
+  return anything ? await ctx.startRendering() : null;
+}
+
+export async function exportVideo(project: Project, style: Style, onProgress: (p: ExportProgress) => void, signal?: AbortSignal): Promise<Blob> {
+  const mb = await mediabunny();
+  const { video: vcodec, audio: acodec } = await pickCodecs();
+  await fontsReady(style);
+  const length = editLength(project.edit);
+  if (length <= 0) throw new Error("Le montage est vide");
+
+  const canvas = document.createElement("canvas");
+  canvas.width = OUT_W;
+  canvas.height = OUT_H;
+  const ctx = canvas.getContext("2d", { alpha: false })!;
+
+  const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
+  const videoSource = new mb.CanvasSource(canvas, { codec: vcodec, bitrate: 10_000_000, keyFrameInterval: 2 });
+  output.addVideoTrack(videoSource, { frameRate: FPS });
+  onProgress({ stage: "son", done: 0 });
+  const sound = acodec ? await mixSound(project, signal) : null;
+  const audioSource = sound && acodec ? new mb.AudioBufferSource({ codec: acodec, bitrate: 192_000 }) : null;
+  if (audioSource) output.addAudioTrack(audioSource);
+  const abort = () => { void output.cancel(); };
+  signal?.addEventListener("abort", abort);
+  try {
+    await output.start();
+    if (audioSource && sound) {
+      await audioSource.add(sound);
+      audioSource.close();
+    }
+
+    const byRush = new Map(project.rushes.map((r) => [r.id, r]));
+    const total = Math.max(1, Math.round(length * FPS));
+    let frame = 0;
+    const tl = timeline(project.edit);
+    for (const { seg, start, end } of tl) {
+      const rush = byRush.get(seg.rushId);
+      const first = Math.round(start * FPS);
+      const last = Math.min(total, Math.round(end * FPS));
+      if (last <= first) continue;
+      const times: number[] = [];
+      for (let f = first; f < last; f++) times.push(Math.max(0, seg.in + (f / FPS - start)));
+      let input: Awaited<ReturnType<typeof openInput>> | null = null;
+      try {
+        let frames: AsyncIterable<{ canvas: HTMLCanvasElement | OffscreenCanvas } | null> | null = null;
+        if (rush) {
+          input = await openInput(await loadFile(rush.fileKey));
+          const track = await input.getPrimaryVideoTrack();
+          if (track) {
+            const srcH = await track.getDisplayHeight();
+            const maxZoom = Math.max(seg.zoomFrom, seg.zoomTo) * (seg.enter === "punch" ? 1.15 : 1);
+            const height = Math.min(srcH, Math.ceil(OUT_H * maxZoom * 1.05));
+            frames = new mb.CanvasSink(track, { height, poolSize: 3 }).canvasesAtTimestamps(times);
+          }
+        }
+        let held: { image: CanvasImageSource; w: number; h: number } | null = null;
+        let k = 0;
+        const draw = async (src: typeof held) => {
+          const f = first + k;
+          const t = f / FPS;
+          drawPicture(ctx, OUT_W, OUT_H, src, seg, t - start, end - start, style);
+          drawTexts(ctx, OUT_W, OUT_H, project.edit.texts, t, style);
+          await videoSource.add(t, 1 / FPS);
+          frame++;
+          k++;
+          if (frame % 6 === 0) onProgress({ stage: "image", done: frame / total });
+          if (signal?.aborted) throw new ExportCanceled();
+        };
+        if (frames) {
+          for await (const wc of frames) {
+            if (wc) held = { image: wc.canvas as CanvasImageSource, w: wc.canvas.width, h: wc.canvas.height };
+            await draw(held);
+            if (k >= times.length) break;
+          }
+        }
+        while (k < times.length) await draw(held); // a rush that ended early: its last image holds
+      } finally {
+        input?.dispose();
+      }
+    }
+    videoSource.close();
+    onProgress({ stage: "fin", done: 1 });
+    await output.finalize();
+    const buffer = (output.target as InstanceType<typeof mb.BufferTarget>).buffer;
+    if (!buffer) throw new Error("Le fichier n'a pas été écrit");
+    return new Blob([buffer], { type: "video/mp4" });
+  } catch (e) {
+    if (signal?.aborted) throw new ExportCanceled("Export annulé");
+    await output.cancel().catch(() => {});
+    throw e;
+  } finally {
+    signal?.removeEventListener("abort", abort);
+  }
+}

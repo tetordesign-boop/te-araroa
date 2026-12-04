@@ -1,0 +1,221 @@
+// The app's state: the projects, the current style ("Ma patte") and its history, and what the screen shows.
+// Every change to a project is saved on the phone a moment later.
+
+import { computed, signal } from "@preact/signals";
+import { buildMontage, chooseMusicStart, uid } from "./brain/montage";
+import { db, deleteFile, deleteProject, loadFile, loadProjects, loadStyles, saveFile, saveProject, saveStyle } from "./db";
+import { probeRush } from "./media/probe";
+import { readMusic } from "./media/music";
+import { DEFAULT_STYLE, normalizeStyle, trekDay } from "./style";
+import type { Edit, Music, Project, Rush, Style } from "./types";
+
+export const projects = signal<Project[]>([]);
+export const styles = signal<Style[]>([DEFAULT_STYLE]);
+export const style = computed(() => styles.value.reduce((a, b) => (b.version > a.version ? b : a), styles.value[0] ?? DEFAULT_STYLE));
+/** a style being tried in the style screen, not saved yet */
+export const draftStyle = signal<Style | null>(null);
+export const activeStyle = computed(() => draftStyle.value ?? style.value);
+
+export type Screen = { name: "home" } | { name: "project"; id: string } | { name: "style" };
+export const screen = signal<Screen>({ name: "home" });
+export const toast = signal<string>("");
+export const busy = signal<{ label: string; progress: number } | null>(null);
+
+let toastTimer = 0;
+export function say(msg: string, ms = 2600) {
+  toast.value = msg;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { if (toast.value === msg) toast.value = ""; }, ms);
+}
+
+export async function boot() {
+  try {
+    const [ps, ss] = await Promise.all([loadProjects(), loadStyles()]);
+    projects.value = ps.sort((a, b) => b.updatedAt - a.updatedAt);
+    if (ss.length) styles.value = ss.map(normalizeStyle).sort((a, b) => a.version - b.version);
+    else await saveStyle({ ...DEFAULT_STYLE, updatedAt: Date.now() });
+  } catch (e) {
+    say(`Impossible d'ouvrir la base du téléphone : ${(e as Error).message}`, 6000);
+  }
+  // ask the browser to keep the rushs even when the phone runs low on space
+  navigator.storage?.persist?.().catch(() => {});
+  const hash = location.hash.slice(1);
+  if (hash.startsWith("p/") && projects.value.some((p) => p.id === hash.slice(2))) screen.value = { name: "project", id: hash.slice(2) };
+  else if (hash === "style") screen.value = { name: "style" };
+}
+
+export function go(s: Screen) {
+  screen.value = s;
+  const h = s.name === "project" ? `#p/${s.id}` : s.name === "style" ? "#style" : "";
+  if (location.hash !== h) history.pushState(null, "", h || location.pathname);
+}
+window.addEventListener("popstate", () => {
+  const hash = location.hash.slice(1);
+  if (hash.startsWith("p/")) screen.value = { name: "project", id: hash.slice(2) };
+  else if (hash === "style") screen.value = { name: "style" };
+  else screen.value = { name: "home" };
+});
+
+export const current = computed(() => {
+  const s = screen.value;
+  return s.name === "project" ? projects.value.find((p) => p.id === s.id) ?? null : null;
+});
+
+const saveTimers = new Map<string, number>();
+/** Change a project; saved on the phone half a second later (one write for a burst of changes). */
+export function update(id: string, change: (p: Project) => Project | void) {
+  const list = projects.value;
+  const i = list.findIndex((p) => p.id === id);
+  if (i < 0) return;
+  const copy: Project = structuredClone(list[i]);
+  const next = change(copy) ?? copy;
+  next.updatedAt = Date.now();
+  const out = [...list];
+  out[i] = next;
+  projects.value = out;
+  clearTimeout(saveTimers.get(id));
+  saveTimers.set(id, window.setTimeout(() => { saveProject(next).catch((e) => say(`Pas enregistré : ${(e as Error).message}`, 5000)); }, 500));
+}
+
+export function newProject(): Project {
+  const now = new Date();
+  const p: Project = {
+    id: uid(),
+    name: `Montage du ${now.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    target: 30,
+    pace: "normal",
+    rushes: [],
+    edit: { segments: [], texts: [], clipVolume: 1, musicVolume: 0.9 },
+    styleVersion: style.value.version,
+    day: trekDay(now),
+  };
+  projects.value = [p, ...projects.value];
+  void saveProject(p);
+  return p;
+}
+
+export async function removeProject(id: string) {
+  const p = projects.value.find((x) => x.id === id);
+  if (!p) return;
+  projects.value = projects.value.filter((x) => x.id !== id);
+  await deleteProject(id);
+  for (const r of p.rushes) await deleteFile(r.fileKey);
+  if (p.music) await deleteFile(p.music.fileKey);
+}
+
+/** Rushs from Photos: copied on the phone, measured, then the montage is (re)built. */
+export async function addRushes(id: string, files: File[]) {
+  const added: Rush[] = [];
+  const errors: string[] = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    const label = files.length > 1 ? `Rush ${i + 1}/${files.length}` : "Rush";
+    try {
+      busy.value = { label: `${label} : copie sur le téléphone`, progress: i / files.length };
+      const key = `rush-${uid()}`;
+      await saveFile(key, f);
+      const blob = await loadFile(key);
+      busy.value = { label: `${label} : analyse des images et du son`, progress: i / files.length };
+      const info = await probeRush(blob, f.name, f.lastModified || Date.now(), (x) => {
+        busy.value = { label: `${label} : analyse des images et du son`, progress: (i + x) / files.length };
+      });
+      added.push({ ...info, fileKey: key });
+    } catch (e) {
+      errors.push((e as Error).message || f.name);
+    }
+  }
+  busy.value = null;
+  if (added.length) {
+    update(id, (p) => {
+      p.rushes = [...p.rushes, ...added];
+      p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts });
+      p.styleVersion = style.value.version;
+    });
+    say(added.length > 1 ? `${added.length} rushs ajoutés, montage refait` : "Rush ajouté, montage refait");
+  }
+  if (errors.length) say(errors.join(" · "), 7000);
+}
+
+export async function removeRush(id: string, rushId: string) {
+  const p = projects.value.find((x) => x.id === id);
+  const r = p?.rushes.find((x) => x.id === rushId);
+  if (!p || !r) return;
+  update(id, (q) => {
+    q.rushes = q.rushes.filter((x) => x.id !== rushId);
+    q.edit.segments = q.edit.segments.filter((s) => s.rushId !== rushId);
+  });
+  await deleteFile(r.fileKey);
+}
+
+export async function setMusic(id: string, file: File) {
+  try {
+    busy.value = { label: "Musique : lecture et recherche du tempo", progress: 0.3 };
+    const key = `music-${uid()}`;
+    await saveFile(key, file);
+    const music = await readMusic(await loadFile(key), file.name.replace(/\.[^.]+$/, ""), key);
+    const old = projects.value.find((p) => p.id === id)?.music;
+    update(id, (p) => {
+      music.start = chooseMusicStart(music, p.target);
+      p.music = music;
+      p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts });
+    });
+    if (old) await deleteFile(old.fileKey);
+    say(`Tempo trouvé : ${Math.round(music.bpm)} BPM · coupes calées dessus`);
+  } catch (e) {
+    say(`Musique illisible : ${(e as Error).message}`, 6000);
+  } finally {
+    busy.value = null;
+  }
+}
+
+export async function removeMusic(id: string) {
+  const p = projects.value.find((x) => x.id === id);
+  if (!p?.music) return;
+  const key = p.music.fileKey;
+  update(id, (q) => {
+    q.music = undefined;
+    q.edit = buildMontage(q, style.value, { keepTexts: q.edit.texts });
+  });
+  await deleteFile(key);
+}
+
+export function rebuild(id: string, variant = 0) {
+  update(id, (p) => {
+    p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts, variant });
+    p.styleVersion = style.value.version;
+  });
+}
+
+export function setMusicFields(id: string, change: Partial<Music>, rebuildAfter = true) {
+  update(id, (p) => {
+    if (!p.music) return;
+    p.music = { ...p.music, ...change };
+    if (rebuildAfter) p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts });
+  });
+}
+
+export function setEdit(id: string, change: (e: Edit) => void) {
+  update(id, (p) => { change(p.edit); });
+}
+
+/** A new version of "Ma patte" (the old ones stay in the history). */
+export async function saveNewStyle(s: Style, note: string) {
+  const next: Style = { ...normalizeStyle(s), version: style.value.version + 1, note: note.trim() || "Retouches", updatedAt: Date.now() };
+  await saveStyle(next);
+  styles.value = [...styles.value, next];
+  draftStyle.value = null;
+  say(`Ma patte v${next.version} enregistrée`);
+  return next;
+}
+
+export async function restoreStyle(version: number) {
+  const s = styles.value.find((x) => x.version === version);
+  if (s) await saveNewStyle(s, `Retour à la v${version}`);
+}
+
+export async function clearAll() {
+  for (const p of projects.value) await removeProject(p.id);
+  await db.keys("files").then((keys) => Promise.all(keys.map((k) => deleteFile(String(k)))));
+}

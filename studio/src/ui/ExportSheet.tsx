@@ -1,0 +1,74 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { shareFile } from "../claude";
+import { ExportCanceled, exportVideo, type ExportProgress } from "../render/export";
+import { say, style } from "../store";
+import type { Project } from "../types";
+import { Icon } from "./bits";
+
+export function ExportSheet({ project, onClose }: { project: Project; onClose: () => void }) {
+  const [p, setP] = useState<ExportProgress>({ stage: "son", done: 0 });
+  const [file, setFile] = useState<File | null>(null);
+  const [url, setUrl] = useState<string>("");
+  const [error, setError] = useState<string>("");
+  const abort = useRef<AbortController | null>(null);
+  const started = useRef(performance.now());
+
+  useEffect(() => {
+    const ac = new AbortController();
+    abort.current = ac;
+    // keep the screen awake while the phone works (iOS 16.4+)
+    let lock: { release: () => Promise<void> } | null = null;
+    (navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request("screen").then((l) => { lock = l; }).catch(() => {});
+    exportVideo(project, style.value, setP, ac.signal)
+      .then((blob) => {
+        const day = new Date().toISOString().slice(0, 10);
+        const name = `${project.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "rushs"}-${day}.mp4`;
+        const f = new File([blob], name, { type: "video/mp4" });
+        setFile(f);
+        setUrl(URL.createObjectURL(f));
+      })
+      .catch((e) => { if (!(e instanceof ExportCanceled)) setError((e as Error).message || String(e)); })
+      .finally(() => { void lock?.release().catch(() => {}); });
+    return () => { ac.abort(); };
+  }, []);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+
+  const pct = Math.round((p.stage === "son" ? 0.03 : p.stage === "fin" ? 0.99 : 0.03 + 0.95 * p.done) * 100);
+  const elapsed = (performance.now() - started.current) / 1000;
+  const eta = p.stage === "image" && p.done > 0.05 ? Math.max(0, Math.round((elapsed / p.done) * (1 - p.done))) : null;
+
+  return (
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Export">
+      <div class="sheet__card">
+        {!file && !error && (
+          <>
+            <h2>Export en cours</h2>
+            <p class="muted">{p.stage === "son" ? "Mixage du son…" : p.stage === "fin" ? "Écriture du fichier…" : `Images : ${pct} %${eta !== null ? ` · encore ~${eta} s` : ""}`}</p>
+            <div class="bar"><div class="bar__fill" style={{ transform: `scaleX(${Math.max(0.03, pct / 100)})` }} /></div>
+            <p class="hint">Garde l'app ouverte pendant l'export : tout est calculé sur ton téléphone.</p>
+            <button type="button" class="btn" onClick={() => { abort.current?.abort(); onClose(); }}>Annuler</button>
+          </>
+        )}
+        {error && (
+          <>
+            <h2>L'export n'a pas marché</h2>
+            <p class="error">{error}</p>
+            <button type="button" class="btn" onClick={onClose}>Fermer</button>
+          </>
+        )}
+        {file && (
+          <>
+            <h2>C'est prêt</h2>
+            <video class="sheet__video" src={url} controls playsInline />
+            <p class="muted small">{(file.size / 1e6).toFixed(1).replace(".", ",")} Mo · 1080×1920 · 30 i/s</p>
+            <button type="button" class="btn btn--primary" onClick={() => void shareFile(file, project.name).then((r) => { if (r === "downloaded") say("Vidéo téléchargée"); })}>
+              <Icon name="share" size={18} />Enregistrer ou partager
+            </button>
+            <p class="hint">« Enregistrer la vidéo » la met dans Photos. Ensuite, ouvre-la dans Instagram ou Edits pour ajouter un son tendance.</p>
+            <button type="button" class="btn" onClick={onClose}>Fermer</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

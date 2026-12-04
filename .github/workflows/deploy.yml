@@ -3,7 +3,7 @@ name: Mise en ligne du site
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/deploy.yml"]
+    paths: ["web/**", "studio/**", ".github/workflows/deploy.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -19,7 +19,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            web/package-lock.json
+            studio/package-lock.json
       - name: Install
         working-directory: web
         run: npm ci
@@ -31,6 +33,15 @@ jobs:
           if [ "$REPO" = "$OWNER.github.io" ]; then export SITE_URL="https://$OWNER.github.io/"; else export SITE_URL="https://$OWNER.github.io/$REPO/"; fi
           echo "SITE_URL=$SITE_URL"
           npm run build
+      # Rushs, the video editor (its own app, its own service worker), published under studio/
+      - name: Build Rushs
+        working-directory: studio
+        run: |
+          npm ci
+          npm test
+          npm run build
+          rm -rf ../web/dist/studio
+          cp -r dist ../web/dist/studio
       - name: Publish to gh-pages
         working-directory: web/dist
         run: |

@@ -149,6 +149,8 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || req.headers.has("range")) return;
   const url = new URL(req.url);
+  // Rushs (the video editor under studio/) is its own app with its own worker: nothing of it goes through here
+  if (url.origin === self.location.origin && url.pathname.startsWith(new URL("studio/", SCOPE).pathname)) return;
 
   if (req.mode === "navigate" && url.origin === self.location.origin) {
     event.respondWith(navigate(event));
