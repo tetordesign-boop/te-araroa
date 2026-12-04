@@ -147,6 +147,23 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "p-d-shelf-open", ctx: desktop(false), url: "#/journal", plain: 14000, act: seq(toShelf, wait(1500), tap(".gf-hit"), wait(2600)) },
   { id: "p-m-about", ctx: mobile(false), url: "#/apropos", plain: 14000, act: seq((p) => p.evaluate(() => { const b = document.querySelector(".sheet__body"); if (b) b.scrollTop = b.scrollHeight; }), wait(1200)), probe: "(document.querySelector('.logo-note') ? 'logo section still there' : 'no logo section') + ' | ' + document.querySelector('.brand__title')?.innerText" },
   { id: "p-m-voyage", ctx: mobile(false), url: "#/voyage", plain: 10000, probe: "document.querySelector('.tun')?.innerText" },
+  // Rushs, the video editor (studio/): two small rushs imported, the automatic montage, then a full export on the
+  // device (H.264 + AAC through WebCodecs, the AAC encoder's WebAssembly worker under the page's security policy)
+  // (no probes here: the editor's security policy forbids the eval they use; what it says is read with locators)
+  { id: "r-studio-home", ctx: mobile(true), url: "studio/", plain: 4000, act: async (p) => { console.log("  r-studio-home SAYS", await p.locator(".brand").innerText().catch(() => "no brand")); } },
+  { id: "r-studio-export", ctx: mobile(true), url: "studio/", plain: 3000, act: async (p) => {
+    p.on("dialog", (d) => d.accept());
+    await p.getByRole("button", { name: "Nouveau montage" }).click();
+    const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname;
+    await p.locator(".stage__empty input[type=file]").setInputFiles([fx("rush-a.mp4"), fx("rush-b.mp4")]);
+    await p.waitForSelector(".strip__seg", { timeout: 120000 });
+    await p.waitForSelector(".busy", { state: "detached", timeout: 120000 });
+    await p.getByRole("button", { name: "Exporter" }).click();
+    await p.getByText("C'est prêt").or(p.getByText("L'export n'a pas marché")).waitFor({ timeout: 300000 });
+    await p.waitForTimeout(800);
+    const said = await p.locator(".sheet__card .muted.small, .sheet__card .error").first().innerText().catch(() => "no result");
+    console.log("  r-studio-export SAYS", said, "|", await p.locator(".strip__seg").count(), "shots");
+  } },
   // the database as visitors reach it: each request's status, and the live feed's channel joined
   { id: "p-m-data", ctx: mobile(false), url: "", plain: 3000, act: watchData, probe: "window.__qa" },
 ];
