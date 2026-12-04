@@ -1,0 +1,379 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { editLength, swapMoment, timeline, uid } from "../brain/montage";
+import { tapTempo } from "../brain/beats";
+import { chooseMusicStart } from "../brain/montage";
+import { readImport, makePack, packFile, shareFile } from "../claude";
+import { Player, PREVIEW_H, PREVIEW_W } from "../render/player";
+import { addRushes, go, rebuild, removeMusic, removeProject, removeRush, say, saveNewStyle, setEdit, setMusic, setMusicFields, style, update } from "../store";
+import type { Pace, Project, TextAnim, TextLayer, Transition } from "../types";
+import { Field, fmt, fmt1, Icon, Seg, Slider } from "./bits";
+import { ExportSheet } from "./ExportSheet";
+
+type Tab = "montage" | "textes" | "son" | "rushs" | "reglages";
+
+export function ProjectView({ project }: { project: Project }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const playerRef = useRef<Player | null>(null);
+  const [t, setT] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [tab, setTab] = useState<Tab>("montage");
+  const [selSeg, setSelSeg] = useState<string | null>(null);
+  const [selText, setSelText] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [variant, setVariant] = useState(0);
+  const [built, setBuilt] = useState(0);
+  const st = style.value;
+  const length = editLength(project.edit);
+  const tl = timeline(project.edit);
+
+  useEffect(() => {
+    const p = new Player(canvasRef.current!);
+    p.onTime = setT;
+    p.onPlaying = setPlaying;
+    playerRef.current = p;
+    return () => { p.destroy(); playerRef.current = null; };
+  }, []);
+  useEffect(() => { void playerRef.current?.setProject(project, st); }, [project, st]);
+
+  const player = () => playerRef.current!;
+  const seek = (time: number) => { player().pause(); void player().seek(time); };
+
+  // ---- dragging a text on the preview
+  const drag = useRef<{ id: string; dx: number; dy: number; moved: boolean } | null>(null);
+  const toCanvas = (e: PointerEvent) => {
+    const r = canvasRef.current!.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * PREVIEW_W, y: ((e.clientY - r.top) / r.height) * PREVIEW_H };
+  };
+  const onDown = (e: PointerEvent) => {
+    const p = toCanvas(e);
+    const hit = [...player().boxes].reverse().find((b) => p.x >= b.x - 20 && p.x <= b.x + b.w + 20 && p.y >= b.y - 20 && p.y <= b.y + b.h + 20);
+    if (!hit) return;
+    const layer = project.edit.texts.find((x) => x.id === hit.id);
+    if (!layer) return;
+    player().pause();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    drag.current = { id: hit.id, dx: p.x - layer.x * PREVIEW_W, dy: p.y - layer.y * PREVIEW_H, moved: false };
+    setSelText(hit.id);
+    setTab("textes");
+  };
+  const onMove = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const p = toCanvas(e);
+    const x = Math.min(0.95, Math.max(0.05, (p.x - d.dx) / PREVIEW_W));
+    const y = Math.min(0.96, Math.max(0.04, (p.y - d.dy) / PREVIEW_H));
+    d.moved = true;
+    // live on the canvas, saved when the finger lifts
+    const layer = project.edit.texts.find((l) => l.id === d.id);
+    if (layer) { layer.x = x; layer.y = y; player().redraw(); }
+  };
+  const onUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) { if (playing) player().pause(); else void player().play(); return; }
+    const layer = project.edit.texts.find((l) => l.id === d.id);
+    if (d.moved && layer) {
+      const { x, y } = layer;
+      setEdit(project.id, (ed) => { const l = ed.texts.find((q) => q.id === d.id); if (l) { l.x = Math.round(x * 1000) / 1000; l.y = Math.round(y * 1000) / 1000; } });
+    }
+  };
+
+  const seg = project.edit.segments.find((s) => s.id === selSeg) ?? null;
+  const segIndex = seg ? project.edit.segments.indexOf(seg) : -1;
+  const text = project.edit.texts.find((x) => x.id === selText) ?? null;
+  const beat = project.music ? 60 / project.music.bpm : 0;
+
+  const editSeg = (change: (s: NonNullable<typeof seg>) => void) => setEdit(project.id, (ed) => { const s = ed.segments.find((x) => x.id === selSeg); if (s) change(s); });
+  const editText = (change: (l: TextLayer) => void) => setEdit(project.id, (ed) => { const l = ed.texts.find((x) => x.id === selText); if (l) change(l); });
+  const rush = (id: string) => project.rushes.find((r) => r.id === id);
+  const thumbFor = (rushId: string, at: number) => {
+    const r = rush(rushId);
+    if (!r?.thumbs.length) return undefined;
+    const i = Math.min(r.thumbs.length - 1, Math.max(0, Math.round((at / r.duration) * (r.thumbs.length - 1))));
+    return r.thumbs[i];
+  };
+
+  const addFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    player().pause();
+    await addRushes(project.id, [...files]);
+    setBuilt((b) => b + 1);
+  };
+
+  return (
+    <div class="project">
+      <header class="bar-top">
+        <button type="button" class="iconbtn" aria-label="Retour" onClick={() => go({ name: "home" })}><Icon name="back" /></button>
+        <input class="title-input" value={project.name} aria-label="Nom du montage" onChange={(e) => update(project.id, (p) => { p.name = (e.target as HTMLInputElement).value.trim() || p.name; })} />
+        <button type="button" class="pill pill--accent" disabled={!project.edit.segments.length} onClick={() => { player().pause(); setExporting(true); }}>
+          <Icon name="share" size={18} />Exporter
+        </button>
+      </header>
+
+      <section class="stage">
+        <div class="stage__frame">
+          <canvas ref={canvasRef} class="stage__canvas" onPointerDown={onDown as never} onPointerMove={onMove as never} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; }} />
+          {!project.rushes.length && (
+            <label class="stage__empty">
+              <input type="file" accept="video/*" multiple hidden onChange={(e) => void addFiles((e.target as HTMLInputElement).files)} />
+              <Icon name="plus" size={30} />
+              <strong>Ajouter mes rushs</strong>
+              <span>Choisis tes vidéos dans Photos : je les analyse et je monte tout seul.</span>
+            </label>
+          )}
+          {project.rushes.length > 0 && !playing && (
+            <span class="stage__play" aria-hidden="true"><Icon name="play" size={22} /></span>
+          )}
+        </div>
+        <div class="stage__time">{fmt(t)} <span>/ {fmt(length)}</span></div>
+      </section>
+
+      {tl.length > 0 && (
+        <div class="strip" role="list" aria-label="Les plans du montage">
+          {tl.map(({ seg: s, start, end }, i) => (
+            <button
+              type="button"
+              role="listitem"
+              key={`${s.id}-${built}`}
+              class={`strip__seg${s.id === selSeg ? " is-sel" : ""}${t >= start && t < end ? " is-now" : ""}`}
+              style={{ flexGrow: end - start, backgroundImage: thumbFor(s.rushId, s.in) ? `url(${thumbFor(s.rushId, s.in)})` : undefined, animationDelay: `${i * 35}ms` }}
+              onClick={() => { setSelSeg(s.id); setTab("montage"); seek(start + 0.001); }}
+              aria-label={`Plan ${i + 1}, ${fmt1(end - start)}`}
+            >
+              {i === 0 && <span class="strip__hook">hook</span>}
+            </button>
+          ))}
+          <div class="strip__head" style={{ left: `${length ? (t / length) * 100 : 0}%` }} />
+        </div>
+      )}
+      {tl.length > 0 && (
+        <input class="scrub" type="range" min={0} max={Math.max(0.01, length)} step={0.01} value={t} aria-label="Position dans le montage" onInput={(e) => seek(Number((e.target as HTMLInputElement).value))} />
+      )}
+
+      <nav class="tabs" role="tablist">
+        {([["montage", "Montage"], ["textes", "Textes"], ["son", "Son"], ["rushs", "Rushs"], ["reglages", "Réglages"]] as [Tab, string][]).map(([k, label]) => (
+          <button type="button" role="tab" aria-selected={tab === k} class={tab === k ? "is-on" : ""} onClick={() => setTab(k)}>{label}</button>
+        ))}
+      </nav>
+
+      <section class="panel">
+        {tab === "montage" && (
+          <div class="stack">
+            <div class="row">
+              <button type="button" class="btn btn--primary" disabled={!project.rushes.length} onClick={() => { player().pause(); setVariant(0); rebuild(project.id, 0); setBuilt((b) => b + 1); setSelSeg(null); say("Montage refait"); void player().seek(0); }}>
+                <Icon name="spark" size={18} />Monter auto
+              </button>
+              <button type="button" class="btn" disabled={!project.rushes.length} onClick={() => { player().pause(); const v = variant + 1; setVariant(v); rebuild(project.id, v); setBuilt((b) => b + 1); setSelSeg(null); say(`Version ${v + 1}`); void player().seek(0); }}>
+                <Icon name="redo" size={18} />Autre version
+              </button>
+            </div>
+            <p class="muted small">
+              {project.edit.segments.length} plans · {fmt(length)}{project.music ? ` · coupes sur ${Math.round(project.music.bpm)} BPM` : ""} · Ma patte v{project.styleVersion}
+            </p>
+            {!seg && <p class="hint">Touche un plan dans la bande pour le modifier.</p>}
+            {seg && (
+              <div class="card-edit">
+                <div class="card-edit__head">
+                  <strong>Plan {segIndex + 1}{segIndex === 0 ? " · hook" : ""}</strong>
+                  <span class="muted small">{rush(seg.rushId)?.name} · {fmt1(seg.out - seg.in)}</span>
+                </div>
+                {seg.why && <p class="why">{seg.why}</p>}
+                <div class="row">
+                  <button type="button" class="btn" disabled={segIndex <= 0} onClick={() => setEdit(project.id, (ed) => { const i = ed.segments.findIndex((x) => x.id === seg.id); if (i > 0) [ed.segments[i - 1], ed.segments[i]] = [ed.segments[i], ed.segments[i - 1]]; })}><Icon name="left" size={18} />Avant</button>
+                  <button type="button" class="btn" disabled={segIndex >= project.edit.segments.length - 1} onClick={() => setEdit(project.id, (ed) => { const i = ed.segments.findIndex((x) => x.id === seg.id); if (i >= 0 && i < ed.segments.length - 1) [ed.segments[i + 1], ed.segments[i]] = [ed.segments[i], ed.segments[i + 1]]; })}>Après<Icon name="right" size={18} /></button>
+                  <button type="button" class="btn" onClick={() => { const s2 = swapMoment(project, project.edit, seg.id, st); if (!s2) { say("Pas d'autre moment libre dans ce rush"); return; } setEdit(project.id, (ed) => { const i = ed.segments.findIndex((x) => x.id === seg.id); if (i >= 0) ed.segments[i] = s2; }); }}><Icon name="swap" size={18} />Autre moment</button>
+                </div>
+                <div class="nudges">
+                  <span>Début</span>
+                  <button type="button" class="btn btn--small" onClick={() => editSeg((s) => { const d = Math.min(0.2, s.in); s.in -= d; s.out -= d; })}>−0,2 s</button>
+                  <button type="button" class="btn btn--small" onClick={() => editSeg((s) => { const r = rush(s.rushId)!; const d = Math.min(0.2, r.duration - s.out); s.in += d; s.out += d; })}>+0,2 s</button>
+                </div>
+                <div class="nudges">
+                  <span>Durée</span>
+                  <button type="button" class="btn btn--small" onClick={() => editSeg((s) => { const d = beat || 0.2; if (s.out - s.in - d >= 0.3) s.out -= d; })}>−{beat ? "1 temps" : "0,2 s"}</button>
+                  <button type="button" class="btn btn--small" onClick={() => editSeg((s) => { const r = rush(s.rushId)!; const d = beat || 0.2; if (s.out + d <= r.duration) s.out += d; else if (s.in - d >= 0) s.in -= d; else say("Le rush n'est pas plus long"); })}>+{beat ? "1 temps" : "0,2 s"}</button>
+                </div>
+                <Field label="Zoom">
+                  <Seg value={seg.zoomTo > seg.zoomFrom + 0.001 ? "in" : seg.zoomFrom > seg.zoomTo + 0.001 ? "out" : "none"} options={[{ v: "in", label: "Avant" }, { v: "out", label: "Arrière" }, { v: "none", label: "Fixe" }]} onChange={(v) => editSeg((s) => { const z = 1 + st.motion.zoom; if (v === "in") { s.zoomFrom = 1; s.zoomTo = z; } else if (v === "out") { s.zoomFrom = z; s.zoomTo = 1; } else { s.zoomFrom = 1; s.zoomTo = 1; } })} />
+                </Field>
+                <Field label="Arrivée du plan">
+                  <Seg<Transition> value={seg.enter} options={[{ v: "cut", label: "Coupe" }, { v: "flash", label: "Flash" }, { v: "punch", label: "Punch" }, { v: "whip", label: "Fouet" }]} onChange={(v) => editSeg((s) => { s.enter = v; })} />
+                </Field>
+                {(rush(seg.rushId)?.width ?? 0) > (rush(seg.rushId)?.height ?? 1) && (
+                  <Slider label="Cadrage (vidéo horizontale)" value={seg.focusX} min={0} max={1} step={0.01} format={(v) => (v < 0.4 ? "gauche" : v > 0.6 ? "droite" : "centre")} onInput={(v) => editSeg((s) => { s.focusX = v; })} />
+                )}
+                <div class="row">
+                  <button type="button" class="btn" onClick={() => setEdit(project.id, (ed) => { const i = ed.segments.findIndex((x) => x.id === seg.id); if (i >= 0) ed.segments.splice(i + 1, 0, { ...ed.segments[i], id: uid() }); })}><Icon name="copy" size={18} />Dupliquer</button>
+                  <button type="button" class="btn btn--danger" onClick={() => { setEdit(project.id, (ed) => { ed.segments = ed.segments.filter((x) => x.id !== seg.id); }); setSelSeg(null); }}><Icon name="trash" size={18} />Retirer</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === "textes" && (
+          <div class="stack">
+            <div class="row">
+              <button type="button" class="btn btn--primary" disabled={!length} onClick={() => { const id = uid(); const start = Math.min(t, Math.max(0, length - 0.5)); setEdit(project.id, (ed) => { ed.texts.push({ id, kind: "caption", text: "Ton sous-titre", start, end: Math.min(length, start + 2), x: 0.5, y: st.caption.y, size: st.caption.size, anim: st.caption.anim }); }); setSelText(id); }}><Icon name="plus" size={18} />Sous-titre ici</button>
+              <button type="button" class="btn" disabled={!length} onClick={() => { const id = uid(); const start = Math.min(t, Math.max(0, length - 0.5)); setEdit(project.id, (ed) => { ed.texts.push({ id, kind: "end", text: "La suite demain", start, end: Math.min(length, start + 2.5), x: 0.5, y: 0.45, size: st.hook.size * 0.8, anim: "rise" }); }); setSelText(id); }}><Icon name="plus" size={18} />Titre</button>
+            </div>
+            <p class="hint">Glisse un texte sur l'aperçu pour le placer. Un mot entre *étoiles* prend la couleur d'accent.</p>
+            <div class="chips">
+              {[...project.edit.texts].sort((a, b) => a.start - b.start).map((l) => (
+                <button type="button" class={`chip${l.id === selText ? " is-on" : ""}`} onClick={() => { setSelText(l.id); seek(l.start + 0.05); }}>
+                  <span class="chip__kind">{l.kind === "hook" ? "Hook" : l.kind === "label" ? "Étiquette" : l.kind === "end" ? "Titre" : "Sous-titre"}</span>
+                  <span class="chip__text">{l.text || "…"}</span>
+                  <span class="chip__time">{fmt1(l.start)}</span>
+                </button>
+              ))}
+            </div>
+            {text && (
+              <div class="card-edit">
+                <textarea class="textarea" rows={2} value={text.text} onInput={(e) => { const v = (e.target as HTMLTextAreaElement).value; editText((l) => { l.text = v; }); }} />
+                <Field label="Animation">
+                  <Seg<TextAnim> value={text.anim} options={[{ v: "none", label: "Aucune" }, { v: "pop", label: "Pop" }, { v: "punch", label: "Punch" }, { v: "rise", label: "Monte" }, { v: "type", label: "Machine" }, { v: "words", label: "Mot à mot" }]} onChange={(v) => editText((l) => { l.anim = v; })} />
+                </Field>
+                <Slider label="Taille" value={text.size} min={0.025} max={0.16} step={0.002} format={(v) => `${Math.round(v * 1000) / 10} %`} onInput={(v) => editText((l) => { l.size = v; })} />
+                <div class="nudges">
+                  <span>{fmt1(text.start)} → {fmt1(text.end)}</span>
+                  <button type="button" class="btn btn--small" onClick={() => editText((l) => { l.start = Math.min(t, l.end - 0.2); })}>Commence ici</button>
+                  <button type="button" class="btn btn--small" onClick={() => editText((l) => { l.end = Math.max(t, l.start + 0.2); })}>Finit ici</button>
+                </div>
+                <div class="row">
+                  <button type="button" class="btn" onClick={() => editText((l) => { l.x = 0.5; })}>Centrer</button>
+                  <button type="button" class="btn btn--danger" onClick={() => { setEdit(project.id, (ed) => { ed.texts = ed.texts.filter((x) => x.id !== text.id); }); setSelText(null); }}><Icon name="trash" size={18} />Supprimer</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === "son" && <SoundPanel project={project} onPause={() => player().pause()} />}
+
+        {tab === "rushs" && (
+          <div class="stack">
+            <label class="btn btn--primary btn--file">
+              <input type="file" accept="video/*" multiple hidden onChange={(e) => void addFiles((e.target as HTMLInputElement).files)} />
+              <Icon name="plus" size={18} />Ajouter des rushs
+            </label>
+            {project.rushes.map((r) => {
+              const used = project.edit.segments.filter((s) => s.rushId === r.id).length;
+              return (
+                <div class="rush" key={r.id}>
+                  <span class="rush__thumb" style={r.thumbs[1] || r.thumbs[0] ? { backgroundImage: `url(${r.thumbs[1] ?? r.thumbs[0]})` } : undefined} />
+                  <span class="rush__body">
+                    <strong>{r.name}</strong>
+                    <span class="muted small">{fmt(r.duration)} · {r.width}×{r.height}{r.hasAudio ? "" : " · sans son"} · {used ? `${used} plan${used > 1 ? "s" : ""}` : "pas utilisé"}</span>
+                  </span>
+                  <button type="button" class="iconbtn" aria-label={`Retirer ${r.name}`} onClick={() => { if (confirm(`Retirer ${r.name} du projet ?`)) void removeRush(project.id, r.id); }}><Icon name="trash" size={18} /></button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {tab === "reglages" && (
+          <div class="stack">
+            <Field label="Durée visée">
+              <Seg<number> value={project.target} options={[15, 30, 45, 60, 90].map((v) => ({ v, label: `${v} s` }))} onChange={(v) => { update(project.id, (p) => { p.target = v; if (p.music) p.music.start = chooseMusicStart(p.music, v); }); rebuild(project.id, variant); setBuilt((b) => b + 1); }} />
+            </Field>
+            <Field label="Rythme">
+              <Seg<Pace> value={project.pace} options={[{ v: "calme", label: "Calme" }, { v: "normal", label: "Normal" }, { v: "nerveux", label: "Nerveux" }]} onChange={(v) => { update(project.id, (p) => { p.pace = v; }); rebuild(project.id, variant); setBuilt((b) => b + 1); }} />
+            </Field>
+            <Field label="Jour du trek" hint="Pour l'étiquette « Jour 12 · Te Araroa ». Vide = pas d'étiquette.">
+              <input class="input" type="number" inputMode="numeric" min={1} max={200} value={project.day ?? ""} onChange={(e) => { const v = Number((e.target as HTMLInputElement).value); update(project.id, (p) => { p.day = v >= 1 ? Math.round(v) : undefined; const lab = p.edit.texts.find((x) => x.kind === "label"); if (lab && p.day) lab.text = st.label.template.replace("{jour}", String(p.day)); if (!p.day) p.edit.texts = p.edit.texts.filter((x) => x.kind !== "label"); }); }} />
+            </Field>
+            {project.styleVersion !== st.version && (
+              <button type="button" class="btn" onClick={() => { rebuild(project.id, variant); setBuilt((b) => b + 1); }}>Appliquer Ma patte v{st.version}</button>
+            )}
+            <div class="sep" />
+            <p class="muted small">Pour que je retravaille ce montage à la main : envoie-moi ce petit fichier dans notre conversation (il ne contient pas tes vidéos, seulement leurs mesures et des miniatures). Tu importes ensuite ce que je te renvoie.</p>
+            <div class="row">
+              <button type="button" class="btn" onClick={() => void shareFile(packFile(makePack(project, st), project.name), project.name).then((r) => r === "downloaded" && say("Fichier téléchargé"))}><Icon name="share" size={18} />Envoyer à Claude</button>
+              <ImportButton project={project} onDone={() => setBuilt((b) => b + 1)} />
+            </div>
+            <div class="sep" />
+            <button type="button" class="btn btn--danger" onClick={() => { if (confirm(`Supprimer « ${project.name} » ? (Tes vidéos restent dans Photos.)`)) { void removeProject(project.id); go({ name: "home" }); } }}><Icon name="trash" size={18} />Supprimer ce montage</button>
+          </div>
+        )}
+      </section>
+
+      {exporting && <ExportSheet project={project} onClose={() => setExporting(false)} />}
+    </div>
+  );
+}
+
+function SoundPanel({ project, onPause }: { project: Project; onPause: () => void }) {
+  const m = project.music;
+  const [taps, setTaps] = useState<number[]>([]);
+  const length = editLength(project.edit);
+  if (!m) {
+    return (
+      <div class="stack">
+        <label class="btn btn--primary btn--file">
+          <input type="file" accept="audio/*,.mp3,.m4a,.wav,.aac" hidden onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) { onPause(); void setMusic(project.id, f); } }} />
+          <Icon name="music" size={18} />Choisir une musique
+        </label>
+        <p class="hint">Un son que tu as le droit d'utiliser (MP3, M4A, WAV, depuis Fichiers). Je trouve son tempo et je cale les coupes dessus. Pour un son tendance d'Instagram : exporte sans musique, ajoute-le dans Instagram ou Edits.</p>
+        <Slider label="Son des rushs" value={project.edit.clipVolume} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)} %`} onInput={(v) => setEdit(project.id, (e) => { e.clipVolume = v; })} />
+      </div>
+    );
+  }
+  const beat = 60 / m.bpm;
+  const snap = (s: number) => Math.max(0, m.phase + Math.round((s - m.phase) / beat) * beat);
+  return (
+    <div class="stack">
+      <div class="music">
+        <Icon name="music" />
+        <span class="music__name">{m.name}</span>
+        <span class="muted small">{fmt(m.duration)}</span>
+      </div>
+      <div class="nudges">
+        <span>{Math.round(m.bpm * 10) / 10} BPM</span>
+        <button type="button" class="btn btn--small" onClick={() => setMusicFields(project.id, { bpm: Math.round(m.bpm / 2 * 10) / 10 })}>÷2</button>
+        <button type="button" class="btn btn--small" onClick={() => setMusicFields(project.id, { bpm: Math.round(m.bpm * 2 * 10) / 10 })}>×2</button>
+        <button
+          type="button"
+          class="btn btn--small btn--tap"
+          onClick={() => {
+            const now = performance.now() / 1000;
+            const next = [...taps.filter((x) => now - x < 4), now];
+            setTaps(next);
+            const bpm = tapTempo(next);
+            if (bpm && next.length >= 6) { setMusicFields(project.id, { bpm }); say(`${bpm} BPM`); }
+          }}
+        >Taper le tempo{taps.length ? ` (${taps.length})` : ""}</button>
+      </div>
+      <Slider label="Départ dans la chanson" value={m.start} min={0} max={Math.max(0, m.duration - Math.min(length, m.duration))} step={0.01} format={(v) => fmt(v)} onInput={(v) => setMusicFields(project.id, { start: snap(v) }, false)} />
+      <button type="button" class="btn" onClick={() => setMusicFields(project.id, { start: chooseMusicStart(m, project.target) })}>Partie la plus forte</button>
+      <Slider label="Musique" value={project.edit.musicVolume} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)} %`} onInput={(v) => setEdit(project.id, (e) => { e.musicVolume = v; })} />
+      <Slider label="Son des rushs" value={project.edit.clipVolume} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)} %`} onInput={(v) => setEdit(project.id, (e) => { e.clipVolume = v; })} />
+      <button type="button" class="btn btn--danger" onClick={() => { onPause(); void removeMusic(project.id); }}><Icon name="trash" size={18} />Retirer la musique</button>
+    </div>
+  );
+}
+
+function ImportButton({ project, onDone }: { project: Project; onDone: () => void }) {
+  const apply = async (txt: string) => {
+    try {
+      const r = readImport(txt, project);
+      if (r.type === "edit") {
+        if (!confirm(`Remplacer ce montage par celui du fichier (${r.edit.segments.length} plans) ?`)) return;
+        setEdit(project.id, (e) => { e.segments = r.edit.segments; e.texts = r.edit.texts; e.clipVolume = r.edit.clipVolume; e.musicVolume = r.edit.musicVolume; });
+        onDone();
+        say("Montage importé");
+      } else {
+        if (!confirm("Ce fichier contient un style. L'enregistrer comme nouvelle version de Ma patte ?")) return;
+        await saveNewStyle(r.style, r.note);
+      }
+    } catch (e) {
+      say((e as Error).message, 6000);
+    }
+  };
+  return (
+    <label class="btn btn--file">
+      <input type="file" accept=".json,application/json,text/plain" hidden onChange={async (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) await apply(await f.text()); (e.target as HTMLInputElement).value = ""; }} />
+      Importer de Claude
+    </label>
+  );
+}

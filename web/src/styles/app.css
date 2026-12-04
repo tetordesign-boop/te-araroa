@@ -3,13 +3,13 @@
    The map is the South Island under the dark-sky reserve of the Mackenzie: deep navy, relief lit like
    by the moon, glacier lakes glowing turquoise. The only warm light is Ewan's: the orange of the
    track markers nailed to every post of the trail, for where he has walked, where he is, his days.
-   Two voices: what Ewan writes is set in Literata; what the site says and measures in Archivo, its
-   numbers and headlines stretched wide like a race bib.
+   One voice: everything is set in Archivo, what I write a little softer, the numbers and headlines
+   stretched wide like a race bib.
    Orange means Ewan, turquoise means the map. Nothing else gets colour (except the kinds of places).
    ===================================================================== */
 
-/* The narrow no-break space of French typography ("1 334 km", "jour 3 : …"), which Archivo and
-   Literata lack: without it each device borrowed its own, and some showed "1334". One character,
+/* The narrow no-break space of French typography ("1 334 km", "jour 3 : …"), which Archivo
+   lacks: without it each device borrowed its own, and some showed "1334". One character,
    0.15 em (scripts/fonts/fine-space.py), small enough to be inlined in this stylesheet. */
 @font-face {
   font-family: "Te Araroa Fine";
@@ -77,7 +77,7 @@
 
   --font-ui: "Te Araroa Fine", "Archivo Variable", "Archivo", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-num: var(--font-ui);
-  --font-voice: "Te Araroa Fine", "Literata Variable", "Literata", Georgia, "Times New Roman", serif;
+  --font-voice: var(--font-ui); /* what I write: the same family as the site (Archivo), set softer */
 
   --r-sheet: 28px;
   --r-card: 20px;
@@ -146,7 +146,7 @@ strong, b { font-weight: 650; }
 
 /* the two voices */
 .num { font-variant-numeric: tabular-nums; }
-.voice { font-family: var(--font-voice); font-optical-sizing: auto; font-weight: 450; letter-spacing: 0; }
+.voice { font-family: var(--font-voice); font-weight: 420; letter-spacing: 0; }
 
 /* anything you press gives a little, then springs back */
 .btn, .iconbtn, .topbtn, .controls__group button, .compass, .chip, .action, .cta, .next, .react, .seg button,
@@ -573,15 +573,6 @@ html.is-intro .lnav-fade, html.is-trail-mode .lnav-fade { opacity: 0; }
 .film__title, .film__sub { display: block; }
 .film__title { margin-top: 0; }
 .film__sub { margin-top: 6px; }
-/* the two films side by side (the trail in 30 s, the kiwi's short): two equal stills, smaller type */
-.films { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
-.films .feature { margin-top: 0; }
-.films .film__title { font-size: 17px; line-height: 1.25; }
-.films .film__sub { font-size: 13px; line-height: 1.35; margin-top: 4px; }
-.films .feature__body { padding-top: 10px; }
-.films .film__play { left: 8px; bottom: 8px; width: 40px; height: 40px; }
-.films .film__play svg { width: 17px; height: 17px; }
-.films .feature__count { right: 8px; bottom: 8px; font-size: 12px; padding: 3px 8px; }
 
 /* the film over everything: on a phone it fills the screen (the vertical cut, in its own night); on a computer or a
    tablet held sideways the map stays there, dimmed and frosted, around the 16:9 cut */
@@ -685,9 +676,9 @@ html.is-intro .lnav-fade, html.is-trail-mode .lnav-fade { opacity: 0; }
 .play-badge svg { width: 13px; height: 13px; margin-left: 2px; }
 .tile--hero .play-badge { width: 56px; height: 56px; right: 50%; bottom: 50%; transform: translate(50%, 50%); }
 .tile--hero .play-badge svg { width: 22px; height: 22px; }
-.caption { font-family: var(--font-voice); font-style: italic; font-size: 15px; line-height: 1.45; color: var(--ink-2); margin-top: 10px; text-wrap: pretty; }
+.caption { font-family: var(--font-voice); font-size: 15px; line-height: 1.45; color: var(--ink-2); margin-top: 10px; text-wrap: pretty; }
 
-.story { margin-top: 26px; font-family: var(--font-voice); font-optical-sizing: auto; font-size: 18.5px; line-height: 1.68; letter-spacing: 0; color: var(--story); max-width: 62ch; text-wrap: pretty; }
+.story { margin-top: 26px; font-family: var(--font-voice); font-weight: 420; font-size: 17.5px; line-height: 1.62; letter-spacing: 0; color: var(--story); max-width: 62ch; text-wrap: pretty; }
 .story p + p { margin-top: 0.85em; }
 .story__translate { margin-top: 6px; }
 
@@ -1314,7 +1305,7 @@ html.is-tunnel .pband__tile { animation-play-state: paused !important; }
 .pswp__bg { opacity: 0.96 !important; }
 .pswp__custom-caption {
   position: absolute; left: 50%; bottom: calc(var(--safe-b) + 18px); transform: translateX(-50%);
-  max-width: min(90vw, 640px); color: #fff; font-family: var(--font-voice); font-style: italic; font-size: 16px; line-height: 1.45;
+  max-width: min(90vw, 640px); color: #fff; font-family: var(--font-voice); font-size: 16px; line-height: 1.45;
   text-align: center; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); padding: 0 12px;
 }
 .pswp__caption-label { display: block; margin-bottom: 2px; font-family: var(--font-ui); font-style: normal; font-size: 14px; font-weight: 720; font-stretch: 108%; color: var(--ink-2); }
@@ -2027,18 +2018,34 @@ html[data-sheet="full"] .spin__float, html[data-sheet="full"] .spin__coin, html[
 .tk__secure { margin: 2px 0 0; }
 
 /* a helping hand: the amounts, then the payment */
-.gift { margin-top: 30px; padding: 20px 18px 18px; border-radius: var(--r-card);
-  background: radial-gradient(120% 90% at 0% 0%, rgba(255, 107, 18, 0.13), transparent 60%), var(--raise);
-  box-shadow: inset 0 0 0 1px var(--line); }
-.gift__lead { margin: 6px 0 14px; color: var(--story); font-size: 16px; line-height: 1.5; }
-.gift__form { margin: 0; grid-template-columns: minmax(0, 1fr); }
-.gift__amounts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.gift__amount { min-height: 48px; border: 0; border-radius: 14px; background: var(--raise); color: var(--ink); font: inherit; font-size: 16px; font-weight: 800;
-  box-shadow: inset 0 0 0 1px var(--line); transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s var(--spring, ease); }
-.gift__amount:active { transform: scale(0.96); }
-.gift__amount.is-on { background: rgba(255, 107, 18, 0.18); color: var(--marker-hot); box-shadow: inset 0 0 0 2px var(--marker); }
+.gift { margin-top: 30px; border-radius: var(--r-card); overflow: hidden;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(255, 107, 18, 0.12), transparent 55%), var(--raise); box-shadow: inset 0 0 0 1px var(--line); }
+.gift__head { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gift__coin { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; font-weight: 820;
+  color: var(--marker-hot); background: rgba(255, 107, 18, 0.14); box-shadow: inset 0 0 0 1.5px rgba(255, 107, 18, 0.45); }
+.gift__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gift__title { font-size: 17px; font-weight: 700; }
+.gift__meta { font-size: 14px; color: var(--ink-2); }
+.gift__plus { flex: none; position: relative; width: 28px; height: 28px; border-radius: 50%; background: var(--fill); transition: transform 0.3s var(--ease-out), background-color 0.2s ease; }
+.gift__plus::before, .gift__plus::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 2px; border-radius: 1px; background: var(--ink-2); transform: translate(-50%, -50%); }
+.gift__plus::after { transform: translate(-50%, -50%) rotate(90deg); }
+.gift.is-open .gift__plus { transform: rotate(135deg); background: rgba(255, 107, 18, 0.18); }
+.gift__body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.34s var(--ease-out); }
+.gift.is-open .gift__body { grid-template-rows: 1fr; }
+.gift__inner { min-height: 0; overflow: hidden; }
+.gift__form { display: grid; gap: 10px; padding: 2px 16px 16px; opacity: 0; transform: translateY(-6px); transition: opacity 0.2s ease, transform 0.34s var(--ease-out); }
+.gift.is-open .gift__form { opacity: 1; transform: none; transition-delay: 0.06s; }
+.gift__field { position: relative; }
+.gift__input { width: 100%; height: 64px; padding: 0 44px 0 18px; border: 0; border-radius: 16px; background: var(--fill); color: var(--ink); font: inherit;
+  font-size: 30px; font-weight: 800; font-stretch: 112%; letter-spacing: -0.02em; box-shadow: inset 0 0 0 1px var(--line); -moz-appearance: textfield; }
+.gift__input::-webkit-outer-spin-button, .gift__input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.gift__input::placeholder { color: var(--ink-3); opacity: 0.6; }
+.gift__input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--marker); }
+.gift__cur { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font-size: 24px; font-weight: 750; color: var(--ink-2); pointer-events: none; }
+.gift__field--pre .gift__input { padding: 0 18px 0 42px; }
+.gift__field--pre .gift__cur { right: auto; left: 18px; }
 .gift__secure { margin: 0; text-align: center; }
-@media (max-width: 360px) { .gift__amounts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .gift__body, .gift__form, .gift__plus { transition: none; } }
 
 /* ------------------------------------------------------------------ the weather where I am (ui/Weather.tsx): now, the
    next three days, and the pass ahead when one is close. Same raised surface as the "on my way" cards. */
@@ -2063,3 +2070,6 @@ html[data-sheet="full"] .spin__float, html[data-sheet="full"] .spin__coin, html[
 .wx__pass b { color: var(--ink); }
 .wx__credit { margin: 6px 4px 0; text-align: right; font-size: 11.5px; }
 .wx__credit a { color: var(--ink-3); text-decoration: none; }
+
+/* « Mon carnet de route »: the thumb is the number of stages, like the cover of a little notebook */
+.guide-thumb { font-size: 17px; font-weight: 840; font-stretch: 118%; letter-spacing: -0.02em; color: var(--glacier); }

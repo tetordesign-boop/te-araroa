@@ -1,7 +1,5 @@
 import { render } from "preact";
 import "@fontsource-variable/archivo/wdth.css";
-import "@fontsource-variable/literata/opsz.css";
-import "@fontsource-variable/literata/opsz-italic.css";
 import "./styles/app.css";
 import { lang } from "./i18n";
 import { startData } from "./lib/data";
@@ -19,7 +17,7 @@ if (document.documentElement.classList.contains("is-intro") && document.fonts?.l
   const root = document.documentElement;
   const done = () => root.classList.remove("fonts-wait");
   root.classList.add("fonts-wait");
-  Promise.all([document.fonts.load('860 100px "Archivo Variable"'), document.fonts.load('18px "Literata Variable"')]).then(done, done);
+  document.fonts.load('860 100px "Archivo Variable"').then(done, done);
   window.setTimeout(done, 1500);
 }
 startData();
