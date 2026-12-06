@@ -40,9 +40,9 @@ export function StylePage() {
         ctx.fillRect(0, 0, W, H);
       }
       drawTexts(ctx, W, H, [
-        { id: "h", kind: "hook", text: "3000 km à pied *sans* plan B", start: 0, end: 9, x: 0.5, y: s.hook.y, size: s.hook.size, anim: "none" },
+        { id: "h", kind: "hook", text: s.text.mode === "mix" ? "3000 KM à pied / *sans* plan B" : "3000 km à pied *sans* plan B", start: 0, end: 9, x: 0.5, y: s.hook.y, size: s.hook.size, anim: "none" },
         { id: "l", kind: "label", text: s.label.template.replace("{jour}", "12"), start: 0, end: 9, x: 0.5, y: 0.075, size: 0.04, anim: "none" },
-        { id: "c", kind: "caption", text: "Le col est encore loin", start: 0, end: 9, x: 0.5, y: s.caption.y, size: s.caption.size, anim: "none" },
+        { id: "c", kind: "caption", text: s.text.mode === "mix" ? "le col est / encore **LOIN**" : "Le col est encore loin", start: 0, end: 9, x: 0.5, y: s.caption.y, size: s.caption.size, anim: "none" },
       ], 1, s);
     };
     void fontsReady(s).then(paint);
@@ -66,24 +66,38 @@ export function StylePage() {
       <div class="stylepage__preview"><canvas ref={canvas} width={W} height={H} /></div>
 
       <section class="panel stack">
+        <h2 class="h2">Texte</h2>
+        <Field label="Typographie" hint={s.text.mode === "mix" ? "Plusieurs polices dans une phrase : petits mots, MAJUSCULES en gros, *serif* orange lumineux, **étroit** surligné." : "Une seule police, contour noir (la v1)."}>
+          <Seg value={s.text.mode} options={[{ v: "mix", label: "Mixte" }, { v: "classic", label: "Classique" }]} onChange={(v) => edit((x) => { x.text.mode = v; if (v === "mix") { x.caption.anim = "build"; x.hook.anim = "build"; } else { x.caption.anim = "words"; x.hook.anim = "punch"; } })} />
+        </Field>
+        {s.text.mode === "mix" && (
+          <>
+            <Field label="Alignement"><Seg value={s.text.align} options={[{ v: "center", label: "Centré" }, { v: "left", label: "À gauche" }]} onChange={(v) => edit((x) => { x.text.align = v; })} /></Field>
+            <Slider label="Halo des mots en couleur" value={s.text.glow} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)} %`} onInput={(v) => edit((x) => { x.text.glow = v; })} />
+            <Field label="Dégradé cuivré sur les gros mots"><Seg value={s.text.gradient ? "oui" : "non"} options={[{ v: "oui", label: "Oui" }, { v: "non", label: "Non" }]} onChange={(v) => edit((x) => { x.text.gradient = v === "oui"; })} /></Field>
+          </>
+        )}
+
         <h2 class="h2">Titres (hook)</h2>
+        {s.text.mode === "classic" && <>
         <Slider label="Largeur des lettres" value={s.font.titleWidth} min={62} max={125} step={1} format={(v) => (v < 80 ? "étroites" : v > 110 ? "larges" : "normales")} onInput={(v) => edit((x) => { x.font.titleWidth = v; })} />
         <Slider label="Graisse" value={s.font.titleWeight} min={400} max={900} step={10} onInput={(v) => edit((x) => { x.font.titleWeight = v; })} />
         <Field label="Majuscules"><Seg value={s.font.uppercaseTitles ? "oui" : "non"} options={[{ v: "oui", label: "Oui" }, { v: "non", label: "Non" }]} onChange={(v) => edit((x) => { x.font.uppercaseTitles = v === "oui"; })} /></Field>
-        <Slider label="Taille du hook" value={s.hook.size} min={0.05} max={0.16} step={0.002} format={(v) => `${Math.round(v * 1000) / 10} %`} onInput={(v) => edit((x) => { x.hook.size = v; })} />
+        </>}
+        <Slider label="Taille du hook" value={s.hook.size} min={0.05} max={0.2} step={0.002} format={(v) => `${Math.round(v * 1000) / 10} %`} onInput={(v) => edit((x) => { x.hook.size = v; })} />
         <Slider label="Hauteur du hook" value={s.hook.y} min={0.12} max={0.85} step={0.01} format={(v) => `${Math.round(v * 100)} %`} onInput={(v) => edit((x) => { x.hook.y = v; })} />
-        <Field label="Entrée du hook"><Seg<TextAnim> value={s.hook.anim} options={[{ v: "punch", label: "Punch" }, { v: "pop", label: "Pop" }, { v: "rise", label: "Monte" }, { v: "type", label: "Machine" }]} onChange={(v) => edit((x) => { x.hook.anim = v; })} /></Field>
+        <Field label="Entrée du hook"><Seg<TextAnim> value={s.hook.anim} options={s.text.mode === "mix" ? [{ v: "build", label: "Mot à mot" }, { v: "slide", label: "Glisse" }, { v: "punch", label: "Punch" }, { v: "pop", label: "Pop" }] : [{ v: "punch", label: "Punch" }, { v: "pop", label: "Pop" }, { v: "rise", label: "Monte" }, { v: "type", label: "Machine" }]} onChange={(v) => edit((x) => { x.hook.anim = v; })} /></Field>
         <Slider label="Durée à l'écran" value={s.hook.hold} min={1} max={5} step={0.1} format={(v) => `${v.toFixed(1).replace(".", ",")} s`} onInput={(v) => edit((x) => { x.hook.hold = v; })} />
 
         <h2 class="h2">Sous-titres</h2>
-        <Field label="Fond"><Seg value={s.caption.box} options={[{ v: "none", label: "Contour" }, { v: "pill", label: "Pilule" }, { v: "block", label: "Bloc" }]} onChange={(v) => edit((x) => { x.caption.box = v; })} /></Field>
-        <Slider label="Taille" value={s.caption.size} min={0.035} max={0.09} step={0.001} format={(v) => `${Math.round(v * 1000) / 10} %`} onInput={(v) => edit((x) => { x.caption.size = v; })} />
+        {s.text.mode === "classic" && <Field label="Fond"><Seg value={s.caption.box} options={[{ v: "none", label: "Contour" }, { v: "pill", label: "Pilule" }, { v: "block", label: "Bloc" }]} onChange={(v) => edit((x) => { x.caption.box = v; })} /></Field>}
+        <Slider label="Taille" value={s.caption.size} min={0.035} max={0.14} step={0.001} format={(v) => `${Math.round(v * 1000) / 10} %`} onInput={(v) => edit((x) => { x.caption.size = v; })} />
         <Slider label="Hauteur" value={s.caption.y} min={0.45} max={0.9} step={0.01} format={(v) => `${Math.round(v * 100)} %`} onInput={(v) => edit((x) => { x.caption.y = v; })} />
-        <Field label="Animation"><Seg<TextAnim> value={s.caption.anim} options={[{ v: "words", label: "Mot à mot" }, { v: "pop", label: "Pop" }, { v: "rise", label: "Monte" }, { v: "none", label: "Aucune" }]} onChange={(v) => edit((x) => { x.caption.anim = v; })} /></Field>
+        <Field label="Animation"><Seg<TextAnim> value={s.caption.anim} options={s.text.mode === "mix" ? [{ v: "build", label: "Mot à mot" }, { v: "slide", label: "Glisse" }, { v: "pop", label: "Pop" }, { v: "none", label: "Aucune" }] : [{ v: "words", label: "Mot à mot" }, { v: "pop", label: "Pop" }, { v: "rise", label: "Monte" }, { v: "none", label: "Aucune" }]} onChange={(v) => edit((x) => { x.caption.anim = v; })} /></Field>
 
         <h2 class="h2">Couleurs</h2>
         <div class="colors">
-          {([["text", "Texte"], ["accent", "Accent"], ["box", "Fond"], ["stroke", "Contour"]] as const).map(([k, label]) => (
+          {(s.text.mode === "mix" ? ([["text", "Texte"], ["accent", "Serif"], ["highlight", "Étroit"]] as const) : ([["text", "Texte"], ["accent", "Accent"], ["box", "Fond"], ["stroke", "Contour"]] as const)).map(([k, label]) => (
             <label class="color">
               <input type="color" value={s.colors[k]} onInput={(e) => { const v = (e.target as HTMLInputElement).value; edit((x) => { x.colors[k] = v; }); }} />
               <span>{label}</span>

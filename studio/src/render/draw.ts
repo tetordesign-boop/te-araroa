@@ -2,6 +2,7 @@
 // editing is exactly what he gets.
 
 import type { Segment, Style, TextLayer } from "../types";
+import { drawMix } from "./mix";
 
 export const OUT_W = 1080;
 export const OUT_H = 1920;
@@ -114,11 +115,14 @@ function wrap(ctx: CanvasRenderingContext2D, words: Run[], maxW: number, space: 
 }
 
 /** All the texts visible at time t; returns their boxes (for tapping and dragging them in the editor). */
-export function drawTexts(ctx: CanvasRenderingContext2D, W: number, H: number, texts: TextLayer[], t: number, style: Style): Box[] {
+export function drawTexts(ctx: CanvasRenderingContext2D, W: number, H: number, texts: TextLayer[], t: number, style: Style, beat?: number): Box[] {
   const boxes: Box[] = [];
   for (const layer of texts) {
     if (t < layer.start || t >= layer.end || !layer.text.trim()) continue;
-    const b = drawText(ctx, W, H, layer, t - layer.start, layer.end - layer.start, style);
+    // the day label keeps its small trail-marker look in both modes
+    const b = style.text.mode === "mix" && layer.kind !== "label"
+      ? drawMix(ctx, W, H, layer, t - layer.start, layer.end - layer.start, style, beat)
+      : drawText(ctx, W, H, layer, t - layer.start, layer.end - layer.start, style);
     if (b) boxes.push(b);
   }
   return boxes;
@@ -246,6 +250,8 @@ function withAlpha(hex: string, a: number): string {
 /** Fonts must be ready before the first frame is drawn, or the canvas silently uses a fallback face. */
 export async function fontsReady(style: Style): Promise<void> {
   const tries = [
+    `600 40px "Poppins"`, `700 40px "Poppins"`, `800 40px "Poppins"`,
+    `italic 400 40px "Instrument Serif"`, `700 40px "Caveat"`, `extra-condensed 900 40px ${FONT}`,
     `${stretchKeyword(style.font.titleWidth)} ${style.font.titleWeight} 64px ${FONT}`,
     `${stretchKeyword(style.font.textWidth)} ${style.font.textWeight} 40px ${FONT}`,
     `640 30px ${FONT}`,

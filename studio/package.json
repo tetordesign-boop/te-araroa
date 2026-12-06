@@ -11,6 +11,9 @@
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
     "@mediabunny/aac-encoder": "^1.66.5",
     "@preact/signals": "^2.11.4",
     "mediabunny": "^1.66.5",

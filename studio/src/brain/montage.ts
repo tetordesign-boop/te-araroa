@@ -151,6 +151,8 @@ export function chooseMusicStart(music: Pick<Music, "bpm" | "phase" | "energy" |
 export interface BuildOptions {
   /** keep these texts (Ewan's captions) instead of starting over */
   keepTexts?: TextLayer[];
+  /** a new version of the style: kept texts take its sizes, places and animations (their words and timing stay) */
+  restyle?: boolean;
   /** a different take: 0 = the best, 1, 2… = other choices */
   variant?: number;
 }
@@ -287,7 +289,8 @@ export function buildMontage(project: Project, style: Style, opts: BuildOptions 
   const kept = opts.keepTexts ?? [];
   const oldHook = kept.find((t) => t.kind === "hook");
   const hookText = oldHook?.text || defaultHook(project);
-  texts.push({ id: oldHook?.id ?? uid(), kind: "hook", text: hookText, start: 0, end: Math.min(style.hook.hold, length), x: oldHook?.x ?? 0.5, y: oldHook?.y ?? style.hook.y, size: oldHook?.size ?? style.hook.size, anim: oldHook?.anim ?? style.hook.anim });
+  const fresh = opts.restyle || !oldHook;
+  texts.push({ id: oldHook?.id ?? uid(), kind: "hook", text: hookText, start: 0, end: Math.min(style.hook.hold, length), x: fresh ? 0.5 : oldHook!.x, y: fresh ? style.hook.y : oldHook!.y, size: fresh ? style.hook.size : oldHook!.size, anim: fresh ? style.hook.anim : oldHook!.anim });
   const label = labelText(style, project.day);
   const oldLabel = kept.find((t) => t.kind === "label");
   if (label || oldLabel) {
@@ -296,7 +299,8 @@ export function buildMontage(project: Project, style: Style, opts: BuildOptions 
   for (const t of kept) {
     if (t.kind === "hook" || t.kind === "label") continue;
     if (t.start >= length) continue;
-    texts.push({ ...t, end: Math.min(t.end, length) });
+    const re = opts.restyle && t.kind === "caption" ? { y: style.caption.y, size: style.caption.size, anim: style.caption.anim, x: 0.5 } : {};
+    texts.push({ ...t, ...re, end: Math.min(t.end, length) });
   }
   return { segments, texts, clipVolume: music ? 0.3 : 1, musicVolume: 0.9 };
 }
@@ -319,7 +323,8 @@ const round = (v: number) => Math.round(v * 1000) / 1000;
 
 function defaultHook(project: Project): string {
   if (project.name && !/^Montage\b/.test(project.name)) return project.name;
-  return project.day ? `Jour ${project.day} sur le Te Araroa` : "Ce que personne ne te montre";
+  // the words between stars come out in the serif italic, orange and glowing (Ma patte v2)
+  return project.day ? `Jour ${project.day} sur le *Te Araroa*` : "Ce que *personne* ne te montre";
 }
 
 /** Another moment of the same rush for one shot (same length), avoiding the ones already used. */

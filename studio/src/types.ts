@@ -67,7 +67,7 @@ export interface Segment {
 }
 
 export type TextKind = "hook" | "caption" | "label" | "end";
-export type TextAnim = "none" | "pop" | "rise" | "type" | "words" | "punch";
+export type TextAnim = "none" | "pop" | "rise" | "type" | "words" | "punch" | "build" | "slide";
 
 export interface TextLayer {
   id: string;
@@ -114,6 +114,19 @@ export interface Project {
 /** "Ma patte": the look shared by every video, improved over time. */
 export interface Style {
   version: number;
+  /**
+   * How texts are set. mix: several faces in one phrase, like the shorts Ewan likes — small Poppins for the little
+   * words, big heavy Poppins for words in CAPITALS, *a serif italic* in the accent colour with a glow, **a narrow
+   * highlight**, ~handwriting~, _underlined_ words, "/" for a new line. classic: one face (Archivo), as in v1.
+   */
+  text: {
+    mode: "mix" | "classic";
+    align: "left" | "center";
+    /** strength of the glow around coloured words, 0..1 */
+    glow: number;
+    /** big words fade from the text colour to a warm copper */
+    gradient: boolean;
+  };
   /** what changed in this version (shown in the history) */
   note: string;
   updatedAt: number;
@@ -131,6 +144,8 @@ export interface Style {
     accent: string;
     /** caption background */
     box: string;
+    /** **narrow highlight** words */
+    highlight: string;
     stroke: string;
   };
   caption: {

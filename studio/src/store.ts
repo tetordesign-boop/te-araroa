@@ -6,7 +6,7 @@ import { buildMontage, chooseMusicStart, uid } from "./brain/montage";
 import { db, deleteFile, deleteProject, loadFile, loadProjects, loadStyles, saveFile, saveProject, saveStyle } from "./db";
 import { probeRush } from "./media/probe";
 import { readMusic } from "./media/music";
-import { DEFAULT_STYLE, normalizeStyle, trekDay } from "./style";
+import { CLASSIC_TEXT, DEFAULT_STYLE, normalizeStyle, trekDay, upgradeStyle } from "./style";
 import type { Edit, Music, Project, Rush, Style } from "./types";
 
 export const projects = signal<Project[]>([]);
@@ -32,8 +32,14 @@ export async function boot() {
   try {
     const [ps, ss] = await Promise.all([loadProjects(), loadStyles()]);
     projects.value = ps.sort((a, b) => b.updatedAt - a.updatedAt);
-    if (ss.length) styles.value = ss.map(normalizeStyle).sort((a, b) => a.version - b.version);
-    else await saveStyle({ ...DEFAULT_STYLE, updatedAt: Date.now() });
+    if (ss.length) {
+      // styles saved before the mixed type kept their one-face look
+      const list = ss.map((raw) => ("text" in (raw as object) ? normalizeStyle(raw) : { ...normalizeStyle(raw), text: CLASSIC_TEXT.text })).sort((a, b) => a.version - b.version);
+      const latestRaw = ss.reduce((a, b) => ((b as Style).version > (a as Style).version ? b : a));
+      const next = upgradeStyle(latestRaw, list[list.length - 1].version);
+      if (next) { await saveStyle(next); list.push(next); }
+      styles.value = list;
+    } else await saveStyle({ ...DEFAULT_STYLE, updatedAt: Date.now() });
   } catch (e) {
     say(`Impossible d'ouvrir la base du téléphone : ${(e as Error).message}`, 6000);
   }
@@ -183,7 +189,7 @@ export async function removeMusic(id: string) {
 
 export function rebuild(id: string, variant = 0) {
   update(id, (p) => {
-    p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts, variant });
+    p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts, variant, restyle: p.styleVersion !== style.value.version });
     p.styleVersion = style.value.version;
   });
 }
