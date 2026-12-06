@@ -102,7 +102,7 @@ export class Player {
       this.ctx.fillStyle = "#000";
       this.ctx.fillRect(0, 0, W, H);
     }
-    this.boxes = drawTexts(this.ctx, W, H, this.project.edit.texts, this.t, this.style);
+    this.boxes = drawTexts(this.ctx, W, H, this.project.edit.texts, this.t, this.style, this.project.music ? 60 / this.project.music.bpm : undefined);
   }
 
   /** Show the exact frame at t (paused). */

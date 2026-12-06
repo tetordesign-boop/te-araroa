@@ -21,9 +21,25 @@ WebAssembly prend le relais si le navigateur n'en a pas). Rien n'est envoyé nul
 
 ## Ma patte (`src/style.ts`)
 
-Le style commun à toutes les vidéos, versionné : titres (largeur et graisse d'Archivo), sous-titres (fond,
-taille, position, animation), couleurs, étiquette « Jour {jour} · Te Araroa », rythme, mouvement et étalonnage.
-Chaque enregistrement crée une nouvelle version, et l'historique permet de revenir en arrière.
+Le style commun à toutes les vidéos est versionné, et l'historique permet de revenir en arrière. Depuis la v2 de
+décembre 2026, le texte est **mixte**, inspiré de trois shorts qu'Ewan a choisis. Le rendu se fait dans
+`src/render/mix.ts`, et on tape le texte ainsi :
+
+| Saisie | Rendu |
+| --- | --- |
+| petits mots | Poppins 600 en petit (ou en taille normale si la phrase n'a rien d'autre) |
+| MAJUSCULES, 3000 | Poppins 800 en gros, avec un dégradé blanc → cuivre |
+| `*mot*` | Instrument Serif italique, en couleur d'accent, avec un halo |
+| `**mot**` | Archivo très étroit en capitales, en couleur de surlignage, avec un halo |
+| `~mot~` | Caveat, en manuscrit |
+| `_mot_` | souligné, le trait se dessine quand le mot arrive |
+| `/` | retour à la ligne |
+
+À l'écran, les mots arrivent un par un en sortant d'un flou (« Mot à mot »), ou ligne par ligne avec une traînée
+(« Glisse »). Les petits mots de liaison d'une même ligne arrivent ensemble. La première ligne d'un titre est là dès
+la première image, puisque c'est la couverture.
+
+Le mode « Classique » garde le style de la v1 : une seule police (Archivo) et un contour noir.
 
 ## Échanges avec Claude (`src/claude.ts`)
 
@@ -38,9 +54,9 @@ tout avant de l'appliquer :
 
 - Un plan (`segment`) : `rushId`, `in`, `out` (en secondes dans le rush), `zoomFrom`, `zoomTo`, `focusX` (de 0
   à 1), `enter` (`cut` | `flash` | `punch` | `whip`).
-- Un texte : `kind` (`hook` | `caption` | `label` | `end`), `text` (un `*mot*` prend la couleur d'accent),
+- Un texte : `kind` (`hook` | `caption` | `label` | `end`), `text` (avec le balisage du tableau ci-dessus),
   `start`, `end` (temps du montage), `x`, `y` (de 0 à 1), `size` (part de la largeur), `anim` (`none` | `pop` |
-  `rise` | `type` | `words` | `punch`).
+  `rise` | `type` | `words` | `punch` | `build` | `slide`).
 
 ## Développement
 

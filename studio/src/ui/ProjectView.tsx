@@ -8,11 +8,12 @@ import { addRushes, go, rebuild, removeMusic, removeProject, removeRush, say, sa
 import type { Pace, Project, TextAnim, TextLayer, Transition } from "../types";
 import { Field, fmt, fmt1, Icon, Seg, Slider } from "./bits";
 import { ExportSheet } from "./ExportSheet";
+import { applyMark, type Mark } from "./marks";
 
 type Tab = "montage" | "textes" | "son" | "rushs" | "reglages";
-
 export function ProjectView({ project }: { project: Project }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const playerRef = useRef<Player | null>(null);
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -147,7 +148,7 @@ export function ProjectView({ project }: { project: Project }) {
         </div>
       )}
       {tl.length > 0 && (
-        <input class="scrub" type="range" min={0} max={Math.max(0.01, length)} step={0.01} value={t} aria-label="Position dans le montage" onInput={(e) => seek(Number((e.target as HTMLInputElement).value))} />
+        <div class="scrubwrap"><input class="scrub" type="range" min={0} max={Math.max(0.01, length)} step={0.01} value={t} aria-label="Position dans le montage" onInput={(e) => seek(Number((e.target as HTMLInputElement).value))} /></div>
       )}
 
       <nav class="tabs" role="tablist">
@@ -214,10 +215,10 @@ export function ProjectView({ project }: { project: Project }) {
         {tab === "textes" && (
           <div class="stack">
             <div class="row">
-              <button type="button" class="btn btn--primary" disabled={!length} onClick={() => { const id = uid(); const start = Math.min(t, Math.max(0, length - 0.5)); setEdit(project.id, (ed) => { ed.texts.push({ id, kind: "caption", text: "Ton sous-titre", start, end: Math.min(length, start + 2), x: 0.5, y: st.caption.y, size: st.caption.size, anim: st.caption.anim }); }); setSelText(id); }}><Icon name="plus" size={18} />Sous-titre ici</button>
-              <button type="button" class="btn" disabled={!length} onClick={() => { const id = uid(); const start = Math.min(t, Math.max(0, length - 0.5)); setEdit(project.id, (ed) => { ed.texts.push({ id, kind: "end", text: "La suite demain", start, end: Math.min(length, start + 2.5), x: 0.5, y: 0.45, size: st.hook.size * 0.8, anim: "rise" }); }); setSelText(id); }}><Icon name="plus" size={18} />Titre</button>
+              <button type="button" class="btn btn--primary" disabled={!length} onClick={() => { const id = uid(); const start = Math.min(t, Math.max(0, length - 0.5)); setEdit(project.id, (ed) => { ed.texts.push({ id, kind: "caption", text: "On attaque le *col*", start, end: Math.min(length, start + 2), x: 0.5, y: st.caption.y, size: st.caption.size, anim: st.caption.anim }); }); setSelText(id); }}><Icon name="plus" size={18} />Sous-titre ici</button>
+              <button type="button" class="btn" disabled={!length} onClick={() => { const id = uid(); const start = Math.min(t, Math.max(0, length - 0.5)); setEdit(project.id, (ed) => { ed.texts.push({ id, kind: "end", text: "La suite *demain*", start, end: Math.min(length, start + 2.5), x: 0.5, y: 0.45, size: st.hook.size * 0.85, anim: st.hook.anim }); }); setSelText(id); }}><Icon name="plus" size={18} />Titre</button>
             </div>
-            <p class="hint">Glisse un texte sur l'aperçu pour le placer. Un mot entre *étoiles* prend la couleur d'accent.</p>
+            <p class="hint">Glisse un texte sur l'aperçu pour le placer. Pour mélanger les styles, sélectionne un mot et touche Gros, Serif, Étroit, Main ou Souligné ; « À la ligne » coupe la phrase.</p>
             <div class="chips">
               {[...project.edit.texts].sort((a, b) => a.start - b.start).map((l) => (
                 <button type="button" class={`chip${l.id === selText ? " is-on" : ""}`} onClick={() => { setSelText(l.id); seek(l.start + 0.05); }}>
@@ -229,11 +230,18 @@ export function ProjectView({ project }: { project: Project }) {
             </div>
             {text && (
               <div class="card-edit">
-                <textarea class="textarea" rows={2} value={text.text} onInput={(e) => { const v = (e.target as HTMLTextAreaElement).value; editText((l) => { l.text = v; }); }} />
+                <textarea ref={textRef} class="textarea" rows={2} value={text.text} onInput={(e) => { const v = (e.target as HTMLTextAreaElement).value; editText((l) => { l.text = v; }); }} />
+                {st.text.mode === "mix" && (
+                  <div class="marks" role="toolbar" aria-label="Style des mots sélectionnés">
+                    {([["big", "Gros"], ["serif", "Serif"], ["punch", "Étroit"], ["hand", "Main"], ["under", "Souligné"], ["line", "À la ligne"]] as [Mark, string][]).map(([m, label]) => (
+                      <button type="button" class={`mark mark--${m}`} onPointerDown={(e) => e.preventDefault()} onClick={() => { const ta = textRef.current; if (!ta) return; const r = applyMark(ta.value, ta.selectionStart ?? 0, ta.selectionEnd ?? 0, m); editText((l) => { l.text = r.text; }); requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(r.start, r.end); }); }}>{label}</button>
+                    ))}
+                  </div>
+                )}
                 <Field label="Animation">
-                  <Seg<TextAnim> value={text.anim} options={[{ v: "none", label: "Aucune" }, { v: "pop", label: "Pop" }, { v: "punch", label: "Punch" }, { v: "rise", label: "Monte" }, { v: "type", label: "Machine" }, { v: "words", label: "Mot à mot" }]} onChange={(v) => editText((l) => { l.anim = v; })} />
+                  <Seg<TextAnim> value={text.anim === "words" && st.text.mode === "mix" ? "build" : text.anim} options={[...(st.text.mode === "mix" ? [{ v: "build" as TextAnim, label: "Mot à mot" }, { v: "slide" as TextAnim, label: "Glisse" }] : [{ v: "words" as TextAnim, label: "Mot à mot" }]), { v: "pop", label: "Pop" }, { v: "punch", label: "Punch" }, { v: "rise", label: "Monte" }, { v: "type", label: "Machine" }, { v: "none", label: "Aucune" }]} onChange={(v) => editText((l) => { l.anim = v; })} />
                 </Field>
-                <Slider label="Taille" value={text.size} min={0.025} max={0.16} step={0.002} format={(v) => `${Math.round(v * 1000) / 10} %`} onInput={(v) => editText((l) => { l.size = v; })} />
+                <Slider label="Taille" value={text.size} min={0.025} max={0.2} step={0.002} format={(v) => `${Math.round(v * 1000) / 10} %`} onInput={(v) => editText((l) => { l.size = v; })} />
                 <div class="nudges">
                   <span>{fmt1(text.start)} → {fmt1(text.end)}</span>
                   <button type="button" class="btn btn--small" onClick={() => editText((l) => { l.start = Math.min(t, l.end - 0.2); })}>Commence ici</button>
@@ -281,7 +289,7 @@ export function ProjectView({ project }: { project: Project }) {
               <Seg<Pace> value={project.pace} options={[{ v: "calme", label: "Calme" }, { v: "normal", label: "Normal" }, { v: "nerveux", label: "Nerveux" }]} onChange={(v) => { update(project.id, (p) => { p.pace = v; }); rebuild(project.id, variant); setBuilt((b) => b + 1); }} />
             </Field>
             <Field label="Jour du trek" hint="Pour l'étiquette « Jour 12 · Te Araroa ». Vide = pas d'étiquette.">
-              <input class="input" type="number" inputMode="numeric" min={1} max={200} value={project.day ?? ""} onChange={(e) => { const v = Number((e.target as HTMLInputElement).value); update(project.id, (p) => { p.day = v >= 1 ? Math.round(v) : undefined; const lab = p.edit.texts.find((x) => x.kind === "label"); if (lab && p.day) lab.text = st.label.template.replace("{jour}", String(p.day)); if (!p.day) p.edit.texts = p.edit.texts.filter((x) => x.kind !== "label"); }); }} />
+              <input class="input" type="number" inputMode="numeric" min={1} max={200} value={project.day ?? ""} onChange={(e) => { const v = Number((e.target as HTMLInputElement).value); update(project.id, (p) => { p.day = v >= 1 ? Math.round(v) : undefined; const lab = p.edit.texts.find((x) => x.kind === "label"); if (lab && p.day) lab.text = st.label.template.replace("{jour}", String(p.day)); if (!lab && p.day && st.label.show) p.edit.texts.push({ id: uid(), kind: "label", text: st.label.template.replace("{jour}", String(p.day)), start: 0, end: editLength(p.edit), x: 0.5, y: 0.075, size: 0.04, anim: "none" }); if (!p.day) p.edit.texts = p.edit.texts.filter((x) => x.kind !== "label"); }); }} />
             </Field>
             {project.styleVersion !== st.version && (
               <button type="button" class="btn" onClick={() => { rebuild(project.id, variant); setBuilt((b) => b + 1); }}>Appliquer Ma patte v{st.version}</button>

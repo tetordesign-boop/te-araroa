@@ -161,7 +161,7 @@ export async function exportVideo(project: Project, style: Style, onProgress: (p
           const f = first + k;
           const t = f / FPS;
           drawPicture(ctx, OUT_W, OUT_H, src, seg, t - start, end - start, style);
-          drawTexts(ctx, OUT_W, OUT_H, project.edit.texts, t, style);
+          drawTexts(ctx, OUT_W, OUT_H, project.edit.texts, t, style, project.music ? 60 / project.music.bpm : undefined);
           await videoSource.add(t, 1 / FPS);
           frame++;
           k++;

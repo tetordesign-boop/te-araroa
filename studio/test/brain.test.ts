@@ -65,7 +65,7 @@ describe("montage", () => {
     expect(Math.abs(editLength(e) - plannedLength(p))).toBeLessThan(0.05);
     expect(e.segments[0].rushId).toBe("b"); // the rush with the motion + sound peak
     expect(e.segments[0].in).toBeGreaterThan(8);
-    expect(e.texts.find((t) => t.kind === "hook")?.text).toBe("Jour 3 sur le Te Araroa");
+    expect(e.texts.find((t) => t.kind === "hook")?.text).toBe("Jour 3 sur le *Te Araroa*");
     expect(e.texts.find((t) => t.kind === "label")?.text).toBe("Jour 3 · Te Araroa");
     for (const s of e.segments) {
       const r = p.rushes.find((x) => x.id === s.rushId)!;
