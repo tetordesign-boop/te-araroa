@@ -1,5 +1,5 @@
-// The films: "Le Te Araroa en 30 secondes" (what the trail is) and "Le kiwi et l'île" (a short anime film: a kiwi
-// tramper crosses the South Island unbothered, then one step lights every marker to Bluff), in the reader's language.
+// The film: "Le Te Araroa en 30 secondes" (what the trail is), in the reader's language. (The table below can take
+// another one: its card, poster and four cuts in public/film/.)
 // In the panel, a card; a tap opens the film over everything and plays it with its music. A phone, or a tablet held
 // upright, gets the vertical cut, filling the screen; a computer, or a tablet held sideways, the 16:9 one, large in
 // the middle of the map. Turning the tablet while it plays swaps the cut and keeps the place.
@@ -16,10 +16,9 @@ const DIR = `${import.meta.env.BASE_URL}film/`;
 const WIDE_MQ = "(orientation: landscape) and (min-width: 900px) and (min-height: 500px)";
 const cut = (wide: boolean) => (wide ? "16x9" : "9x16");
 
-type FilmId = "trail" | "kiwi";
+type FilmId = "trail";
 const FILMS = {
   trail: { file: "te-araroa", poster: "poster", card: "card", dur: "0:30", title: "film", sub: "filmSub", text: "filmText" },
-  kiwi: { file: "kiwi", poster: "kiwi-poster", card: "kiwi-card", dur: "0:51", title: "film2", sub: "film2Sub", text: "film2Text" },
 } as const;
 const filmSrc = (f: FilmId, l: Lang, wide: boolean) => `${DIR}${FILMS[f].file}-${l}-${cut(wide)}.mp4`;
 const stillSrc = (f: FilmId, l: Lang, wide: boolean) => `${DIR}${FILMS[f].poster}-${l}-${cut(wide)}.jpg`;

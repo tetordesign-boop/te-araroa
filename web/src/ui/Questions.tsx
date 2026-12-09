@@ -88,9 +88,10 @@ export function QuestionsPage() {
 
 const NAME_KEY = "hut-name";
 
-/** The form, the way the notes' one works: a button first, then the two fields, and the question echoed once sent. */
-function AskForm() {
-  const [writing, setWriting] = useState(false);
+/** The form, the way the notes' one works: a button first, then the two fields, and the question echoed once sent.
+ * In the "Écrivez-moi" block it opens at once, and "Annuler" closes the block. */
+export function AskForm({ startOpen, onClose }: { startOpen?: boolean; onClose?: () => void } = {}) {
+  const [writing, setWriting] = useState(!!startOpen);
   const [name, setName] = useState(() => { try { return localStorage.getItem(NAME_KEY) ?? ""; } catch (_) { return ""; } });
   const [body, setBody] = useState("");
   const [trap, setTrap] = useState("");
@@ -108,7 +109,11 @@ function AskForm() {
     if (!el?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     el.animate([{ transform: "none" }, { transform: "translateX(-8px)" }, { transform: "translateX(7px)" }, { transform: "translateX(-4px)" }, { transform: "none" }], { duration: 340, easing: "ease-in-out" });
   };
-  const cancel = () => { setWriting(false); setState({ kind: "idle" }); requestAnimationFrame(() => askBtn.current?.focus({ preventScroll: true })); };
+  const cancel = () => {
+    setWriting(false); setState({ kind: "idle" });
+    if (onClose) { onClose(); return; }
+    requestAnimationFrame(() => askBtn.current?.focus({ preventScroll: true }));
+  };
   const submit = async (e?: Event) => {
     e?.preventDefault();
     if (trap) return;

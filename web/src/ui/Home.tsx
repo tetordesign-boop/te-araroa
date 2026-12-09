@@ -11,15 +11,14 @@ import { dayKm, titleOf } from "../lib/day";
 export { dayKm, titleOf };
 import { startEyeView } from "./eye";
 import { openSearch } from "./Explore";
-import { NoteToEwan } from "./NoteToEwan";
 import { Seg } from "./Seg";
 import { ArrowRight, ChevronRight, Eye, Play, Search, Trail } from "./icons";
 import { PackRow } from "./Pack";
 import { FilmCard } from "./Film";
 import { GuideRow } from "./Guide";
 import { NotifyCard } from "./Notify";
-import { QuestionsRow } from "./Questions";
 import { SponsorsRow } from "./Sponsors";
+import { TalkCard } from "./Talk";
 import { altText, openPlace, PlaceBadge, placeName } from "./Place";
 import { arrival, go, hrefFor, isDesktop } from "./state";
 import { startTrailMode } from "./TrailMode";
@@ -292,14 +291,16 @@ export function Home() {
         <button class="searchbtn" type="button" onClick={openSearch}><Search />{t("searchPlaceholder")}</button>
       )}
       {ph === "before" ? <Before /> : <Now />}
-      {/* a kilometre or a helping hand: right under where I am, where everyone sees it */}
+      {/* writing to me, asking me: the first thing under where I am */}
+      <TalkCard />
+      {/* a kilometre (free or not) or a helping hand, right after */}
       <SponsorsRow block />
       <WeatherCard />
 
       {ph === "before" && intro && (
         <div class="prose voice block">{intro.split(/\n{2,}/).map((p) => <p>{typo(p)}</p>)}</div>
       )}
-      {/* before I leave: the trail in 30 seconds (then it stays on the "About" page); the kiwi's short closes the page */}
+      {/* before I leave: the trail in 30 seconds (then it stays on the "About" page) */}
       {ph === "before" && <FilmCard film="trail" />}
       {/* (before I leave, the moment to sign up: after that it stays further down, and on the "About" page) */}
       {ph === "before" && <NotifyCard block />}
@@ -320,10 +321,7 @@ export function Home() {
         </section>
       )}
 
-      <div class="block"><NoteToEwan dayId={null} /></div>
-      <QuestionsRow block />
       {ph !== "before" && <NotifyCard block />}
-      <FilmCard film="kiwi" />
       <Footer />
     </div>
   );
