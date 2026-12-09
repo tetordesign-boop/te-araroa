@@ -1,6 +1,8 @@
 // The Carnet's "Sponsors". Tickets bought on the site are given on their own once paid (the "checkout" function asks
 // Stripe): here I see them, with their amount, and the rare one paid for a spot taken just before (to refund). Tickets
-// asked for free wait for my yes: "Attribuer" gives the spot (name, link, logo, which then turns in 3D on the map).
+// asked for free wait for my yes: "Attribuer" gives the spot (name, link, logo, which then turns in 3D on the map, and
+// the message, shown when someone taps it: I can change it or take it off). The picture sent with a free request waits
+// in the private "pending" bucket: on "Enregistrer" it moves to the media bucket, unless I chose another or none.
 // Then the gifts ("coups de pouce"), and the Stripe key that opens payments: pasted once, never shown again.
 // Kept in supabase/migrations/20261120000100_sponsors.sql and 20261121000200_sponsor_checkout.sql. Until the first has
 // run, this page says how to run it from the phone (copy, paste in Supabase, Run).
@@ -16,8 +18,10 @@ interface Req {
   id: string; spot_id: string; spot_label: string; name: string; contact: string; link: string | null; offer: string | null; message: string | null;
   lang: string; kind: "ask" | "buy"; status: "new" | "done" | "pending" | "paid" | "expired" | "conflict";
   amount_cents: number | null; hold_until: string | null; paid_at: string | null; created_at: string;
+  /** the picture sent with a free request, in the private "pending" bucket */
+  logo_tmp?: string | null;
 }
-interface Given { spot_id: string; name: string; logo: string | null; link: string | null }
+interface Given { spot_id: string; name: string; logo: string | null; link: string | null; message?: string | null }
 interface GiftRow { id: string; amount_cents: number; currency: string; name: string | null; message: string | null; email: string | null; created_at: string }
 
 const requests = signal<Req[] | null>(null);
@@ -37,10 +41,10 @@ export async function loadSponsors() {
       { ...base, id: "r4", spot_id: "km-812", spot_label: "Kilomètre 812", name: "Kea Coffee", link: "@keacoffee", message: "On adorerait le point le plus haut !", kind: "buy", status: "paid", amount_cents: 25000, paid_at: ago(1), created_at: ago(1.1) },
       { ...base, id: "r5", spot_id: "km-640", spot_label: "Kilomètre 640", name: "Tūī Outdoors", contact: "hi@tui.example", kind: "buy", status: "pending", amount_cents: 8000, hold_until: new Date(Date.now() + 20 * 60e3).toISOString(), created_at: ago(0.2) },
       { ...base, id: "r6", spot_id: "km-1", spot_label: "Kilomètre 1", name: "Lucas", contact: "lucas@example.com", kind: "buy", status: "conflict", amount_cents: 1000, paid_at: ago(30), created_at: ago(30) },
-      { ...base, id: "r3", spot_id: "km-2", spot_label: "Kilomètre 2", name: "Tom", contact: "@tom", offer: "0", message: "Pour le premier pas !", kind: "ask", status: "new", created_at: ago(0.1) },
+      { ...base, id: "r3", spot_id: "km-2", spot_label: "Kilomètre 2", name: "Tom", contact: "@tom", offer: "0", message: "Pour le premier pas !", kind: "ask", status: "new", created_at: ago(0.1), logo_tmp: "mock.png" },
       { ...base, id: "r2", spot_id: "km-120", spot_label: "Kilomètre 120", name: "Léa", contact: "lea@example.com", offer: "0", kind: "ask", status: "done", created_at: ago(24) },
     ];
-    given.value = [{ spot_id: "km-812", name: "Kea Coffee", logo: null, link: "https://www.instagram.com/keacoffee" }, { spot_id: "km-120", name: "Léa", logo: null, link: null }];
+    given.value = [{ spot_id: "km-812", name: "Kea Coffee", logo: null, link: "https://www.instagram.com/keacoffee", message: "On adorerait le point le plus haut !" }, { spot_id: "km-120", name: "Léa", logo: null, link: null, message: null }];
     gifts.value = [
       { id: "g1", amount_cents: 2000, currency: "eur", name: "Mamie Jo", message: "Bonne route mon grand !", email: null, created_at: ago(3) },
       { id: "g2", amount_cents: 500, currency: "eur", name: null, message: null, email: null, created_at: ago(50) },
@@ -50,8 +54,8 @@ export async function loadSponsors() {
     return;
   }
   const [r, g, gf, k] = await Promise.all([
-    sba.from("sponsor_requests").select("id, spot_id, spot_label, name, contact, link, offer, message, lang, kind, status, amount_cents, hold_until, paid_at, created_at").order("created_at", { ascending: false }).limit(300),
-    sba.from("sponsor_spots").select("spot_id, name, logo, link").order("created_at", { ascending: false }),
+    sba.from("sponsor_requests").select("id, spot_id, spot_label, name, contact, link, offer, message, lang, kind, status, amount_cents, hold_until, paid_at, created_at, logo_tmp").order("created_at", { ascending: false }).limit(300),
+    sba.from("sponsor_spots").select("spot_id, name, logo, link, message").order("created_at", { ascending: false }),
     sba.from("gifts").select("id, amount_cents, currency, name, message, email, created_at").order("created_at", { ascending: false }).limit(200),
     sba.rpc("admin_stripe_key_hint"),
   ]);
@@ -119,6 +123,29 @@ async function uploadLogo(file: File, spot: string): Promise<string> {
     if (error) throw error;
     return path;
   } finally { URL.revokeObjectURL(url); }
+}
+
+/** A free request's picture, from the private bucket where it waits, to the media bucket the map reads. */
+async function adoptPending(tmp: string, spot: string): Promise<string> {
+  const path = `sponsors/${spot}-${Date.now()}.png`;
+  if (MOCK) return path;
+  const { data: blob, error } = await sba.storage.from("pending").download(tmp);
+  if (error || !blob) throw error ?? new Error("image introuvable");
+  const up = await sba.storage.from("media").upload(path, blob, { upsert: true, contentType: "image/png", cacheControl: "31536000" });
+  if (up.error) throw up.error;
+  return path;
+}
+/** what the waiting picture looks like (a link that works an hour) */
+function usePendingUrl(tmp: string | null | undefined): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!tmp) { setUrl(null); return; }
+    if (MOCK) { setUrl(`data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#1F7A5C"/><text x="20" y="27" font-size="20" text-anchor="middle" fill="#fff" font-family="Arial">T</text></svg>')}`); return; }
+    let live = true;
+    sba.storage.from("pending").createSignedUrl(tmp, 3600).then(({ data }) => { if (live) setUrl(data?.signedUrl ?? null); });
+    return () => { live = false; };
+  }, [tmp]);
+  return url;
 }
 
 const euro = (c: number | null) => `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format((c ?? 0) / 100)} €`;
@@ -320,13 +347,24 @@ function Setup() {
   );
 }
 
-function GiveForm({ spot, initial, onDone, onCancel }: { spot: string; initial: Given; onDone: (g: Given) => void; onCancel: () => void }) {
+function GiveForm({ spot, initial, pending, request, onDone, onCancel }: {
+  spot: string; initial: Given;
+  /** the picture sent with the request, waiting in the private bucket, and the request it came with */
+  pending?: string | null; request?: string;
+  onDone: (g: Given) => void; onCancel: () => void;
+}) {
   const [name, setName] = useState(initial.name);
   const [link, setLink] = useState(initial.link ?? "");
+  const [message, setMessage] = useState(initial.message ?? "");
   const [logo, setLogo] = useState<string | null>(initial.logo);
   const [preview, setPreview] = useState<string | null>(initial.logo ? mediaUrl(initial.logo) : null);
+  /** the request's own picture is still the one chosen */
+  const [usePending, setUsePending] = useState(!!pending && !initial.logo);
+  const pendingUrl = usePendingUrl(usePending ? pending : null);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const shown = usePending ? pendingUrl : preview;
+  const hasLogo = usePending || !!logo;
 
   const pick = async (f: File | undefined) => {
     if (!f) return;
@@ -334,23 +372,39 @@ function GiveForm({ spot, initial, onDone, onCancel }: { spot: string; initial: 
     try {
       const path = await uploadLogo(f, spot);
       setLogo(path);
+      setUsePending(false);
       setPreview(MOCK ? URL.createObjectURL(f) : mediaUrl(path));
       say("Logo envoyé. Touche « Enregistrer ».");
     } catch (e) { say(`Logo pas envoyé : ${(e as Error).message}`); }
     setBusy(false);
   };
+  const drop = () => { setLogo(null); setPreview(null); setUsePending(false); };
   const save = async () => {
     const n = name.trim();
     if (!n) { say("Écris le nom à afficher."); return; }
     const l = link.trim() ? normLink(link) : null;
     if (link.trim() && !l) { say("Le lien n'est pas une adresse : @compte, site.com ou https://…"); return; }
+    const m = message.trim().replace(/\n{3,}/g, "\n\n").slice(0, 400) || null;
     setBusy(true);
-    const row: Given = { spot_id: spot, name: n, link: l, logo };
+    let finalLogo = logo;
+    if (usePending && pending) {
+      try { finalLogo = await adoptPending(pending, spot); }
+      catch (e) { setBusy(false); say(`L'image n'a pas suivi : ${(e as Error).message}. Réessaie, ou retire-la.`); return; }
+    }
+    const row: Given = { spot_id: spot, name: n, link: l, logo: finalLogo, message: m };
     const { error } = MOCK ? { error: null } : await sba.from("sponsor_spots").upsert(row);
     setBusy(false);
-    if (error) { say("Pas enregistré : vérifie le réseau et réessaie."); return; }
-    // the old logo, replaced, leaves the bucket
-    if (initial.logo && initial.logo !== logo && !MOCK) sba.storage.from("media").remove([initial.logo]).catch(() => {});
+    if (error) {
+      if (finalLogo && finalLogo !== logo && !MOCK) sba.storage.from("media").remove([finalLogo]).catch(() => {});
+      say("Pas enregistré : vérifie le réseau et réessaie."); return;
+    }
+    // the old logo, replaced, leaves the bucket; the request's picture, used or not, leaves the waiting one
+    if (initial.logo && initial.logo !== finalLogo && !MOCK) sba.storage.from("media").remove([initial.logo]).catch(() => {});
+    if (pending && request && !MOCK) {
+      sba.storage.from("pending").remove([pending]).catch(() => {});
+      sba.from("sponsor_requests").update({ logo_tmp: null }).eq("id", request).then(() => {}, () => {});
+      requests.value = (requests.value ?? []).map((x) => (x.id === request ? { ...x, logo_tmp: null } : x));
+    }
     onDone(row);
   };
 
@@ -359,11 +413,17 @@ function GiveForm({ spot, initial, onDone, onCancel }: { spot: string; initial: 
       <label class="cell"><span>Nom affiché</span><input value={name} maxLength={60} onInput={(e) => setName((e.target as HTMLInputElement).value)} /></label>
       <label class="cell"><span>Lien</span><input value={link} maxLength={300} inputMode="url" autoCapitalize="none" placeholder="@compte ou site.com" onInput={(e) => setLink((e.target as HTMLInputElement).value)} /></label>
       <div class="cell">
-        <span class="cell__main"><span class="cell__title">Logo</span><span class="cell__meta">{logo ? "Il tourne sur la carte à cet endroit." : "Sans logo, c'est son nom qui s'affiche."}</span></span>
-        {preview && <img class="spons__logo" src={preview} alt="" width={44} height={44} />}
-        <button class="textbtn" type="button" disabled={busy} onClick={() => file.current?.click()}>{logo ? "Changer" : "Choisir"}</button>
+        <span class="cell__main"><span class="cell__title">Logo ou photo</span><span class="cell__meta">{usePending ? "Celle qu'il a envoyée : elle tournera sur la carte." : logo ? "Il tourne sur la carte à cet endroit." : "Sans image, c'est son nom qui s'affiche."}</span></span>
+        {shown && <img class="spons__logo" src={shown} alt="" width={44} height={44} />}
+        {hasLogo && <button class="textbtn danger" type="button" disabled={busy} onClick={drop}>Retirer</button>}
+        <button class="textbtn" type="button" disabled={busy} onClick={() => file.current?.click()}>{hasLogo ? "Changer" : "Choisir"}</button>
         <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { pick((e.target as HTMLInputElement).files?.[0]); (e.target as HTMLInputElement).value = ""; }} />
       </div>
+      <label class="cell cell--stack">
+        <span class="cell__title">Message sur la carte</span>
+        <span class="cell__meta">Il s'affiche quand on touche son logo. Change-le ou vide-le pour ne rien montrer.</span>
+        <textarea class="short" value={message} maxLength={400} placeholder="Aucun message" onInput={(e) => setMessage((e.target as HTMLTextAreaElement).value)} />
+      </label>
       <div class="spons__actions">
         <button class="textbtn" type="button" disabled={busy} onClick={onCancel}>Annuler</button>
         <span style={{ flex: 1 }} />
@@ -394,9 +454,11 @@ function RequestCell({ r }: { r: Req }) {
     const { error } = MOCK ? { error: null } : await sba.from("sponsor_requests").delete().eq("id", r.id);
     setBusy(false);
     if (error) { say("Pas supprimée : vérifie le réseau et réessaie."); return; }
+    if (r.logo_tmp && !MOCK) sba.storage.from("pending").remove([r.logo_tmp]).catch(() => {});
     requests.value = (requests.value ?? []).filter((x) => x.id !== r.id);
   };
   const site = normLink(r.link);
+  const pic = usePendingUrl(giving ? null : r.logo_tmp);
 
   return (
     <div class="cell cell--stack spons">
@@ -407,10 +469,12 @@ function RequestCell({ r }: { r: Req }) {
       <p class="spons__who"><b>{r.name}</b> · <button class="textbtn" type="button" onClick={copy}>{r.contact}</button></p>
       <p class="spons__offer">{isFreeOffer(r.offer) ? "Ticket demandé gratuitement" : <>Prix proposé : <b>{r.offer}</b></>}</p>
       {r.link && <p class="spons__who">{site ? <a href={site} target="_blank" rel="noopener">{r.link}</a> : r.link}</p>}
+      {pic && <p class="spons__pic"><img class="spons__logo" src={pic} alt="" width={44} height={44} /><span class="cell__meta">L'image envoyée avec la demande</span></p>}
       {r.message && <p class="spons__msg">{r.message}</p>}
       {isGiven && !giving && <p class="cell__meta">Ce ticket est attribué.</p>}
       {giving ? (
-        <GiveForm spot={r.spot_id} initial={{ spot_id: r.spot_id, name: r.name, link: r.link ?? (/^@/.test(r.contact) ? r.contact : null), logo: null }}
+        <GiveForm spot={r.spot_id} initial={{ spot_id: r.spot_id, name: r.name, link: r.link ?? (/^@/.test(r.contact) ? r.contact : null), logo: null, message: r.message }}
+          pending={r.logo_tmp} request={r.id}
           onCancel={() => setGiving(false)}
           onDone={(g) => {
             given.value = [g, ...given.value.filter((x) => x.spot_id !== g.spot_id)];
@@ -457,7 +521,7 @@ function GivenCell({ g, label }: { g: Given; label: string }) {
   return (
     <div class="cell">
       {g.logo && <img class="spons__logo" src={mediaUrl(g.logo)} alt="" width={36} height={36} />}
-      <span class="cell__main"><span class="cell__title">{label}</span><span class="cell__meta">{g.name}{g.link ? ` · ${g.link.replace(/^https:\/\/(www\.)?/, "")}` : ""}</span></span>
+      <span class="cell__main"><span class="cell__title">{label}</span><span class="cell__meta">{g.name}{g.link ? ` · ${g.link.replace(/^https:\/\/(www\.)?/, "")}` : ""}{g.message ? ` · « ${g.message.length > 60 ? `${g.message.slice(0, 58)}…` : g.message} »` : ""}</span></span>
       <button class="textbtn" type="button" disabled={busy} onClick={() => setEditing(true)}>Modifier</button>
       <button class="textbtn danger" type="button" disabled={busy} onClick={free}>Libérer</button>
     </div>

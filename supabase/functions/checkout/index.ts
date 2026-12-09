@@ -2,6 +2,8 @@
 //   POST { action: "ticket", request, logo? }  → the Stripe payment page for a ticket held by start_purchase: its price
 //                                                and its spot come from the database, never from the browser; the
 //                                                buyer's logo (a small PNG) waits in the private "pending" bucket
+//   POST { action: "asklogo", request, logo }  → the picture sent with a ticket asked for free (request_sponsor, just
+//                                                before): it waits in the private "pending" bucket for my yes
 //   POST { action: "gift", amount, name?, message?, lang } → the Stripe payment page for a gift of that amount
 //   POST { action: "confirm", session }        → back from Stripe: asks Stripe itself whether it's paid; if so the
 //                                                ticket is given (its logo goes on the map) or the gift is kept. Safe
@@ -170,7 +172,9 @@ async function giveTicket(id: string, s: Record<string, any>) {
     }
     await db.storage.from("pending").remove([r.logo_tmp]);
   }
-  const { error } = await db.from("sponsor_spots").insert({ spot_id: r.spot_id, name: r.name, link: normLink(r.link), logo });
+  // (their word goes with it: shown when someone taps the logo; I can change it or take it off in the Carnet)
+  const message = (r.message ?? "").trim().slice(0, 400) || null;
+  const { error } = await db.from("sponsor_spots").insert({ spot_id: r.spot_id, name: r.name, link: normLink(r.link), logo, message });
   if (error) {
     // someone else's ticket got there first
     if (logo) await db.storage.from("media").remove([logo]);
@@ -179,6 +183,26 @@ async function giveTicket(id: string, s: Record<string, any>) {
   }
   await db.from("sponsor_requests").update({ logo_tmp: null }).eq("id", id);
   return out(r, "paid");
+}
+
+// ---------------------------------------------------------------- a ticket asked for free: its picture
+/** Only a request asked for free in the last ten minutes, still waiting, without a picture yet: once. */
+async function askLogo(body: Record<string, unknown>) {
+  const id = typeof body.request === "string" && UUID.test(body.request) ? body.request : null;
+  if (!id) return json({ error: "request" }, 400, cors);
+  const db = adminClient();
+  const { data: r, error } = await db.from("sponsor_requests").select("id,kind,status,created_at,logo_tmp").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!r || r.kind !== "ask" || r.status !== "new") return json({ error: "request" }, 404, cors);
+  if (r.logo_tmp) return json({ error: "already" }, 409, cors);
+  if (Date.now() - Date.parse(r.created_at) > 10 * 60_000) return json({ error: "late" }, 410, cors);
+  const png = pngBytes(body.logo);
+  if (!png) return json({ error: "image" }, 400, cors);
+  const name = `${r.id}.png`;
+  const up = await db.storage.from("pending").upload(name, png, { contentType: "image/png", upsert: false });
+  if (up.error) return json({ error: "already" }, 409, cors);
+  await db.from("sponsor_requests").update({ logo_tmp: name }).eq("id", r.id);
+  return json({ ok: true }, 200, cors);
 }
 
 // ---------------------------------------------------------------- a gift
@@ -192,7 +216,7 @@ function tooMany(ip: string) {
 
 async function gift(body: Record<string, unknown>, ip: string) {
   const amount = Math.round(Number(body.amount));
-  if (!Number.isFinite(amount) || amount < 100 || amount > 1_000_000) return json({ error: "amount" }, 400, cors);
+  if (!Number.isFinite(amount) || amount < 100 || amount > MAX_UNITS * 100) return json({ error: "amount" }, 400, cors);
   if (tooMany(ip)) return json({ error: "rate" }, 429, cors);
   const en = body.lang === "en";
   const name = clip(body.name, 60), message = clip(body.message, 300);
@@ -269,6 +293,7 @@ Deno.serve(async (req) => {
   try {
     switch (body.action) {
       case "ticket": return await ticket(body);
+      case "asklogo": return await askLogo(body);
       case "gift": return await gift(body, ip);
       case "confirm": return await confirm(body);
       case "sweep": {

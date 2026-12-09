@@ -1,6 +1,6 @@
 // The sponsors on the map: at each spot given to a brand, its logo turns in 3D like a coin, floating above the
 // trail, its shadow narrowing as it turns edge-on. A tap opens a small card under it: the name, the place, the link
-// to its site or Instagram, and the way to the trail's tickets. A spot given to someone without a logo (a friend's
+// to its site or Instagram, the word its sponsor left, and the way to the trail's tickets. A spot given to someone without a logo (a friend's
 // kilometre) is a small name tag instead.
 // Near the top of the map (Ship Cove and the first kilometres, at the top of the whole island), a coin standing over
 // its spot would sit under the header: there it hangs below its spot instead, and goes back up when there's room.
@@ -21,9 +21,11 @@ function build(spot: Spot, owner: Taken, l: "fr" | "en", close: () => void): HTM
   el.setAttribute("aria-expanded", "false");
   el.setAttribute("aria-label", `${l === "fr" ? "Sponsor" : "Sponsor"} : ${owner.name}, ${spot.name[l]}`);
   const link = owner.link ? `<a class="spin__link" href="${esc(owner.link)}" target="_blank" rel="noopener">${l === "fr" ? "Voir" : "Visit"} ${esc(linkLabel(owner.link))}</a>` : "";
-  const card = `<div class="spin__card" role="group">
+  // their word, as they wrote it (it scrolls inside the card when it's long)
+  const said = owner.message ? `<q class="spin__said">${esc(owner.message)}</q>` : "";
+  const card = `<div class="spin__card${owner.message ? " has-said" : ""}" role="group">
       ${logo ? `<img class="spin__cardlogo" src="${esc(logo)}" alt="" width="40" height="40">` : ""}
-      <span class="spin__cardtext"><b>${esc(owner.name)}</b><span>${esc(spot.name[l])}</span>${link}
+      <span class="spin__cardtext"><b>${esc(owner.name)}</b><span>${esc(spot.name[l])}</span>${said}${link}
       <button class="spin__more" type="button">${l === "fr" ? "Les tickets du sentier" : "The trail's tickets"}</button></span>
     </div>`;
   el.innerHTML = logo

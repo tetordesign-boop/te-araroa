@@ -2003,6 +2003,11 @@ input, textarea { caret-color: var(--marker); }
 .spin__cardlogo { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #fff; box-shadow: 0 0 0 2px var(--marker); }
 .spin__cardtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; color: var(--ink-2); }
 .spin__cardtext b { font-size: 15px; color: var(--ink); font-weight: 800; font-stretch: 112%; }
+/* the sponsor's word, under their name: quoted, and scrolling inside the card when it's long */
+.spin__card.has-said { max-width: 260px; }
+.spin__said { display: block; margin: 6px 0 2px; padding-left: 9px; border-left: 2px solid var(--marker); max-height: 7.6em; overflow-y: auto; overscroll-behavior: contain;
+  font-size: 13.5px; line-height: 1.4; color: var(--story); white-space: pre-line; overflow-wrap: anywhere; quotes: none; }
+.spin__said::before, .spin__said::after { content: none; }
 .spin__link { margin-top: 4px; color: var(--marker-hot); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
 .spin__more { margin-top: 6px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 650; color: var(--ink-3); text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 /* hanging below its spot, near the top of the map: the shadow on the spot, the stem, then the coin; the card opens under it */
@@ -2022,6 +2027,7 @@ html[data-sheet="full"] .spin__float, html[data-sheet="full"] .spin__coin, html[
 .tk__owner b { font-weight: 800; }
 .tk__owner a { color: var(--marker-hot); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
 .tk__logo { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #fff; box-shadow: 0 0 0 2px var(--marker); }
+.tk__said { margin: 10px 0 0; padding-left: 10px; border-left: 2px solid var(--marker); font-size: 14.5px; line-height: 1.45; color: var(--story); white-space: pre-line; overflow-wrap: anywhere; }
 /* back from Stripe: the ticket is paid */
 .tk-paid { position: relative; margin-top: 16px; padding: 16px 18px 16px 104px; min-height: 76px; border-radius: var(--r-card);
   background: linear-gradient(160deg, rgba(255, 107, 18, 0.16), rgba(255, 107, 18, 0.05)); box-shadow: inset 0 0 0 1px rgba(255, 139, 61, 0.35); }
@@ -2033,7 +2039,7 @@ html[data-sheet="full"] .spin__float, html[data-sheet="full"] .spin__coin, html[
 @media (prefers-reduced-motion: reduce) { .tk-paid__stamp { animation: none; } }
 .tk-paid.is-waiting { padding-left: 18px; min-height: 0; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); }
 
-/* the ticket form: the price (free or not), then the logo for a paid one */
+/* the ticket form: the price (0 € is free), then the logo or photo */
 .tk__logopick { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 0; cursor: pointer; color: var(--marker-hot); font-weight: 700; }
 .tk__logopick img, .tk__logoempty { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #fff; box-shadow: 0 0 0 2px var(--marker); }
 .tk__logoempty { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-strong); border: 0; }
@@ -2041,14 +2047,6 @@ html[data-sheet="full"] .spin__float, html[data-sheet="full"] .spin__coin, html[
 .tk__price { position: relative; }
 .tk__price .field { padding-right: 40px; font-size: 20px; font-weight: 800; }
 .tk__price span { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--ink-2); font-weight: 800; pointer-events: none; }
-/* the price is open: "Gratuit" first, a few amounts, or any other typed below */
-.tk__prices { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px; }
-.tk__chip { height: 44px; border-radius: 12px; background: var(--fill); color: var(--ink-2); font-size: 15px; font-weight: 750;
-  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.35s var(--spring); }
-.tk__chip.is-on { background: rgba(255, 107, 18, 0.16); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--marker); }
-.tk__chip:active { transform: scale(0.95); }
-.tk__chip:focus-visible { outline: 2px solid var(--marker-hot); outline-offset: 2px; }
-.tk__logonote { margin: 6px 0 2px; }
 .tk__secure { margin: 2px 0 0; }
 
 /* a helping hand: the amounts, then the payment */

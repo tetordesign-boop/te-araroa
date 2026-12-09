@@ -8,7 +8,7 @@
 // to help.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { lang, t } from "../i18n";
-import { fmtInt } from "../lib/format";
+import { fmtInt, typo } from "../lib/format";
 import { profile } from "../lib/places";
 import { play } from "../lib/sound";
 import {
@@ -32,14 +32,13 @@ const W = {
     near: "près de",
     free: "Libre", takenBy: "Réservé", asked: "Demandé",
     want: "Je veux ce ticket", gone: "Déjà réservé",
-    who: "Votre nom ou votre marque", contact: "Pour vous joindre", contactHint: "e-mail ou Instagram", msg: "Un mot", msgHint: "facultatif",
+    who: "Votre nom ou votre marque", contact: "Pour vous joindre", contactHint: "e-mail ou Instagram", msg: "Un mot", msgHint: "facultatif, il s'affiche quand on touche votre kilomètre sur la carte",
     visit: "Voir",
-    link: "Votre site ou votre Insta", linkHint: "pour le lien sous votre nom", logo: "Votre logo", logoHint: "facultatif, carré de préférence", logoPick: "Choisir une image", logoChange: "Changer",
-    price: "Votre prix", priceHint: "libre, même 0 €", freePrice: "Gratuit", otherPrice: "Autre montant",
-    logoPaid: "Un logo ? Envoyez-le-moi quand je vous réponds : je l'ajoute sur la carte.",
+    link: "Votre site ou votre Insta", linkHint: "pour le lien sous votre nom", logo: "Votre logo ou une photo", logoHint: "facultatif, il tourne sur la carte à votre kilomètre", logoPick: "Choisir une image", logoChange: "Changer",
+    price: "Votre prix", priceHint: "prix libre, 0 € pour un ticket gratuit",
     pay: (n: string) => `Payer ${n} €`, send: "Prendre ce ticket gratuitement", sending: "Un instant…", cancel: "Annuler",
     secure: "Paiement sécurisé par Stripe : carte, Apple Pay ou Google Pay. Vous pouvez encore changer le montant sur la page de paiement. Le ticket est à vous dès que c'est payé.",
-    needWho: "Écrivez votre nom ou celui de votre marque.", needContact: "Laissez-moi un moyen de vous joindre.", needPrice: `Le prix va de 0 à ${MAX_EUR} €.`, badLogo: "Ce fichier n'est pas une image.",
+    needWho: "Écrivez votre nom ou celui de votre marque.", needContact: "Laissez-moi un moyen de vous joindre.", needPrice: `Le prix va de 0 à ${fmtInt(MAX_EUR, "fr")} €.`, badLogo: "Ce fichier n'est pas une image.",
     err: {
       rate: "Trop de demandes d'un coup : réessayez dans quelques minutes.", links: "Un seul lien par message, s'il vous plaît.",
       taken: "Quelqu'un vient de le prendre : choisissez-en un autre.", held: "Quelqu'un est en train de le payer : choisissez-en un autre, ou réessayez dans une demi-heure.",
@@ -53,8 +52,8 @@ const W = {
     paidUnpaid: "Le paiement n'est pas encore confirmé. Si vous avez payé, votre ticket arrive dans quelques minutes.",
     paidGift: (n: string) => `Merci pour ce coup de pouce de ${n} € ! Ça m'aide vraiment sur le sentier.`,
     how: "Comment ça marche",
-    steps: ["Vous choisissez votre kilomètre sur le sentier, et votre prix : celui que vous voulez, ou rien du tout.", "Avec un prix, vous payez en sécurité avec Stripe (carte, Apple Pay ou Google Pay) et le kilomètre est à vous tout de suite. Gratuit, je le valide dès que j'ai du réseau.", "Votre nom (ou votre logo) est sur la carte, avec votre lien. Et quand j'y passe, je vous envoie une photo de l'endroit."],
-    freeNote: "Pas de budget ? Choisissez « Gratuit » : c'est un vrai ticket, comme les autres.",
+    steps: ["Vous choisissez votre kilomètre sur le sentier, et votre prix : celui que vous voulez, de 0 € à ce qui vous plaît.", "À 0 €, je reçois votre demande et je la valide dès que j'ai du réseau. Avec un prix, vous payez en sécurité avec Stripe (carte, Apple Pay ou Google Pay) et le kilomètre est à vous tout de suite.", "Votre logo (ou votre nom) est sur la carte, avec votre lien, et votre mot s'affiche quand on le touche. Et quand j'y passe, je vous envoie une photo de l'endroit."],
+    freeNote: "Pas de budget ? Laissez le prix à 0 € : c'est un vrai ticket, avec votre logo et votre mot, comme les autres.",
     counts: (free: string, total: string) => `${free} kilomètres libres sur ${total}`,
     gift: {
       title: "Un coup de pouce",
@@ -72,14 +71,13 @@ const W = {
     near: "near",
     free: "Free", takenBy: "Taken", asked: "Requested",
     want: "I want this ticket", gone: "Already taken",
-    who: "Your name or your brand", contact: "How to reach you", contactHint: "email or Instagram", msg: "A word", msgHint: "optional",
+    who: "Your name or your brand", contact: "How to reach you", contactHint: "email or Instagram", msg: "A word", msgHint: "optional, it shows when someone taps your kilometre on the map",
     visit: "Visit",
-    link: "Your website or Instagram", linkHint: "for the link under your name", logo: "Your logo", logoHint: "optional, square if you can", logoPick: "Choose an image", logoChange: "Change",
-    price: "Your price", priceHint: "up to you, even €0", freePrice: "Free", otherPrice: "Other amount",
-    logoPaid: "A logo? Send it to me when I get back to you: I'll add it to the map.",
+    link: "Your website or Instagram", linkHint: "for the link under your name", logo: "Your logo or a photo", logoHint: "optional, it turns on the map at your kilometre", logoPick: "Choose an image", logoChange: "Change",
+    price: "Your price", priceHint: "pay what you like, €0 for a free ticket",
     pay: (n: string) => `Pay €${n}`, send: "Take this ticket for free", sending: "One moment…", cancel: "Cancel",
     secure: "Secure payment by Stripe: card, Apple Pay or Google Pay. You can still change the amount on the payment page. The ticket is yours as soon as it's paid.",
-    needWho: "Write your name or your brand's.", needContact: "Leave me a way to reach you.", needPrice: `The price goes from €0 to €${MAX_EUR}.`, badLogo: "That file isn't an image.",
+    needWho: "Write your name or your brand's.", needContact: "Leave me a way to reach you.", needPrice: `The price goes from €0 to €${fmtInt(MAX_EUR, "en")}.`, badLogo: "That file isn't an image.",
     err: {
       rate: "Too many requests at once: try again in a few minutes.", links: "One link per message, please.",
       taken: "Someone just took it: pick another one.", held: "Someone is paying for it right now: pick another one, or try again in half an hour.",
@@ -93,8 +91,8 @@ const W = {
     paidUnpaid: "The payment isn't confirmed yet. If you paid, your ticket arrives in a few minutes.",
     paidGift: (n: string) => `Thank you for this €${n} boost! It really helps on the trail.`,
     how: "How it works",
-    steps: ["You pick your kilometre on the trail, and your price: whatever you like, or nothing at all.", "With a price, you pay securely with Stripe (card, Apple Pay or Google Pay) and the kilometre is yours at once. For free, I confirm it as soon as I have signal.", "Your name (or logo) is on the map, with your link. And when I walk through it, I send you a photo of the spot."],
-    freeNote: "No budget? Pick “Free”: it's a real ticket, like the others.",
+    steps: ["You pick your kilometre on the trail, and your price: whatever you like, from €0 up.", "At €0, I get your request and confirm it as soon as I have signal. With a price, you pay securely with Stripe (card, Apple Pay or Google Pay) and the kilometre is yours at once.", "Your logo (or your name) is on the map, with your link, and your word shows when someone taps it. And when I walk through it, I send you a photo of the spot."],
+    freeNote: "No budget? Leave the price at €0: it's a real ticket, with your logo and your word, like the others.",
     counts: (free: string, total: string) => `${free} of ${total} kilometres still free`,
     gift: {
       title: "A helping hand",
@@ -442,7 +440,7 @@ function Ticket({ spot }: { spot: Spot }) {
   const priceField = useRef<HTMLInputElement>(null);
   useEffect(() => { if (open) { untilt(); whoField.current?.focus(); } }, [open]);
   useEffect(() => () => { if (mine) URL.revokeObjectURL(mine.url); }, [mine]);
-  const price = Math.round(parseFloat(euros.replace(",", ".")) || 0);
+  const price = Math.round(parseFloat(euros.replace(",", ".").replace(/\s/g, "")) || 0);
   /** for nothing (or less than a euro, which no card can pay): a free ticket */
   const free = price < MIN_EUR;
 
@@ -484,7 +482,7 @@ function Ticket({ spot }: { spot: Spot }) {
     setState({ kind: "sending" });
     if (free) {
       // a ticket for nothing: on the map once I accept it in the Carnet (so a robot can't fill the map)
-      const r = await requestSpot(spot, { who: who.trim(), contact: contact.trim(), link: link.trim(), offer: "0", message: msg.trim() }, l);
+      const r = await requestSpot(spot, { who: who.trim(), contact: contact.trim(), link: link.trim(), offer: "0", message: msg.trim(), logo: mine?.blob ?? null }, l);
       if (r !== "ok") { setState({ kind: "error", msg: w.err[r] }); return; }
       setState({ kind: "idle" });
       setOpen(false);
@@ -521,6 +519,7 @@ function Ticket({ spot }: { spot: Spot }) {
               <span><b>{owner.name}</b>{owner.link && <a href={owner.link} target="_blank" rel="noopener">{w.visit} {linkLabel(owner.link)}</a>}</span>
             </p>
           )}
+          {owner?.message && <blockquote class="tk__said">{typo(owner.message)}</blockquote>}
           <span class={`tk__stamp${sent ? " is-asked" : by ? " is-taken" : ""}`} aria-hidden={!sent && !by}>
             {stamp}{by && !sent ? <small>{by}</small> : null}
           </span>
@@ -540,30 +539,18 @@ function Ticket({ spot }: { spot: Spot }) {
               <input ref={contactField} id="tk-contact" class="field" type="text" maxLength={120} autoComplete="email" inputMode="email" value={contact} onInput={(e) => setContact((e.target as HTMLInputElement).value)} />
               <label class="note__label" for="tk-link">{w.link} <span class="tk__hint">({w.linkHint})</span></label>
               <input id="tk-link" class="field" type="text" maxLength={200} inputMode="url" autoComplete="url" autoCapitalize="none" placeholder="@…  /  monsite.com" value={link} onInput={(e) => setLink((e.target as HTMLInputElement).value)} />
-              <span class="note__label" id="tk-price-label">{w.price} <span class="tk__hint">({w.priceHint})</span></span>
-              <div class="tk__prices" role="group" aria-labelledby="tk-price-label">
-                {[0, 5, 10, 20].map((v) => (
-                  <button type="button" class={`tk__chip${(v === 0 ? free : price === v) ? " is-on" : ""}`} aria-pressed={v === 0 ? free : price === v}
-                    onClick={() => { setEuros(v ? String(v) : ""); setState({ kind: "idle" }); }}>
-                    {v ? (l === "fr" ? `${v} €` : `€${v}`) : w.freePrice}
-                  </button>
-                ))}
-              </div>
+              <label class="note__label" for="tk-price">{w.price} <span class="tk__hint">({w.priceHint})</span></label>
               <div class="tk__price">
-                <input ref={priceField} id="tk-price" class="field num" type="number" inputMode="numeric" min={0} max={MAX_EUR} step={1} placeholder="0" aria-label={w.otherPrice}
-                  value={euros} onInput={(e) => setEuros((e.target as HTMLInputElement).value)} />
+                <input ref={priceField} id="tk-price" class="field num" type="number" inputMode="decimal" min={0} max={MAX_EUR} step={1} placeholder="0"
+                  value={euros} onInput={(e) => { setEuros((e.target as HTMLInputElement).value); if (state.kind === "error") setState({ kind: "idle" }); }} />
                 <span aria-hidden="true">€</span>
               </div>
-              {free ? <p class="fine tk__logonote">{w.logoPaid}</p> : (
-                <>
-                  <span class="note__label">{w.logo} <span class="tk__hint">({w.logoHint})</span></span>
-                  <label class="tk__logopick">
-                    {mine ? <img src={mine.url} alt="" width={44} height={44} /> : <span class="tk__logoempty" aria-hidden="true" />}
-                    <span>{mine ? w.logoChange : w.logoPick}</span>
-                    <input type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif" class="sr-only" onChange={pickLogo} />
-                  </label>
-                </>
-              )}
+              <span class="note__label">{w.logo} <span class="tk__hint">({w.logoHint})</span></span>
+              <label class="tk__logopick">
+                {mine ? <img src={mine.url} alt="" width={44} height={44} /> : <span class="tk__logoempty" aria-hidden="true" />}
+                <span>{mine ? w.logoChange : w.logoPick}</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif" class="sr-only" onChange={pickLogo} />
+              </label>
               <label class="note__label" for="tk-msg">{w.msg} <span class="tk__hint">({w.msgHint})</span></label>
               <textarea id="tk-msg" class="field" rows={2} maxLength={400} value={msg} onInput={(e) => setMsg((e.target as HTMLTextAreaElement).value)} />
               <input type="text" name="website" tabIndex={-1} autoComplete="off" class="sr-only" aria-hidden="true" value={trap} onInput={(e) => setTrap((e.target as HTMLInputElement).value)} />

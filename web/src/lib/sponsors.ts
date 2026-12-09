@@ -3,7 +3,10 @@
 // (its stops, the passes of the map data, the elevation profile), and which ones are taken comes from `sponsor_spots`.
 // Buying one is direct: `start_purchase` holds the kilometre a little while (rate limited), the "checkout" server
 // function opens a Stripe payment at that price, and once paid it's given automatically (the function checks the
-// payment with Stripe itself). One asked for free goes through `request_sponsor` and waits for my yes in the Carnet.
+// payment with Stripe itself). One asked for free goes through `request_sponsor` and waits for my yes in the Carnet
+// (its picture, if any, waits beside it in the private "pending" bucket, sent through the "checkout" function).
+// The price is free: 0 € is a free ticket, anything from 1 € is paid. A ticket's message shows on the map, under its
+// logo, once the ticket is given.
 // A gift ("un coup de pouce") is a Stripe payment of the amount chosen, with nothing to give back.
 import { computed, signal } from "@preact/signals";
 import { MOCK, SUPABASE_KEY, SUPABASE_URL, mediaUrl } from "../config";
@@ -21,8 +24,8 @@ export interface Spot {
   km: number;
 }
 
-/** a spot given to someone: their name, and for a brand its logo (a file in the media bucket) and its link */
-export interface Taken { spot_id: string; name: string; logo: string | null; link: string | null }
+/** a spot given to someone: their name, their logo (a file in the media bucket), their link and their message */
+export interface Taken { spot_id: string; name: string; logo: string | null; link: string | null; message?: string | null }
 
 // ------------------------------------------------------------------ the spots
 // passes the map data names twice over: the pass, then its Māori name in a smaller line
@@ -83,15 +86,17 @@ export function loadTaken(force = false): Promise<void> {
   if (loading && !force) return loading;
   loading = (async () => {
     if (MOCK) {
-      const t = (spot_id: string, name: string, logo: string | null = null, link: string | null = null): [string, Taken] => [spot_id, { spot_id, name, logo, link }];
+      const t = (spot_id: string, name: string, logo: string | null = null, link: string | null = null, message: string | null = null): [string, Taken] => [spot_id, { spot_id, name, logo, link, message }];
       taken.value = new Map([
-        t("km-640", "Kea Coffee", mockLogo("K", "#1F7A5C", "#F5E9C8"), "https://www.instagram.com/keacoffee"),
+        t("km-640", "Kea Coffee", mockLogo("K", "#1F7A5C", "#F5E9C8"), "https://www.instagram.com/keacoffee", "Un café chaud t'attend à Wānaka, Ewan. Tiens bon dans la montée !"),
         t("km-1", "Tūī Outdoors", mockLogo("T", "#FF6B12", "#1A0A00"), "https://example.com"),
         t("km-300", "Mamie Jo"), t("km-120", "Léa"), t("km-121", "Léa"),
       ]);
       return;
     }
-    const { data, error } = await sb.from("sponsor_spots").select("spot_id,name,logo,link");
+    let { data, error } = await sb.from("sponsor_spots").select("spot_id,name,logo,link,message");
+    // (before the messages reached the database)
+    if (error && /42703|message/.test(`${error.code} ${error.message}`)) ({ data, error } = await sb.from("sponsor_spots").select("spot_id,name,logo,link"));
     if (error) {
       if (/does not exist|schema cache|42P01|PGRST205/i.test(`${error.code} ${error.message}`)) sponsorsReady.value = false;
       loading = null;
@@ -104,14 +109,19 @@ export function loadTaken(force = false): Promise<void> {
 }
 
 export type AskResult = "ok" | "rate" | "links" | "closed" | "error";
-export interface Ask { who: string; contact: string; link: string; offer: string; message: string }
+export interface Ask { who: string; contact: string; link: string; offer: string; message: string; logo: Blob | null }
+/** A ticket for free: a request I answer in the Carnet, and its picture sent beside it. */
 export async function requestSpot(spot: Spot, a: Ask, lang: Lang): Promise<AskResult> {
   if (MOCK) { await new Promise((r) => setTimeout(r, 500)); return "ok"; }
-  const { error } = await sb.rpc("request_sponsor", {
+  const { data: id, error } = await sb.rpc("request_sponsor", {
     p_spot: spot.id, p_label: spot.name.fr, p_name: a.who, p_contact: a.contact, p_link: a.link || null, p_offer: a.offer || null,
     p_message: a.message || null, p_lang: lang, p_device: deviceId,
   });
-  if (!error) return "ok";
+  if (!error) {
+    // (the request is in: a picture that doesn't make it never undoes it)
+    if (a.logo && typeof id === "string") { try { await checkout({ action: "asklogo", request: id, logo: await b64(a.logo) }); } catch (_) { /* without it */ } }
+    return "ok";
+  }
   const m = `${error.code} ${error.message}`;
   if (m.includes("rate_limited")) return "rate";
   if (m.includes("too_many_links")) return "links";
@@ -120,7 +130,8 @@ export async function requestSpot(spot: Spot, a: Ask, lang: Lang): Promise<AskRe
 }
 
 // ------------------------------------------------------------------ buying a ticket, giving a hand
-/** the least a kilometre costs (for nothing, it's a request I answer: nobody fills the map for free), and the most */
+/** a price of 1 € or more is paid (below, it's free: a request I answer, so a robot can't fill the map), and the most
+ * one payment takes */
 export const MIN_EUR = 1;
 export const MAX_EUR = 10000;
 /** the amounts offered for a gift (any other can be typed) */
