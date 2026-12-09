@@ -13,8 +13,16 @@ const NAME_KEY = "hut-name";
  * listed here (the database doesn't let a visitor read the notes back): the section says so plainly, and after
  * sending, the sender sees their own words once, as a receipt. `dayId` ties the note to the day it was written from.
  */
-export function NoteToEwan({ dayId }: { dayId: string | null }) {
-  const [writing, setWriting] = useState(false);
+export function NoteToEwan({ dayId, bare, startOpen, onClose }: {
+  dayId: string | null;
+  /** inside the "Écrivez-moi" block: no title or intro of its own (the block has them) */
+  bare?: boolean;
+  /** the form is open at once (the tap that showed it was the tap to write) */
+  startOpen?: boolean;
+  /** "Annuler" closes the block instead of going back to the button */
+  onClose?: () => void;
+}) {
+  const [writing, setWriting] = useState(!!startOpen);
   const [name, setName] = useState(() => { try { return localStorage.getItem(NAME_KEY) ?? ""; } catch (_) { return ""; } });
   const [body, setBody] = useState("");
   const [trap, setTrap] = useState("");
@@ -25,17 +33,22 @@ export function NoteToEwan({ dayId }: { dayId: string | null }) {
   const bodyField = useRef<HTMLTextAreaElement>(null);
   const writeBtn = useRef<HTMLButtonElement>(null);
   const receipt = useRef<HTMLDivElement>(null);
-  const id = `note-${dayId ?? "home"}`;
+  const id = `note-${dayId ?? "home"}${bare ? "-talk" : ""}`;
 
   // a new day page starts fresh
-  useEffect(() => { setWriting(false); setSent(null); setState({ kind: "idle" }); }, [dayId]);
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } setWriting(false); setSent(null); setState({ kind: "idle" }); }, [dayId]);
   useEffect(() => {
     if (writing) (name.trim() ? bodyField.current : nameField.current)?.focus();
   }, [writing]);
   useEffect(() => { if (sent) receipt.current?.focus({ preventScroll: true }); }, [sent]);
 
   const open = () => { setSent(null); setState({ kind: "idle" }); setWriting(true); };
-  const cancel = () => { setWriting(false); setState({ kind: "idle" }); requestAnimationFrame(() => writeBtn.current?.focus({ preventScroll: true })); };
+  const cancel = () => {
+    setWriting(false); setState({ kind: "idle" });
+    if (onClose) { onClose(); return; }
+    requestAnimationFrame(() => writeBtn.current?.focus({ preventScroll: true }));
+  };
 
   /** a missing field says so with a little shake, the way a wrong password does */
   const shake = (el: HTMLElement | null) => {
@@ -67,9 +80,9 @@ export function NoteToEwan({ dayId }: { dayId: string | null }) {
   };
 
   return (
-    <section class="note" aria-labelledby={id}>
-      <h2 class="h-section" id={id}>{t("noteTitle")}</h2>
-      <p class="note__intro">{t("noteIntro")}</p>
+    <section class={`note${bare ? " note--bare" : ""}`} aria-labelledby={bare ? undefined : id} aria-label={bare ? t("noteTitle") : undefined}>
+      {!bare && <h2 class="h-section" id={id}>{t("noteTitle")}</h2>}
+      {!bare && <p class="note__intro">{t("noteIntro")}</p>}
 
       {sent && !writing && (
         <div class="note__receipt" ref={receipt} tabIndex={-1}>

@@ -2,8 +2,8 @@
 // each kilometre is one. The whole trail is drawn as its skyline (the elevation profile): a finger slides along it, an
 // orange cursor follows with the km, the place and the height, and holds on to a pass when near one; let go and the
 // kilometre's ticket comes out of the slot below, foil catching the light. "Je veux ce ticket" opens a small form
-// inside it: a price, and the payment goes straight to Stripe (the ticket is given as soon as it's paid); or, with no
-// budget, a request I answer. At the foot, "un coup de pouce": a small line that opens on one field, the amount people
+// inside it: the price is free (0 € is a choice like any other). With a price, the payment goes straight to Stripe and
+// the ticket is given as soon as it's paid; for nothing, it's a request I accept in the Carnet. At the foot, "un coup de pouce": a small line that opens on one field, the amount people
 // want to give (Stripe still lets them change it), for those who just want
 // to help.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -18,12 +18,13 @@ import type { Lang } from "../types";
 import { ChevronRight } from "./icons";
 import { PageHead } from "./Pages";
 import { route } from "../lib/data";
+import { NoteToEwan } from "./NoteToEwan";
 import { go, hrefFor, isDesktop, mapApi } from "./state";
 
 // ------------------------------------------------------------------ words (first person; place names stay as they are)
 const W = {
   fr: {
-    lead: "Je marche 1 334 km, de Ship Cove à Bluff. Chaque kilomètre peut porter votre nom ou celui de votre marque, au prix que vous choisissez. Sur le sentier, on paie les refuges avec des tickets : ici, chaque kilomètre en est un.",
+    lead: "Je marche 1 334 km, de Ship Cove à Bluff. Chaque kilomètre peut porter votre nom ou celui de votre marque, au prix que vous voulez, même gratuitement. Sur le sentier, on paie les refuges avec des tickets : ici, chaque kilomètre en est un.",
     hint: "Glissez le long du sentier",
     hintKeys: "Flèches pour avancer, Entrée pour prendre le ticket",
     kind: "Ticket du sentier",
@@ -33,18 +34,18 @@ const W = {
     want: "Je veux ce ticket", gone: "Déjà réservé",
     who: "Votre nom ou votre marque", contact: "Pour vous joindre", contactHint: "e-mail ou Instagram", msg: "Un mot", msgHint: "facultatif",
     visit: "Voir",
-    link: "Votre site ou votre Insta", linkHint: "pour le lien sous votre logo", logo: "Votre logo", logoHint: "facultatif, carré de préférence", logoPick: "Choisir une image", logoChange: "Changer",
-    price: "Votre prix", priceHint: `à partir de ${MIN_EUR} €`,
-    askFree: "Pas de budget : je demande ce ticket gratuitement", askFreeHint: "sur accord, je vous réponds",
-    pay: (n: string) => `Payer ${n} €`, send: "Envoyer la demande", sending: "Un instant…", cancel: "Annuler",
+    link: "Votre site ou votre Insta", linkHint: "pour le lien sous votre nom", logo: "Votre logo", logoHint: "facultatif, carré de préférence", logoPick: "Choisir une image", logoChange: "Changer",
+    price: "Votre prix", priceHint: "libre, même 0 €", freePrice: "Gratuit", otherPrice: "Autre montant",
+    logoPaid: "Un logo ? Envoyez-le-moi quand je vous réponds : je l'ajoute sur la carte.",
+    pay: (n: string) => `Payer ${n} €`, send: "Prendre ce ticket gratuitement", sending: "Un instant…", cancel: "Annuler",
     secure: "Paiement sécurisé par Stripe : carte, Apple Pay ou Google Pay. Vous pouvez encore changer le montant sur la page de paiement. Le ticket est à vous dès que c'est payé.",
-    needWho: "Écrivez votre nom ou celui de votre marque.", needContact: "Laissez-moi un moyen de vous joindre.", needPrice: `Le prix commence à ${MIN_EUR} €.`, badLogo: "Ce fichier n'est pas une image.",
+    needWho: "Écrivez votre nom ou celui de votre marque.", needContact: "Laissez-moi un moyen de vous joindre.", needPrice: `Le prix va de 0 à ${MAX_EUR} €.`, badLogo: "Ce fichier n'est pas une image.",
     err: {
       rate: "Trop de demandes d'un coup : réessayez dans quelques minutes.", links: "Un seul lien par message, s'il vous plaît.",
       taken: "Quelqu'un vient de le prendre : choisissez-en un autre.", held: "Quelqu'un est en train de le payer : choisissez-en un autre, ou réessayez dans une demi-heure.",
       closed: "Le paiement n'est pas encore ouvert : réessayez bientôt.", error: "Ça n'est pas parti : vérifiez votre connexion et réessayez.",
     } as Record<string, string>,
-    thanksFree: "C'est noté, merci ! Je vous réponds dès que j'ai du réseau.",
+    thanksFree: "Merci ! Votre nom arrive sur la carte dès que je valide, à mon prochain passage avec du réseau.",
     checking: "Je vérifie le paiement…",
     paidTitle: "Paiement reçu, merci !",
     paidTicket: (label: string) => `Le ticket « ${label} » est à vous : votre nom est déjà sur la carte, et vous passez dans la vidéo quand j'y arrive.`,
@@ -52,8 +53,8 @@ const W = {
     paidUnpaid: "Le paiement n'est pas encore confirmé. Si vous avez payé, votre ticket arrive dans quelques minutes.",
     paidGift: (n: string) => `Merci pour ce coup de pouce de ${n} € ! Ça m'aide vraiment sur le sentier.`,
     how: "Comment ça marche",
-    steps: [`Vous choisissez votre kilomètre sur le sentier et votre prix, à partir de ${MIN_EUR} €.`, "Vous payez en sécurité avec Stripe : carte, Apple Pay ou Google Pay.", "Le kilomètre est à vous tout de suite : votre nom ou votre logo sur la carte, avec votre lien. Et quand j'y passe, je vous envoie une photo de l'endroit."],
-    freeNote: "Pas de budget ? Vous pouvez aussi demander un kilomètre gratuitement : je vous réponds.",
+    steps: ["Vous choisissez votre kilomètre sur le sentier, et votre prix : celui que vous voulez, ou rien du tout.", "Avec un prix, vous payez en sécurité avec Stripe (carte, Apple Pay ou Google Pay) et le kilomètre est à vous tout de suite. Gratuit, je le valide dès que j'ai du réseau.", "Votre nom (ou votre logo) est sur la carte, avec votre lien. Et quand j'y passe, je vous envoie une photo de l'endroit."],
+    freeNote: "Pas de budget ? Choisissez « Gratuit » : c'est un vrai ticket, comme les autres.",
     counts: (free: string, total: string) => `${free} kilomètres libres sur ${total}`,
     gift: {
       title: "Un coup de pouce",
@@ -63,7 +64,7 @@ const W = {
     },
   },
   en: {
-    lead: "I'm walking 1,334 km, from Ship Cove to Bluff. Every kilometre can carry your name or your brand's, at the price you choose. On the trail you pay for huts with tickets: here, every kilometre is one.",
+    lead: "I'm walking 1,334 km, from Ship Cove to Bluff. Every kilometre can carry your name or your brand's, at whatever price you like, even for free. On the trail you pay for huts with tickets: here, every kilometre is one.",
     hint: "Slide along the trail",
     hintKeys: "Arrow keys to move, Enter to take the ticket",
     kind: "Trail ticket",
@@ -73,18 +74,18 @@ const W = {
     want: "I want this ticket", gone: "Already taken",
     who: "Your name or your brand", contact: "How to reach you", contactHint: "email or Instagram", msg: "A word", msgHint: "optional",
     visit: "Visit",
-    link: "Your website or Instagram", linkHint: "for the link under your logo", logo: "Your logo", logoHint: "optional, square if you can", logoPick: "Choose an image", logoChange: "Change",
-    price: "Your price", priceHint: `from €${MIN_EUR}`,
-    askFree: "No budget: I'm asking for this ticket for free", askFreeHint: "if I agree, I'll get back to you",
-    pay: (n: string) => `Pay €${n}`, send: "Send the request", sending: "One moment…", cancel: "Cancel",
+    link: "Your website or Instagram", linkHint: "for the link under your name", logo: "Your logo", logoHint: "optional, square if you can", logoPick: "Choose an image", logoChange: "Change",
+    price: "Your price", priceHint: "up to you, even €0", freePrice: "Free", otherPrice: "Other amount",
+    logoPaid: "A logo? Send it to me when I get back to you: I'll add it to the map.",
+    pay: (n: string) => `Pay €${n}`, send: "Take this ticket for free", sending: "One moment…", cancel: "Cancel",
     secure: "Secure payment by Stripe: card, Apple Pay or Google Pay. You can still change the amount on the payment page. The ticket is yours as soon as it's paid.",
-    needWho: "Write your name or your brand's.", needContact: "Leave me a way to reach you.", needPrice: `The price starts at €${MIN_EUR}.`, badLogo: "That file isn't an image.",
+    needWho: "Write your name or your brand's.", needContact: "Leave me a way to reach you.", needPrice: `The price goes from €0 to €${MAX_EUR}.`, badLogo: "That file isn't an image.",
     err: {
       rate: "Too many requests at once: try again in a few minutes.", links: "One link per message, please.",
       taken: "Someone just took it: pick another one.", held: "Someone is paying for it right now: pick another one, or try again in half an hour.",
       closed: "Payments aren't open yet: try again soon.", error: "It didn't go through: check your connection and try again.",
     } as Record<string, string>,
-    thanksFree: "Got it, thank you! I'll get back to you as soon as I have signal.",
+    thanksFree: "Thank you! Your name goes on the map as soon as I confirm it, next time I have signal.",
     checking: "Checking the payment…",
     paidTitle: "Payment received, thank you!",
     paidTicket: (label: string) => `The “${label}” ticket is yours: your name is already on the map, and you're in the video when I get there.`,
@@ -92,8 +93,8 @@ const W = {
     paidUnpaid: "The payment isn't confirmed yet. If you paid, your ticket arrives in a few minutes.",
     paidGift: (n: string) => `Thank you for this €${n} boost! It really helps on the trail.`,
     how: "How it works",
-    steps: [`You pick your kilometre on the trail and your price, from €${MIN_EUR}.`, "You pay securely with Stripe: card, Apple Pay or Google Pay.", "The kilometre is yours at once: your name or logo on the map, with your link. And when I walk through it, I send you a photo of the spot."],
-    freeNote: "No budget? You can also ask for a kilometre for free: I'll get back to you.",
+    steps: ["You pick your kilometre on the trail, and your price: whatever you like, or nothing at all.", "With a price, you pay securely with Stripe (card, Apple Pay or Google Pay) and the kilometre is yours at once. For free, I confirm it as soon as I have signal.", "Your name (or logo) is on the map, with your link. And when I walk through it, I send you a photo of the spot."],
+    freeNote: "No budget? Pick “Free”: it's a real ticket, like the others.",
     counts: (free: string, total: string) => `${free} of ${total} kilometres still free`,
     gift: {
       title: "A helping hand",
@@ -175,6 +176,9 @@ export function SponsorsPage({ paid }: { paid?: boolean }) {
       </section>
 
       <Gift />
+
+      {/* supporting me for nothing at all: a note */}
+      <div class="block"><NoteToEwan dayId={null} /></div>
 
       <p class="fine block" style={{ marginTop: "20px" }}>{l === "fr" ? "Le tracé, les cols et les altitudes viennent des données du site (OpenStreetMap)." : "The route, passes and heights come from the site's data (OpenStreetMap)."}</p>
     </div>
@@ -428,8 +432,8 @@ function Ticket({ spot }: { spot: Spot }) {
   const [contact, setContact] = useState("");
   const [msg, setMsg] = useState("");
   const [link, setLink] = useState("");
-  const [euros, setEuros] = useState("10");
-  const [askFree, setAskFree] = useState(false);
+  // the price is open: nothing chosen means free
+  const [euros, setEuros] = useState("");
   const [mine, setMine] = useState<{ blob: Blob; url: string } | null>(null);
   const [trap, setTrap] = useState("");
   const [state, setState] = useState<{ kind: "idle" | "sending" | "error"; msg?: string }>({ kind: "idle" });
@@ -439,6 +443,8 @@ function Ticket({ spot }: { spot: Spot }) {
   useEffect(() => { if (open) { untilt(); whoField.current?.focus(); } }, [open]);
   useEffect(() => () => { if (mine) URL.revokeObjectURL(mine.url); }, [mine]);
   const price = Math.round(parseFloat(euros.replace(",", ".")) || 0);
+  /** for nothing (or less than a euro, which no card can pay): a free ticket */
+  const free = price < MIN_EUR;
 
   // the foil follows a mouse; a finger scrolls the page, so there the light sweeps once on its own
   const tilt = (e: PointerEvent) => {
@@ -474,10 +480,10 @@ function Ticket({ spot }: { spot: Spot }) {
     if (trap || state.kind === "sending") return;
     if (!who.trim()) { setState({ kind: "error", msg: w.needWho }); whoField.current?.focus(); shake(whoField.current); return; }
     if (!contact.trim()) { setState({ kind: "error", msg: w.needContact }); contactField.current?.focus(); shake(contactField.current); return; }
-    if (!askFree && !(price >= MIN_EUR && price <= MAX_EUR)) { setState({ kind: "error", msg: w.needPrice }); priceField.current?.focus(); shake(priceField.current); return; }
+    if (price < 0 || price > MAX_EUR) { setState({ kind: "error", msg: w.needPrice }); priceField.current?.focus(); shake(priceField.current); return; }
     setState({ kind: "sending" });
-    if (askFree) {
-      // a ticket for free: a request I answer in the Carnet (so nobody can fill the map for nothing)
+    if (free) {
+      // a ticket for nothing: on the map once I accept it in the Carnet (so a robot can't fill the map)
       const r = await requestSpot(spot, { who: who.trim(), contact: contact.trim(), link: link.trim(), offer: "0", message: msg.trim() }, l);
       if (r !== "ok") { setState({ kind: "error", msg: w.err[r] }); return; }
       setState({ kind: "idle" });
@@ -534,7 +540,21 @@ function Ticket({ spot }: { spot: Spot }) {
               <input ref={contactField} id="tk-contact" class="field" type="text" maxLength={120} autoComplete="email" inputMode="email" value={contact} onInput={(e) => setContact((e.target as HTMLInputElement).value)} />
               <label class="note__label" for="tk-link">{w.link} <span class="tk__hint">({w.linkHint})</span></label>
               <input id="tk-link" class="field" type="text" maxLength={200} inputMode="url" autoComplete="url" autoCapitalize="none" placeholder="@…  /  monsite.com" value={link} onInput={(e) => setLink((e.target as HTMLInputElement).value)} />
-              {!askFree && (
+              <span class="note__label" id="tk-price-label">{w.price} <span class="tk__hint">({w.priceHint})</span></span>
+              <div class="tk__prices" role="group" aria-labelledby="tk-price-label">
+                {[0, 5, 10, 20].map((v) => (
+                  <button type="button" class={`tk__chip${(v === 0 ? free : price === v) ? " is-on" : ""}`} aria-pressed={v === 0 ? free : price === v}
+                    onClick={() => { setEuros(v ? String(v) : ""); setState({ kind: "idle" }); }}>
+                    {v ? (l === "fr" ? `${v} €` : `€${v}`) : w.freePrice}
+                  </button>
+                ))}
+              </div>
+              <div class="tk__price">
+                <input ref={priceField} id="tk-price" class="field num" type="number" inputMode="numeric" min={0} max={MAX_EUR} step={1} placeholder="0" aria-label={w.otherPrice}
+                  value={euros} onInput={(e) => setEuros((e.target as HTMLInputElement).value)} />
+                <span aria-hidden="true">€</span>
+              </div>
+              {free ? <p class="fine tk__logonote">{w.logoPaid}</p> : (
                 <>
                   <span class="note__label">{w.logo} <span class="tk__hint">({w.logoHint})</span></span>
                   <label class="tk__logopick">
@@ -542,27 +562,18 @@ function Ticket({ spot }: { spot: Spot }) {
                     <span>{mine ? w.logoChange : w.logoPick}</span>
                     <input type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif" class="sr-only" onChange={pickLogo} />
                   </label>
-                  <label class="note__label" for="tk-price">{w.price} <span class="tk__hint">({w.priceHint})</span></label>
-                  <div class="tk__price">
-                    <input ref={priceField} id="tk-price" class="field num" type="number" inputMode="numeric" min={MIN_EUR} max={MAX_EUR} step={1} value={euros} onInput={(e) => setEuros((e.target as HTMLInputElement).value)} />
-                    <span aria-hidden="true">€</span>
-                  </div>
                 </>
               )}
               <label class="note__label" for="tk-msg">{w.msg} <span class="tk__hint">({w.msgHint})</span></label>
               <textarea id="tk-msg" class="field" rows={2} maxLength={400} value={msg} onInput={(e) => setMsg((e.target as HTMLTextAreaElement).value)} />
-              <label class="tk__free">
-                <input type="checkbox" checked={askFree} onChange={(e) => { setAskFree((e.target as HTMLInputElement).checked); setState({ kind: "idle" }); }} />
-                <span>{w.askFree}<small>{w.askFreeHint}</small></span>
-              </label>
               <input type="text" name="website" tabIndex={-1} autoComplete="off" class="sr-only" aria-hidden="true" value={trap} onInput={(e) => setTrap((e.target as HTMLInputElement).value)} />
               <div class="form__row">
                 <button class="btn" type="button" data-sfx="close" onClick={() => { setOpen(false); setState({ kind: "idle" }); }}>{w.cancel}</button>
                 <button class="btn btn--primary" type="submit" data-sfx="none" disabled={state.kind === "sending"}>
-                  {state.kind === "sending" ? w.sending : askFree ? w.send : w.pay(fmtInt(price >= MIN_EUR ? price : MIN_EUR, l))}
+                  {state.kind === "sending" ? w.sending : free ? w.send : w.pay(fmtInt(price, l))}
                 </button>
               </div>
-              {!askFree && <p class="fine tk__secure">{w.secure}</p>}
+              {!free && <p class="fine tk__secure">{w.secure}</p>}
               <p class={state.kind === "error" ? "form__msg is-error" : "sr-only"} role="status" aria-live="polite">{state.kind === "error" ? state.msg : ""}</p>
             </form>
           )}
