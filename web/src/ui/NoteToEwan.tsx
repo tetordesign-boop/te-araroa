@@ -105,7 +105,7 @@ export function NoteToEwan({ dayId, bare, startOpen, onClose }: {
       ) : (
         <form class="form" onSubmit={submit} noValidate>
           <label class="note__label" for={`${id}-name`}>{t("noteName")}</label>
-          <input ref={nameField} id={`${id}-name`} class="field" type="text" name="name" autoComplete="given-name" maxLength={40}
+          <input ref={nameField} id={`${id}-name`} class="field" type="text" name="name" autoComplete="nickname" maxLength={40}
             value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
           <label class="note__label" for={`${id}-body`}>{t("noteBody")}</label>
           <textarea ref={bodyField} id={`${id}-body`} class="field" name="message" maxLength={800} rows={4} placeholder={t("noteExample")}
