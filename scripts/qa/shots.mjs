@@ -218,6 +218,8 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   } },
   // how the map loads on a phone from an empty cache: as fast as the runner's network, and slowed like 4G far away
   { id: "perf-m-fast", ctx: mobile(false), url: "", pre: perfPre(null), plain: 25000, act: perfReport, probe: "window.__qa" },
+  // and zoomed in on a place in 3D (relief, contours, terrain): where the elevation tiles count
+  { id: "perf-m-place", ctx: mobile(false), url: "#/lieu/s2", pre: perfPre(null), plain: 30000, act: perfReport, probe: "window.__qa" },
   { id: "perf-m-4g", ctx: mobile(false), url: "", pre: perfPre({ latency: 180, downloadThroughput: (8 * 1e6) / 8, uploadThroughput: (2 * 1e6) / 8 }), plain: 40000, act: perfReport, probe: "window.__qa" },
   // the database as visitors reach it: each request's status, and the live feed's channel joined
   { id: "p-m-data", ctx: mobile(false), url: "", plain: 3000, act: watchData, probe: "window.__qa" },
