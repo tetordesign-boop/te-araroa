@@ -99,7 +99,7 @@ function useBlobUrl(key: string | null) {
   useEffect(() => {
     if (!key) { setUrl(null); return; }
     let u: string | null = null, alive = true;
-    getBlob(key).then((b) => { if (b && alive) { u = URL.createObjectURL(b); setUrl(u); } });
+    getBlob(key).then((b) => { if (b && alive) { u = URL.createObjectURL(b); setUrl(u); } }, () => {});
     return () => { alive = false; if (u) URL.revokeObjectURL(u); };
   }, [key]);
   return url;
@@ -299,7 +299,8 @@ export function Editor({ id }: { id: string }) {
         const now = dRef.current;
         if (now && !now.cover_media_id && p.kind === "photo") commit({ ...now, cover_media_id: mid }, true);
       } catch (e) {
-        patchMedia(mid, (x) => ({ ...x, preparing: false, error: (e as Error).message?.slice(0, 140) || "Fichier illisible" }));
+        // (whatever went wrong, the tile leaves "Préparation…": an error with no message used to stop it there)
+        patchMedia(mid, (x) => ({ ...x, preparing: false, error: (e as Error | null)?.message?.slice(0, 140) || "Fichier illisible" }));
       }
     }
   };

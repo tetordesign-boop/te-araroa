@@ -127,8 +127,28 @@ export async function dropDraft(id: string) {
   publishLocal(null, id);
 }
 
-export const putBlob = (key: string, b: Blob) => set(key, b, blobsDb);
-export const getBlob = (key: string) => get<Blob>(key, blobsDb);
+/**
+ * A photo, a video, a voice note kept on the phone until it is sent. Safari in private browsing (and the robot's
+ * Safari) can't keep a Blob in its database, but can keep its bytes: then the bytes go in. A failure says so in
+ * words (it used to fail with nothing, and the photo stayed on "Préparation…" for ever).
+ */
+export async function putBlob(key: string, b: Blob) {
+  try {
+    await set(key, b, blobsDb);
+  } catch (_) {
+    try {
+      await set(key, { bytes: await b.arrayBuffer(), type: b.type }, blobsDb);
+    } catch (e2) {
+      const why = (e2 as Error | null)?.message;
+      throw new Error(why ? `Pas gardé sur le téléphone : ${why}` : "Le téléphone n'a pas pu garder ce fichier (plus de place ?).");
+    }
+  }
+}
+export async function getBlob(key: string): Promise<Blob | undefined> {
+  const v = await get<Blob | { bytes: ArrayBuffer; type: string }>(key, blobsDb);
+  if (v && !(v instanceof Blob) && "bytes" in v) return new Blob([v.bytes], { type: v.type });
+  return v as Blob | undefined;
+}
 export const dropBlob = (key: string) => del(key, blobsDb);
 
 // ------------------------------------------------------------------ positions outbox

@@ -34,7 +34,7 @@ function useLocalUrl(key: string | null | undefined) {
   useEffect(() => {
     if (!key) { setUrl(null); return; }
     let u: string | null = null, alive = true;
-    getBlob(key).then((b) => { if (b && alive) { u = URL.createObjectURL(b); setUrl(u); } });
+    getBlob(key).then((b) => { if (b && alive) { u = URL.createObjectURL(b); setUrl(u); } }, () => {});
     return () => { alive = false; if (u) URL.revokeObjectURL(u); };
   }, [key]);
   return url;
