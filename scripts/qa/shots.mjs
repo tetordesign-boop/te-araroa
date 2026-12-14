@@ -273,6 +273,14 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
     const said = await p.locator(".sheet__card .muted.small, .sheet__card .error").first().innerText().catch(() => "no result");
     console.log("  r-studio-export SAYS", said, "|", await p.locator(".strip__seg").count(), "shots");
   } },
+  // the map's loading settings (December 2026): the card, the light map, the relief up close, the diagnostic panel
+  { id: "q-m-modes", ctx: mobile(false), url: "?mock", act: seq(ui("u.modesOpen.value = true"), wait(900)), noSettle: true },
+  { id: "q-m-modes-light", ctx: mobile(false), url: "?mock", pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "light" }), act: seq(ui("u.modesOpen.value = true"), wait(900)), noSettle: true },
+  { id: "q-m-alps-full", ctx: mobile(false), url: "?mock", act: (p) => camera(p, { center: [172.62, -42.13], zoom: 11.6, pitch: 62, bearing: 160 }) },
+  { id: "q-m-alps-light", ctx: mobile(false), url: "?mock", pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "light" }), act: (p) => camera(p, { center: [172.62, -42.13], zoom: 11.6, pitch: 62, bearing: 160 }) },
+  { id: "q-m-close", ctx: mobile(false), url: "?mock", act: (p) => camera(p, { center: [171.56, -42.94], zoom: 13.4, pitch: 0, bearing: 0 }) },
+  { id: "q-m-sat-light", ctx: mobile(false), url: "?mock", pre: prefs({ base: "satellite", contours: true, sun: false, relief3d: true, quality: "light" }), act: (p) => camera(p, { center: [171.56, -42.94], zoom: 12.5, pitch: 0, bearing: 0 }) },
+  { id: "q-m-diag", ctx: mobile(false), url: "?mock&diag", act: wait(4000), noSettle: true },
   { id: "probe-dem", ctx: mobile(false), url: "", plain: 2000, act: probeDem, probe: "window.__qa" },
   // what a visitor sees second by second, on Safari's engine (WebKit) and on Chrome's, from an empty cache
   { id: "load-wk", engine: "webkit", ctx: mobile(false), url: "", pre: perfPre(null, "load-wk"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },

@@ -7,6 +7,7 @@ import type { Day, DayReactions, Media, Position, ReactionKey, Settings, Trail }
 import liteTrail from "../data/trail-lite.json";
 import { mergeRanges, Route, type LngLat } from "./geo";
 import { daysBetween, nzToday } from "./format";
+import { mark } from "./perf";
 
 /**
  * The database, for visitors: reads, the two functions they may call (reactions, notes) and the live feed. Built from
@@ -125,6 +126,7 @@ export async function loadAll(): Promise<void> {
       status.value = "ready";
       lastUpdate.value = Date.now();
     });
+    mark("data");
     if (!MOCK) writeCache();
   } catch (e) {
     console.warn("load failed", e);
@@ -161,7 +163,7 @@ function scheduleReload(ms = 1500) {
 }
 
 export function startData() {
-  if (!MOCK && readCache()) status.value = "ready";
+  if (!MOCK && readCache()) { status.value = "ready"; mark("data-cached"); }
   loadAll();
   loadFullTrail();
   window.addEventListener("online", () => { offline.value = false; loadAll(); });
