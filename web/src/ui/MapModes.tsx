@@ -67,7 +67,7 @@ export function goLight(why: "slow" | "crash") {
   const q = mapPrefs.peek().quality;
   if (mapLoad.peek().light || q === "light" || (q === "full" && why === "slow")) return;
   mapLoad.value = { light: true, why };
-  try { localStorage.setItem(LIGHT_KEY, `${Date.now() + (why === "crash" ? 24 : 6) * 3600_000} ${why}`); } catch (_) { /* ignore */ }
+  try { localStorage.setItem(LIGHT_KEY, `${Date.now() + (why === "crash" ? 24 : 2) * 3600_000} ${why}`); } catch (_) { /* ignore */ }
   toast(t(why === "crash" ? "qToastCrash" : "qToastSlow"), 3600);
 }
 

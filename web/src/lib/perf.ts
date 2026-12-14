@@ -18,11 +18,18 @@ export function marks(): { name: string; at: number }[] {
 
 /** the page frozen: gaps between two frames, in the first minute */
 export const stalls = { longest: 0, total: 0, count: 0 };
+let lastFrame = performance.now(), watching = false;
+/** how long the page has been frozen so far, counting a freeze still going on */
+export function frozenSoFar() {
+  const gap = performance.now() - lastFrame;
+  return stalls.total + (watching && gap > 120 && document.visibilityState === "visible" ? gap - 16 : 0);
+}
 export function watchStalls(forMs = 60_000) {
-  let last = performance.now();
+  watching = true;
+  lastFrame = performance.now();
   const step = (now: number) => {
-    const gap = now - last;
-    last = now;
+    const gap = now - lastFrame;
+    lastFrame = now;
     // (a hidden page has no frames at all: that is not a freeze)
     if (gap > 120 && document.visibilityState === "visible") {
       stalls.count++;
@@ -30,13 +37,17 @@ export function watchStalls(forMs = 60_000) {
       stalls.longest = Math.max(stalls.longest, gap);
     }
     if (now < forMs) requestAnimationFrame(step);
+    else watching = false;
   };
   requestAnimationFrame(step);
-  document.addEventListener("visibilitychange", () => { last = performance.now(); });
+  document.addEventListener("visibilitychange", () => { lastFrame = performance.now(); });
 }
 
 export interface SourceStats { asked: number; ok: number; failed: number; ms: number[] }
-/** the map's tiles, by source: how many, how long each took (from asking to having it) */
+/**
+ * The map's tiles, by source: how many, how long each took from asking to having it, less the time the page itself
+ * was frozen meanwhile (a phone busy drawing the page for its first seconds is not a slow network).
+ */
 export const tiles: Record<string, SourceStats> = {};
 export const mapLog = { lost: 0, restored: 0, errors: [] as string[], made: 0 };
 
@@ -56,20 +67,20 @@ export function firstTilesMedian(ids: string[], n: number) {
 type TileEvent = { dataType?: string; sourceId?: string; tile?: object; error?: { message?: string } };
 export function watchMap(map: maplibregl.Map) {
   mapLog.made++;
-  const started = new WeakMap<object, number>();
+  const started = new WeakMap<object, [number, number]>();
   map.on("dataloading", (e: TileEvent) => {
     if (e.dataType !== "source" || !e.tile || !e.sourceId) return;
-    started.set(e.tile, performance.now());
+    started.set(e.tile, [performance.now(), frozenSoFar()]);
     stat(e.sourceId).asked++;
   });
   map.on("data", (e: TileEvent) => {
     if (e.dataType !== "source" || !e.tile || !e.sourceId) return;
-    const t0 = started.get(e.tile);
-    if (t0 === undefined) return;
+    const st = started.get(e.tile);
+    if (st === undefined) return;
     started.delete(e.tile);
     const s = stat(e.sourceId);
     s.ok++;
-    if (s.ms.length < 400) s.ms.push(Math.round(performance.now() - t0));
+    if (s.ms.length < 400) s.ms.push(Math.max(0, Math.round(performance.now() - st[0] - (frozenSoFar() - st[1]))));
   });
   map.on("dataabort", (e: TileEvent) => { if (e.tile) started.delete(e.tile); });
   map.on("error", (e: TileEvent) => {
