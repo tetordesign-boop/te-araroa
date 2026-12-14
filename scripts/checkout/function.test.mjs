@@ -112,7 +112,7 @@ const held = (spot, extra = {}) => {
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(120, 7)]).toString("base64");
 
 // ---------------------------------------------------------------- the checks
-const a = held("km-1");
+const a = held("km-1", { message: "Tiens bon dans la montée !" });
 let r = await call({ action: "ticket", request: a, logo: PNG });
 assert.equal(r.status, 503); assert.equal(r.data.error, "not_configured");
 console.log("ok  nothing opens without the Stripe key");
@@ -144,11 +144,12 @@ assert.equal(r.data.status, "paid"); assert.equal(r.data.spot, "km-1"); assert.e
 const spot = db.sponsor_spots.find((x) => x.spot_id === "km-1");
 assert.equal(spot.name, "Kea Coffee");
 assert.equal(spot.link, "https://www.instagram.com/keacoffee");
+assert.equal(spot.message, "Tiens bon dans la montée !", "their word goes on the map with the ticket");
 assert.match(spot.logo, /^sponsors\/km-1-\d+\.png$/); assert.ok(files.media.has(spot.logo)); assert.ok(!files.pending.has(`${a}.png`));
 assert.equal(db.sponsor_requests.find((x) => x.id === a).status, "paid");
 r = await call({ action: "confirm", session: s1.id });
 assert.equal(r.data.status, "paid"); assert.equal(db.sponsor_spots.length, 1, "given once");
-console.log("ok  paid: the ticket is given, with its logo on the map and its link; once");
+console.log("ok  paid: the ticket is given, with its logo on the map, its link and its word; once");
 
 r = await call({ action: "ticket", request: held("km-1") });
 assert.equal(r.status, 409); assert.equal(r.data.error, "taken");
@@ -176,6 +177,22 @@ assert.equal(db.sponsor_requests.find((x) => x.id === d).amount_cents, 3500, "wh
 assert.equal(db.sponsor_requests.find((x) => x.id === e).status, "expired"); assert.ok(!files.pending.has(`${e}.png`));
 console.log("ok  the sweep gives a ticket paid by someone who never came back, and lets the unpaid ones go");
 
+// a ticket asked for free: its picture waits beside the request, once, only for a fresh free request
+const f = held("km-500", { kind: "ask", status: "new", amount_cents: null, hold_until: null });
+r = await call({ action: "asklogo", request: f, logo: "bm90IGEgcG5n" });
+assert.equal(r.status, 400, "only a PNG");
+r = await call({ action: "asklogo", request: f, logo: PNG });
+assert.equal(r.status, 200); assert.ok(files.pending.has(`${f}.png`)); assert.equal(db.sponsor_requests.find((x) => x.id === f).logo_tmp, `${f}.png`);
+assert.equal((await call({ action: "asklogo", request: f, logo: PNG })).status, 409, "once");
+assert.equal((await call({ action: "asklogo", request: d, logo: PNG })).status, 404, "not for a ticket being bought");
+const old = held("km-501", { kind: "ask", status: "new", created_at: new Date(Date.now() - 11 * 60e3).toISOString() });
+assert.equal((await call({ action: "asklogo", request: old, logo: PNG })).status, 410, "only just after asking");
+assert.equal(db.sponsor_spots.some((x) => x.spot_id === "km-500"), false, "a free ticket still waits for my yes");
+console.log("ok  a free ticket's picture waits privately beside the request, once");
+
+r = await call({ action: "gift", amount: 1_000_000 });
+assert.equal(r.status, 200, "up to 10 000 €"); assert.equal([...sessions.values()].at(-1).form["line_items[0][quantity]"], "10000");
+assert.equal((await call({ action: "gift", amount: 1_000_100 })).status, 400, "the ceiling");
 r = await call({ action: "gift", amount: 100 });
 assert.equal(r.status, 200, "a gift of 1 €"); assert.equal([...sessions.values()].at(-1).form["line_items[0][quantity]"], "1");
 r = await call({ action: "gift", amount: 50 });

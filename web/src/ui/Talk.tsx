@@ -1,5 +1,5 @@
 // "Écrivez-moi": the two ways to talk to me, high on the home page and on the "About" page. Two tiles side by side, a
-// note (only I read it, in the Carnet) and a question (I answer it on the site, with the first name it was signed
+// note (only I read it, in the Carnet) and a question (I answer it on the site, with the nickname it was signed
 // with). A tap on a tile opens its form right under the tiles; a tap on the other swaps it; "Annuler" folds it away.
 // Under them, a way to the questions I've already answered.
 import { useEffect, useRef, useState } from "preact/hooks";

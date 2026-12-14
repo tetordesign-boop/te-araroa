@@ -13,7 +13,6 @@ import { startEyeView } from "./eye";
 import { openSearch } from "./Explore";
 import { Seg } from "./Seg";
 import { ArrowRight, ChevronRight, Eye, Play, Search, Trail } from "./icons";
-import { PackRow } from "./Pack";
 import { FilmCard } from "./Film";
 import { GuideRow } from "./Guide";
 import { NotifyCard } from "./Notify";
@@ -267,7 +266,6 @@ function Footer() {
       {/* (the journal, the explorer and the stats are in the navigation at the bottom) */}
       <nav class="foot__links">
         <a href="#/apropos" onClick={(e) => { e.preventDefault(); go({ name: "about" }); }}>{t("about")}</a>
-        {!!settings.value?.gear?.items?.length && <a href="#/sac" onClick={(e) => { e.preventDefault(); go({ name: "pack" }); }}>{t("pack")}</a>}
       </nav>
       <LangSwitch />
     </footer>
@@ -304,7 +302,6 @@ export function Home() {
       {ph === "before" && <FilmCard film="trail" />}
       {/* (before I leave, the moment to sign up: after that it stays further down, and on the "About" page) */}
       {ph === "before" && <NotifyCard block />}
-      {ph === "before" && <PackRow block />}
 
       {latest && <Feature d={latest} />}
 

@@ -13,7 +13,6 @@ import { setSound, soundOn } from "../lib/sound";
 import { bandSupported, PhotoBand } from "./PhotoBand";
 import { go, goBack, hrefFor, openTunnel, tunnelOpen } from "./state";
 import { TrailStrip } from "./TrailStrip";
-import { PackRow } from "./Pack";
 import { FilmCard } from "./Film";
 import { GuideRow } from "./Guide";
 import { NotifyCard } from "./Notify";
@@ -450,7 +449,6 @@ export function About() {
       <SponsorsRow block />
       <FilmCard film="trail" />
       <GuideRow block />
-      <PackRow block />
 
       <section class="block">
         <h2 class="h-section" style={{ marginBottom: "14px" }}>{t("followTitle")}</h2>

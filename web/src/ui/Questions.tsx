@@ -1,6 +1,6 @@
 // "Vos questions": family and friends ask me anything from the site, without an account (ask_question, rate limited
 // like the notes). A question stays private until I answer it in the Carnet and choose to show it; then it is here,
-// with the first name it was signed with, and my answer in my own voice. The page loads its list when it opens.
+// with the nickname it was signed with, and my answer in my own voice. The page loads its list when it opens.
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { MOCK } from "../config";
@@ -154,7 +154,7 @@ export function AskForm({ startOpen, onClose }: { startOpen?: boolean; onClose?:
       ) : (
         <form class="form" onSubmit={submit} noValidate>
           <label class="note__label" for="ask-name">{t("questionName")}</label>
-          <input ref={nameField} id="ask-name" class="field" type="text" name="name" autoComplete="given-name" maxLength={40}
+          <input ref={nameField} id="ask-name" class="field" type="text" name="name" autoComplete="nickname" maxLength={40}
             value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
           <label class="note__label" for="ask-body">{t("questionBody")}</label>
           <textarea ref={bodyField} id="ask-body" class="field" name="question" maxLength={400} rows={3} placeholder={t("questionExample")}
