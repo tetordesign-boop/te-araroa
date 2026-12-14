@@ -181,7 +181,7 @@ export class TrailMap {
     this.map.on("style.load", () => { mark("map-style"); void this.installOverlays(); });
     this.map.once("load", () => { mark("map-load"); this.resolveReady(); });
     this.map.once("idle", () => mark("map-idle"));
-    this.map.on("error", (e: { sourceId?: string; tile?: unknown }) => this.demTrouble(e));
+    this.map.on("error", (e: { sourceId?: string; tile?: unknown; error?: { message?: string } }) => this.demTrouble(e));
     this.map.on("data", (e: { sourceId?: string; tile?: unknown; dataType?: string }) => {
       if (e.tile && e.dataType === "source" && (e.sourceId === "dem-hs" || e.sourceId === "dem")) this.demOk++;
     });
@@ -395,9 +395,11 @@ export class TrailMap {
    * Mapterhorn not answering (down, or refusing): after a few failed relief tiles with hardly any that came, the
    * relief comes from Terrain Tiles for the rest of the visit. Once, and never with a LINZ key.
    */
-  private demTrouble(e: { sourceId?: string; tile?: unknown }) {
+  private demTrouble(e: { sourceId?: string; tile?: unknown; error?: { message?: string } }) {
     if (!e.tile || this.demFallback || this.linzKey) return;
     if (e.sourceId !== "dem-hs" && e.sourceId !== "dem" && e.sourceId !== "contours") return;
+    // "nothing here" (open sea, where a server may have no tile) is an answer, not a failing server
+    if (/\b(404|204)\b/.test(e.error?.message ?? "")) return;
     this.demErrors++;
     if (this.demErrors >= 4 && this.demErrors > this.demOk) {
       console.warn("relief: Mapterhorn failing, switching to Terrain Tiles");

@@ -131,6 +131,19 @@ async function navigate(event) {
   }
 }
 
+// Mapterhorn has no tile for open sea (it answers 404): the phone gets a flat tile at sea level instead (512 px,
+// lossless WebP, 52 bytes), kept like the others, so it isn't asked for again and the relief has no hole.
+const SEA = Uint8Array.from(atob("UklGRiwAAABXRUJQVlA4TCAAAAAv/8F/AAcQBYz+BwQCyf7eMxTR/4z//Oc///nPf/7zfw=="), (c) => c.charCodeAt(0));
+async function reliefTile(req) {
+  const cache = await caches.open(TILES);
+  const hit = await cache.match(req, ANY);
+  if (hit) return hit;
+  let res = await fetch(req);
+  if (res.status === 404) res = new Response(SEA, { status: 200, headers: { "Content-Type": "image/webp", "Access-Control-Allow-Origin": "*" } });
+  if (res.ok && res.status === 200) cache.put(req, res.clone()).then(() => trim(TILES, 3000)).catch(() => {});
+  return res;
+}
+
 async function cacheFirst(req, cacheName, max) {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(req, ANY);
@@ -174,7 +187,8 @@ self.addEventListener("fetch", (event) => {
     else if (/\/assets\//.test(url.pathname) || /\.woff2$/.test(url.pathname)) event.respondWith(cacheFirst(req, ASSETS, 200));
     return;
   }
-  if (/server\.arcgisonline\.com$/.test(url.host) || url.host === "tiles.mapterhorn.com" || url.pathname.includes("/elevation-tiles-prod/") || url.host === "basemaps.linz.govt.nz") {
+  if (url.host === "tiles.mapterhorn.com") { event.respondWith(reliefTile(req)); return; }
+  if (/server\.arcgisonline\.com$/.test(url.host) || url.pathname.includes("/elevation-tiles-prod/") || url.host === "basemaps.linz.govt.nz") {
     // aerial imagery and relief don't change during a season: no need to download a tile twice
     event.respondWith(cacheFirst(req, TILES, 3000));
     return;
