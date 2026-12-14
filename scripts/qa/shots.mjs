@@ -68,11 +68,14 @@ const perfPre = (net, id) => async (p) => {
     await cdp.send("Network.enable");
     await cdp.send("Network.emulateNetworkConditions", { offline: false, ...net });
   }
+  const started = new Map();
+  p.on("request", (r) => started.set(r, Date.now() - t0));
   p.on("requestfinished", async (r) => {
     const at = Date.now() - t0;
-    try { const z = await r.sizes(); const tm = r.timing(); reqs.push({ u: r.url(), b: z.responseBodySize + z.responseHeadersSize, ms: Math.round(tm.responseEnd), at }); } catch (_) {}
+    const st = started.get(r) ?? 0;
+    try { const z = await r.sizes(); const tm = r.timing(); reqs.push({ u: r.url(), b: z.responseBodySize + z.responseHeadersSize, ms: Math.round(tm.responseEnd), at, st }); } catch (_) { reqs.push({ u: r.url(), at, st }); }
   });
-  p.on("requestfailed", (r) => reqs.push({ u: r.url(), fail: r.failure()?.errorText || "failed", at: Date.now() - t0 }));
+  p.on("requestfailed", (r) => reqs.push({ u: r.url(), fail: r.failure()?.errorText || "failed", at: Date.now() - t0, st: started.get(r) ?? 0 }));
   await p.addInitScript(() => {
     const t = (window.__perf = {});
     const iv = setInterval(() => {
@@ -88,6 +91,40 @@ const perfPre = (net, id) => async (p) => {
       if (performance.now() > 60000) clearInterval(iv);
     }, 100);
   });
+};
+const DEM_PROBE = {
+  mapterhorn: (z, x, y) => `https://tiles.mapterhorn.com/${z}/${x}/${y}.webp`,
+  s3: (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`,
+};
+const probeDem = async (p) => {
+  const cdp = await p.context().newCDPSession(p);
+  await cdp.send("Network.enable");
+  const proto = new Map();
+  cdp.on("Network.responseReceived", (e) => proto.set(e.response.url, `${e.response.protocol} ${e.response.status} ${(e.response.headers["server"] || e.response.headers["Server"] || "")} cf=${e.response.headers["cf-cache-status"] || "-"} ray=${(e.response.headers["cf-ray"] || "-").split("-")[1] || "-"} xc=${e.response.headers["x-cache"] || "-"} age=${e.response.headers["age"] || "-"} cc=${e.response.headers["cache-control"] || "-"} acao=${e.response.headers["access-control-allow-origin"] || "-"} ct=${e.response.headers["content-type"] || "-"}`));
+  // which zooms exist over the trail (Havelock, Arthur's Pass, Queenstown)
+  const spots = [[173.77, -41.28], [171.56, -42.94], [168.66, -45.03]];
+  const tile = (lon, lat, z) => { const n = 2 ** z; return [z, Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n)]; };
+  const list = [];
+  for (const [lon, lat] of spots) for (const z of [10, 12, 13, 14, 15, 16]) list.push(tile(lon, lat, z));
+  const one = (url) => p.evaluate(async (u) => {
+    const t = performance.now();
+    try { const r = await fetch(u, { cache: "no-store" }); const b = await r.arrayBuffer(); return `${r.status} ${b.byteLength}B ${Math.round(performance.now() - t)}ms`; }
+    catch (e) { return `ERR ${e} ${Math.round(performance.now() - t)}ms`; }
+  }, url);
+  const out = [];
+  for (const [name, f] of Object.entries(DEM_PROBE)) for (const [z, x, y] of list) { const u = f(z, x, y); out.push(`${name} ${z}/${x}/${y}: ${await one(u)} | ${proto.get(u) || "?"}`); }
+  // a burst like the map asks for: 16 tiles at once around Havelock, cold then again
+  for (const [name, f] of Object.entries(DEM_PROBE)) for (const round of ["cold", "again"]) {
+    const [z, x0, y0] = tile(173.77, -41.28, 12);
+    const urls = []; for (let dx = -2; dx < 2; dx++) for (let dy = -2; dy < 2; dy++) urls.push(f(z, x0 + dx, y0 + dy));
+    const r = await p.evaluate(async (us) => {
+      const t = performance.now(); const each = await Promise.all(us.map(async (u) => { const s = performance.now(); try { const r = await fetch(u, { cache: "no-store" }); await r.arrayBuffer(); return Math.round(performance.now() - s); } catch (_) { return -1; } }));
+      return `all ${Math.round(performance.now() - t)}ms, each ${each.join(",")}`;
+    }, urls);
+    out.push(`BURST ${name} ${round} z12x16: ${r}`);
+  }
+  writeFileSync(`${OUT}/probe-dem.txt`, out.join("\n") + "\n");
+  await p.evaluate((x) => { window.__qa = x; }, out.filter((l) => l.startsWith("BURST")).join(" | "));
 };
 const filmLoad = (times) => async (p) => {
   const t0 = p.__t0 || Date.now();
@@ -114,6 +151,10 @@ const perfReport = async (p) => {
   const fails = [...new Set(reqs.filter((r) => r.fail).map((r) => `${r.fail} ${r.u.replace(/\?.*$/, "").slice(0, 80)}`))].slice(0, 6);
   const perf = await p.evaluate(() => JSON.stringify(window.__perf || {}));
   const total = reqs.reduce((a, r) => a + (r.b || 0), 0) / 1048576;
+  // the whole waterfall, in the order the requests started, with the site's own marks
+  const marks = await p.evaluate(() => performance.getEntriesByType("mark").map((m) => `${(m.startTime / 1000).toFixed(2)}s mark ${m.name}`)).catch(() => []);
+  const rows = reqs.slice().sort((a, b) => a.st - b.st).map((r) => `${(r.st / 1000).toFixed(2)}s -> ${(r.at / 1000).toFixed(2)}s ${r.fail ? "FAIL " + r.fail : Math.round((r.b || 0) / 1024) + "kB"} ${r.u.replace(/\?.*$/, "").slice(0, 120)}`);
+  if (p.__id) writeFileSync(`${OUT}/${p.__id}-waterfall.txt`, [...marks, ...rows].join("\n") + "\n");
   const summary = `PERF ${perf} | total ${reqs.length} req ${total.toFixed(1)} MB || ${hosts.join(" || ")} || SLOWEST ${slow.join(" ; ")}${fails.length ? " || FAILED " + fails.join(" ; ") : ""}`;
   await p.evaluate((x) => { window.__qa = x; }, summary);
 };
@@ -232,6 +273,7 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
     const said = await p.locator(".sheet__card .muted.small, .sheet__card .error").first().innerText().catch(() => "no result");
     console.log("  r-studio-export SAYS", said, "|", await p.locator(".strip__seg").count(), "shots");
   } },
+  { id: "probe-dem", ctx: mobile(false), url: "", plain: 2000, act: probeDem, probe: "window.__qa" },
   // what a visitor sees second by second, on Safari's engine (WebKit) and on Chrome's, from an empty cache
   { id: "load-wk", engine: "webkit", ctx: mobile(false), url: "", pre: perfPre(null, "load-wk"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },
   { id: "load-cr", ctx: mobile(false), url: "", pre: perfPre(null, "load-cr"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },
