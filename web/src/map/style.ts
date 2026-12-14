@@ -257,7 +257,11 @@ export function buildStyle(base: BaseStyle, opts: StyleOptions): StyleSpecificat
   const imagery = linz
     ? { tiles: [`https://basemaps.linz.govt.nz/v1/tiles/aerial/WebMercatorQuad/{z}/{x}/{y}.webp?api=${linz}`], maxzoom: 19, attribution: LINZ_ATTR }
     : { tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`], maxzoom: 18, attribution: ESRI_ATTR };
-  const demSource = { type: "raster-dem", tiles: [dem.tiles], tileSize: 256, maxzoom: dem.maxzoom, encoding: dem.encoding };
+  // The elevation tiles are 256 px, but the relief and the 3D ground take them as 512: MapLibre then asks one zoom
+  // level lower, so a view needs about four times fewer of them, and the contours (computed one level lower too,
+  // overzoom 1) read exactly the same tiles. On a phone far from the tile server (Terrain Tiles is in Virginia,
+  // HTTP/1.1, six requests at a time) that is what makes the relief arrive in time; the relief is a little softer.
+  const demSource = { type: "raster-dem", tiles: [dem.tiles], tileSize: 512, maxzoom: dem.maxzoom, encoding: dem.encoding };
   return {
     version: 8,
     projection: { type: "globe" },

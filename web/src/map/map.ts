@@ -125,8 +125,11 @@ export class TrailMap {
   private flightLines: LngLat[][] = [];
 
   constructor(container: HTMLElement, private cb: MapCallbacks, land?: GeoJSON.Feature,
-    init: { base?: BaseStyle; contours?: boolean; sun?: boolean; groups?: Iterable<PoiGroup>; arrival?: boolean } = {}) {
+    init: { base?: BaseStyle; contours?: boolean; sun?: boolean; groups?: Iterable<PoiGroup>; arrival?: boolean; linzKey?: string | null } = {}) {
     this.land = land;
+    // the LINZ key known from the last visit: the map starts on the right elevation tiles instead of rebuilding
+    // itself (and loading everything again) when the settings arrive
+    this.linzKey = init.linzKey?.trim() || null;
     if (init.arrival && !reduceMotion()) {
       // the walked trail and Ewan wait for the arrival to draw them (see drawIn); never longer than this
       this.drawKm = 0;
