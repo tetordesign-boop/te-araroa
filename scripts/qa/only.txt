@@ -1,3 +1,1 @@
-load-cr-4g
-load-cr
-load-wk
+probe-dem
