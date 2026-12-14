@@ -49,6 +49,58 @@ const watchData = async (p) => {
   await p.waitForTimeout(14000);
   await p.evaluate((l) => { window.__qa = l.join(" | "); }, log);
 };
+/**
+ * How the map loads on a phone, from an empty cache: every request (host, size, time, failures) and when the map
+ * is created, first drawn and first idle. pre (before the page opens) listens and can slow the network like 4G;
+ * act (after the wait) puts the summary in window.__qa for the log.
+ */
+const perfPre = (net) => async (p) => {
+  const t0 = Date.now(), reqs = (p.__reqs = []);
+  if (net) {
+    const cdp = await p.context().newCDPSession(p);
+    await cdp.send("Network.enable");
+    await cdp.send("Network.emulateNetworkConditions", { offline: false, ...net });
+  }
+  p.on("requestfinished", async (r) => {
+    const at = Date.now() - t0;
+    try { const z = await r.sizes(); const tm = r.timing(); reqs.push({ u: r.url(), b: z.responseBodySize + z.responseHeadersSize, ms: Math.round(tm.responseEnd), at }); } catch (_) {}
+  });
+  p.on("requestfailed", (r) => reqs.push({ u: r.url(), fail: r.failure()?.errorText || "failed", at: Date.now() - t0 }));
+  await p.addInitScript(() => {
+    const t = (window.__perf = {});
+    const iv = setInterval(() => {
+      const m = window.__tm?.map; if (!m) return;
+      if (t.map == null) {
+        t.map = Math.round(performance.now());
+        if (m.loaded()) t.load = t.map; else m.once("load", () => (t.load = Math.round(performance.now())));
+        m.once("idle", () => (t.idle = Math.round(performance.now())));
+        m.on("idle", () => (t.lastIdle = Math.round(performance.now())));
+        m.on("data", (e) => { if (e.dataType === "source" && e.tile) t.tiles = (t.tiles || 0) + 1; });
+      }
+      if (t.map != null) { t.fullyLoaded ??= m.areTilesLoaded() && m.loaded() ? Math.round(performance.now()) : undefined; }
+      if (performance.now() > 60000) clearInterval(iv);
+    }, 100);
+  });
+};
+const perfReport = async (p) => {
+  const reqs = p.__reqs || [];
+  const host = (u) => { try { const x = new URL(u); return x.protocol === "data:" || x.protocol === "blob:" ? x.protocol : x.host; } catch (_) { return "?"; } };
+  const by = {};
+  for (const r of reqs) {
+    const h = host(r.u); const o = (by[h] ??= { n: 0, kb: 0, ms: [], fail: 0, last: 0 });
+    o.n++; if (r.fail) o.fail++; else { o.kb += (r.b || 0) / 1024; o.ms.push(r.ms); } o.last = Math.max(o.last, r.at);
+  }
+  const med = (a) => (a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0);
+  const p90 = (a) => (a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length * 0.9)] : 0);
+  const hosts = Object.entries(by).sort((a, b) => b[1].kb - a[1].kb)
+    .map(([h, o]) => `${h}: ${o.n} req ${Math.round(o.kb)} kB med ${med(o.ms)}ms p90 ${p90(o.ms)}ms last at ${(o.last / 1000).toFixed(1)}s${o.fail ? ` FAIL ${o.fail}` : ""}`);
+  const slow = reqs.filter((r) => !r.fail).sort((a, b) => b.ms - a.ms).slice(0, 6).map((r) => `${r.ms}ms ${Math.round((r.b || 0) / 1024)}kB ${r.u.replace(/\?.*$/, "").slice(0, 90)}`);
+  const fails = [...new Set(reqs.filter((r) => r.fail).map((r) => `${r.fail} ${r.u.replace(/\?.*$/, "").slice(0, 80)}`))].slice(0, 6);
+  const perf = await p.evaluate(() => JSON.stringify(window.__perf || {}));
+  const total = reqs.reduce((a, r) => a + (r.b || 0), 0) / 1048576;
+  const summary = `PERF ${perf} | total ${reqs.length} req ${total.toFixed(1)} MB || ${hosts.join(" || ")} || SLOWEST ${slow.join(" ; ")}${fails.length ? " || FAILED " + fails.join(" ; ") : ""}`;
+  await p.evaluate((x) => { window.__qa = x; }, summary);
+};
 /** the journal's albums (the shelf of sections) at the top of the sheet */
 const toShelf = (p) => p.evaluate(() => {
   const b = document.querySelector(".sheet__body"), h = document.querySelector(".shelf-head");
@@ -78,7 +130,7 @@ const carnetOffline = async (p) => {
 const probe = async (p, s) => {
   if (!s.probe) return "";
   const v = await p.evaluate((x) => { try { return String(new Function(`return (${x})`)() ?? ""); } catch (e) { return `probe failed: ${e}`; } }, s.probe).catch((e) => `probe failed: ${e}`);
-  return `\n  SAYS ${v.replace(/\s*\n\s*/g, " / ").slice(0, 1500)}`;
+  return `\n  SAYS ${v.replace(/\s*\n\s*/g, " / ").slice(0, s.id.startsWith("perf") ? 6000 : 1500)}`;
 };
 
 
@@ -164,6 +216,9 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
     const said = await p.locator(".sheet__card .muted.small, .sheet__card .error").first().innerText().catch(() => "no result");
     console.log("  r-studio-export SAYS", said, "|", await p.locator(".strip__seg").count(), "shots");
   } },
+  // how the map loads on a phone from an empty cache: as fast as the runner's network, and slowed like 4G far away
+  { id: "perf-m-fast", ctx: mobile(false), url: "", pre: perfPre(null), plain: 25000, act: perfReport, probe: "window.__qa" },
+  { id: "perf-m-4g", ctx: mobile(false), url: "", pre: perfPre({ latency: 180, downloadThroughput: (8 * 1e6) / 8, uploadThroughput: (2 * 1e6) / 8 }), plain: 40000, act: perfReport, probe: "window.__qa" },
   // the database as visitors reach it: each request's status, and the live feed's channel joined
   { id: "p-m-data", ctx: mobile(false), url: "", plain: 3000, act: watchData, probe: "window.__qa" },
 ];
