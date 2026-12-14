@@ -149,7 +149,7 @@ const perfReport = async (p) => {
     .map(([h, o]) => `${h}: ${o.n} req ${Math.round(o.kb)} kB med ${med(o.ms)}ms p90 ${p90(o.ms)}ms last at ${(o.last / 1000).toFixed(1)}s${o.fail ? ` FAIL ${o.fail}` : ""}`);
   const slow = reqs.filter((r) => !r.fail).sort((a, b) => b.ms - a.ms).slice(0, 6).map((r) => `${r.ms}ms ${Math.round((r.b || 0) / 1024)}kB ${r.u.replace(/\?.*$/, "").slice(0, 90)}`);
   const fails = [...new Set(reqs.filter((r) => r.fail).map((r) => `${r.fail} ${r.u.replace(/\?.*$/, "").slice(0, 80)}`))].slice(0, 6);
-  const perf = await p.evaluate(() => JSON.stringify(window.__perf || {}));
+  const perf = await p.evaluate(() => JSON.stringify({ ...(window.__perf || {}), light: localStorage.getItem("map-light-until") || "no" }));
   const total = reqs.reduce((a, r) => a + (r.b || 0), 0) / 1048576;
   // the whole waterfall, in the order the requests started, with the site's own marks
   const marks = await p.evaluate(() => performance.getEntriesByType("mark").map((m) => `${(m.startTime / 1000).toFixed(2)}s mark ${m.name}`)).catch(() => []);
@@ -281,6 +281,16 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "q-m-close", ctx: mobile(false), url: "?mock", act: (p) => camera(p, { center: [171.56, -42.94], zoom: 13.4, pitch: 0, bearing: 0 }) },
   { id: "q-m-sat-light", ctx: mobile(false), url: "?mock", pre: prefs({ base: "satellite", contours: true, sun: false, relief3d: true, quality: "light" }), act: (p) => camera(p, { center: [171.56, -42.94], zoom: 12.5, pitch: 0, bearing: 0 }) },
   { id: "q-m-diag", ctx: mobile(false), url: "?mock&diag", act: wait(4000), noSettle: true },
+  // the phone takes the map's drawing surface back and never gives it: the map must come back, light, where it was
+  { id: "q-lost", ctx: mobile(false), url: "#/lieu/s2", plain: 9000, act: async (p) => {
+    await p.evaluate(() => { const c = document.querySelector(".maplibregl-canvas"); const gl = c?.getContext("webgl2") || c?.getContext("webgl"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); });
+    await p.waitForTimeout(1200);
+    await p.screenshot({ path: `${OUT}/q-lost-1.png` });
+    await p.waitForTimeout(9000);
+    await p.evaluate(() => { window.__qa = `canvases ${document.querySelectorAll(".maplibregl-canvas").length} | light ${localStorage.getItem("map-light-until") || "no"} | toast ${document.querySelector(".toast")?.textContent || ""}`; });
+  }, probe: "window.__qa" },
+  // a very slow network (one bar far away): Auto should turn the map light by itself
+  { id: "load-cr-slow", ctx: mobile(false), url: "#/lieu/s2", pre: perfPre({ latency: 700, downloadThroughput: (0.8 * 1e6) / 8, uploadThroughput: (0.3 * 1e6) / 8 }, "load-cr-slow"), plain: 300, act: filmLoad([5, 15, 30, 45]), probe: "window.__qa" },
   { id: "probe-dem", ctx: mobile(false), url: "", plain: 2000, act: probeDem, probe: "window.__qa" },
   // what a visitor sees second by second, on Safari's engine (WebKit) and on Chrome's, from an empty cache
   { id: "load-wk", engine: "webkit", ctx: mobile(false), url: "", pre: perfPre(null, "load-wk"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },
