@@ -10,6 +10,10 @@ import { installTapSounds } from "./lib/sound";
 import { loadMap } from "./map/load";
 import { App } from "./ui/App";
 import { installIconFx } from "./ui/iconfx";
+import { mark, watchStalls } from "./lib/perf";
+
+mark("boot");
+watchStalls();
 
 document.documentElement.lang = lang.value;
 // the presentation's words wait (a moment at most) for their own fonts, rather than come in with stand-ins and jump
@@ -40,6 +44,8 @@ const standalone = (navigator as Navigator & { standalone?: boolean }).standalon
 if (standalone) document.documentElement.classList.add("is-standalone");
 
 render(<App />, document.getElementById("app")!);
+// ?diag: a panel saying how the page and the map loaded on this phone, to copy and send
+if (/[?&]diag\b/.test(location.search)) void import("./ui/Diag").then((m) => m.showDiag());
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {

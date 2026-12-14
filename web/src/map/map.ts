@@ -2,6 +2,7 @@ import maplibregl, { type GeoJSONSource, type Map as MLMap, type MapGeoJSONFeatu
 import "maplibre-gl/dist/maplibre-gl.css";
 import { mediaUrl, OFFLINE_MAP } from "../config";
 import { destination, haversine, type LngLat, type Route } from "../lib/geo";
+import { mark, watchMap } from "../lib/perf";
 import type { Day, Media } from "../types";
 import { installIcons } from "./icons";
 import { fold, GROUP_OF, GROUPS, KIND_COLOR, PRIORITY, type Poi, type PoiGroup, type PoiKind } from "./pois";
@@ -100,6 +101,12 @@ export class TrailMap {
   private linzKey: string | null = null;
   private land?: GeoJSON.Feature;
   private contours = true;
+  /** the light map: flat, coarser relief, no contour lines (see setLight) */
+  private light = false;
+  /** the relief rises in 3D when the map is tilted (a setting: off, a tilted map stays flat) */
+  private relief3d = true;
+  /** Mapterhorn failing: the relief comes from Terrain Tiles (see demTrouble) */
+  private demFallback = false;
   private sunOn = false;
   private sunTimer: number | undefined;
   private data: MapData | null = null;
@@ -125,7 +132,7 @@ export class TrailMap {
   private flightLines: LngLat[][] = [];
 
   constructor(container: HTMLElement, private cb: MapCallbacks, land?: GeoJSON.Feature,
-    init: { base?: BaseStyle; contours?: boolean; sun?: boolean; groups?: Iterable<PoiGroup>; arrival?: boolean; linzKey?: string | null } = {}) {
+    init: { base?: BaseStyle; contours?: boolean; sun?: boolean; groups?: Iterable<PoiGroup>; arrival?: boolean; linzKey?: string | null; light?: boolean; relief3d?: boolean; camera?: { center: LngLat; zoom: number; bearing: number } } = {}) {
     this.land = land;
     // the LINZ key known from the last visit: the map starts on the right elevation tiles instead of rebuilding
     // itself (and loading everything again) when the settings arrive
@@ -137,6 +144,8 @@ export class TrailMap {
     }
     if (init.base) this.base = init.base;
     if (init.contours !== undefined) this.contours = init.contours;
+    if (init.light) this.light = true;
+    if (init.relief3d === false) this.relief3d = false;
     if (init.groups) this.groups = new Set(init.groups);
     if (init.sun) {
       this.sunOn = true;
@@ -146,9 +155,9 @@ export class TrailMap {
     this.map = new maplibregl.Map({
       container,
       style: buildStyle(this.base, this.styleOpts()),
-      bounds: SOUTH_ISLAND,
-      fitBoundsOptions: { padding: 40 },
-      maxPitch: 85,
+      // (a map made again after the phone dropped the first one opens where that one was)
+      ...(init.camera ? { center: init.camera.center, zoom: init.camera.zoom, bearing: init.camera.bearing } : { bounds: SOUTH_ISLAND, fitBoundsOptions: { padding: 40 } }),
+      maxPitch: this.light ? 0 : 85,
       attributionControl: false,
       fadeDuration: 180,
       renderWorldCopies: false,
@@ -162,8 +171,15 @@ export class TrailMap {
       canvasContextAttributes: { antialias: (window.devicePixelRatio || 1) < 2 },
     } as maplibregl.MapOptions);
     this.map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
-    this.map.on("style.load", () => { void this.installOverlays(); });
-    this.map.once("load", () => this.resolveReady());
+    watchMap(this.map);
+    mark("map-made");
+    this.map.on("style.load", () => { mark("map-style"); void this.installOverlays(); });
+    this.map.once("load", () => { mark("map-load"); this.resolveReady(); });
+    this.map.once("idle", () => mark("map-idle"));
+    this.map.on("error", (e: { sourceId?: string; tile?: unknown }) => this.demTrouble(e));
+    this.map.on("data", (e: { sourceId?: string; tile?: unknown; dataType?: string }) => {
+      if (e.tile && e.dataType === "source" && (e.sourceId === "dem-hs" || e.sourceId === "dem")) this.demOk++;
+    });
     for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"] as const) {
       this.map.on(ev, (e: { originalEvent?: Event }) => {
         if (!e.originalEvent) return;
@@ -219,9 +235,11 @@ export class TrailMap {
       const m = this.map;
       if (!m.getSource("dem")) return;
       const z = m.getZoom(), tilt = m.getPitch(), on = !!m.getTerrain();
+      if (this.light || !this.relief3d) { if (on) m.setTerrain(null); return; }
       if (on && (z < 7.6 || tilt < 3)) m.setTerrain(null);
       else if (!on && z >= 8.2 && tilt >= 8) m.setTerrain({ source: "dem", exaggeration: 1.3 });
     };
+    this.relief = relief;
     this.map.on("zoom", relief);
     this.map.on("pitch", relief);
     this.map.on("moveend", relief);
@@ -314,7 +332,7 @@ export class TrailMap {
     this.sunNight = night;
     this.mapDark = this.dark || night;
     return {
-      dark: this.mapDark, linzKey: this.linzKey, land: this.land, contours: this.contours,
+      dark: this.mapDark, linzKey: this.linzKey, land: this.land, contours: this.contours, light: this.light, demFallback: this.demFallback,
       sun, sky: night ? SKY_NIGHT : sun ? skyFor(sun.altitude, this.mapDark) : null,
     };
   }
@@ -322,7 +340,7 @@ export class TrailMap {
   setBase(base: BaseStyle) {
     if (base === this.base) return;
     this.base = base;
-    this.applyStyle();
+    this.restyleSoon();
   }
   get baseStyle() { return this.base; }
 
@@ -330,15 +348,66 @@ export class TrailMap {
     const k = key?.trim() || null;
     if (k === this.linzKey) return;
     this.linzKey = k;
-    this.applyStyle();
+    this.restyleSoon();
   }
 
   setContours(on: boolean) {
     if (on === this.contours) return;
     this.contours = on;
-    if (this.base === "explore") this.applyStyle();
+    if (this.base === "explore" && !this.light) this.restyleSoon();
   }
   get contoursOn() { return this.contours; }
+
+  /**
+   * The light map, for a slow network or a phone that struggles: flat (no tilt, so no tiles up to the horizon), no
+   * 3D relief, no contour lines, the relief and the aerial view from coarser tiles. Everything else is the same map.
+   */
+  setLight(on: boolean) {
+    if (on === this.light) return;
+    this.light = on;
+    const m = this.map;
+    m.setMaxPitch(on ? 0 : 85);
+    if (on && m.getTerrain()) m.setTerrain(null);
+    this.restyleSoon();
+  }
+  get lightOn() { return this.light; }
+
+  /** The relief rising in 3D when the map is tilted, or a tilted map that stays flat. */
+  setRelief3d(on: boolean) {
+    if (on === this.relief3d) return;
+    this.relief3d = on;
+    this.relief();
+  }
+  get relief3dOn() { return this.relief3d; }
+
+  /** where the relief comes from right now (for the diagnostic panel) */
+  get demProvider() { return this.linzKey ? "LINZ" : this.demFallback ? "Terrain Tiles (secours)" : "Mapterhorn"; }
+
+  private relief: () => void = () => {};
+  private demOk = 0;
+  private demErrors = 0;
+  /**
+   * Mapterhorn not answering (down, or refusing): after a few failed relief tiles with hardly any that came, the
+   * relief comes from Terrain Tiles for the rest of the visit. Once, and never with a LINZ key.
+   */
+  private demTrouble(e: { sourceId?: string; tile?: unknown }) {
+    if (!e.tile || this.demFallback || this.linzKey) return;
+    if (e.sourceId !== "dem-hs" && e.sourceId !== "dem" && e.sourceId !== "contours") return;
+    this.demErrors++;
+    if (this.demErrors >= 4 && this.demErrors > this.demOk) {
+      console.warn("relief: Mapterhorn failing, switching to Terrain Tiles");
+      this.demFallback = true;
+      this.restyleSoon();
+    }
+  }
+
+  /** several settings changed in one go make one new style, not one each */
+  private restylePending = false;
+  private restyleSoon() {
+    if (this.restylePending) return;
+    this.restylePending = true;
+    queueMicrotask(() => { this.restylePending = false; this.applyStyle(); });
+  }
 
   /** Relief lit by the sun as it is right now where Ewan is (refreshed every few minutes). */
   setSunLight(on: boolean) {
@@ -1267,6 +1336,7 @@ export class TrailMap {
   }
 
   toggle3d(): boolean {
+    if (this.light) return false; // the light map stays flat
     this.cameraClaimed = true;
     this.flightToken++;
     const flat = this.map.getPitch() > 5;

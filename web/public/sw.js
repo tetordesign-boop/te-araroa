@@ -2,7 +2,8 @@
 // and caching of map tiles & photos so repeat visits cost less bandwidth.
 const SHELL = "shell-v2"; // the HTML pages (never trimmed: the Carnet must open with no signal)
 const ASSETS = "assets-v1"; // hashed JS/CSS/fonts: safe to keep forever, trimmed by count
-const TILES = "tiles-v1";
+// (v2: December 2026, the relief moved to Mapterhorn; the old cache, thousands of tiles, goes)
+const TILES = "tiles-v2";
 const MEDIA = "media-v1";
 const DATA = "data-v1";
 const KEEP = [SHELL, ASSETS, TILES, MEDIA, DATA];
@@ -54,12 +55,23 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
-/** Keep at most `max` entries, the oldest going first, but never this version's own files. */
-async function trim(cacheName, max) {
-  const cache = await caches.open(cacheName);
-  const keys = (await cache.keys()).filter((k) => !CURRENT.has(k.url));
-  const over = keys.length - max;
-  for (let i = 0; i < over; i++) await cache.delete(keys[i]);
+/**
+ * Keep at most `max` entries, the oldest going first, but never this version's own files; down to nine tenths, so it
+ * isn't needed again with the next file. Listing a cache of thousands of tiles is slow on a phone: it was done after
+ * every tile and held up the worker, so every other tile waited behind it. Now at most once a minute per cache.
+ */
+const trimmedAt = {};
+function trim(cacheName, max) {
+  const now = Date.now();
+  if (now - (trimmedAt[cacheName] || 0) < 60_000) return Promise.resolve();
+  trimmedAt[cacheName] = now;
+  return (async () => {
+    const cache = await caches.open(cacheName);
+    const keys = (await cache.keys()).filter((k) => !CURRENT.has(k.url));
+    if (keys.length <= max) return;
+    const over = keys.length - Math.floor(max * 0.9);
+    for (let i = 0; i < over; i++) await cache.delete(keys[i]);
+  })();
 }
 
 /** The code and styles a page asks for in its HTML (assets/…), as full addresses. */
@@ -162,7 +174,7 @@ self.addEventListener("fetch", (event) => {
     else if (/\/assets\//.test(url.pathname) || /\.woff2$/.test(url.pathname)) event.respondWith(cacheFirst(req, ASSETS, 200));
     return;
   }
-  if (/server\.arcgisonline\.com$/.test(url.host) || url.pathname.includes("/elevation-tiles-prod/") || url.host === "basemaps.linz.govt.nz") {
+  if (/server\.arcgisonline\.com$/.test(url.host) || url.host === "tiles.mapterhorn.com" || url.pathname.includes("/elevation-tiles-prod/") || url.host === "basemaps.linz.govt.nz") {
     // aerial imagery and relief don't change during a season: no need to download a tile twice
     event.respondWith(cacheFirst(req, TILES, 3000));
     return;
