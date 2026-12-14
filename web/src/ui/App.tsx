@@ -19,7 +19,8 @@ import { Home } from "./Home";
 import { dayKm } from "./Home";
 import { Close, Compass, Expand, Eye, Locate, MapIcon, Orbit, Replay, Search, Shrink } from "./icons";
 import { MapFallback } from "./MapFallback";
-import { MapModes, mapPrefs, modesClosedAt, modesOpen } from "./MapModes";
+import { goLight, mapLoad, MapModes, mapPrefs, modesClosedAt, modesOpen } from "./MapModes";
+import { firstTilesMedian, mark, tiles } from "../lib/perf";
 import { About, Journal, Stats } from "./Pages";
 import { Pack } from "./Pack";
 import { QuestionsPage } from "./Questions";
@@ -151,9 +152,12 @@ function Controls() {
         <button type="button" data-modes-toggle onClick={() => (modesOpen.value = !open)} aria-expanded={open} aria-label={t("mapModes")} title={t("mapModes")} class={open ? "is-on" : ""}>
           <MapIcon />
         </button>
-        <button type="button" onClick={() => mapApi.value?.toggle3d()} aria-label={is3d ? `2D, ${lc1(t("view2d"))}` : t("view3d")} title={is3d ? t("view2d") : t("view3d")}>
-          <span class="num">{is3d ? "2D" : "3D"}</span>
-        </button>
+        {/* (the light map stays flat: no 3D button) */}
+        {!mapLoad.value.light && (
+          <button type="button" onClick={() => mapApi.value?.toggle3d()} aria-label={is3d ? `2D, ${lc1(t("view2d"))}` : t("view3d")} title={is3d ? t("view2d") : t("view3d")}>
+            <span class="num">{is3d ? "2D" : "3D"}</span>
+          </button>
+        )}
         <button type="button" onClick={() => { const c = focusTarget(); if (c) mapApi.value?.flyTo(c, 12.5); else mapApi.value?.overview(route.value); }} aria-label={t("recenter")} title={t("recenter")}>
           <Locate class={liveState.value === "live" ? "is-on" : ""} />
         </button>
@@ -253,11 +257,13 @@ export function App() {
     let tm: TrailMap | null = null;
     let disposeData: (() => void) | undefined;
     let gone = false;
-    (async () => {
+    let lostTimer = 0, remade = 0;
+    const make = async (camera?: { center: [number, number]; zoom: number; bearing: number }) => {
       const land = OFFLINE_MAP ? ((await import("../dev/nz-land.json")).default as unknown as GeoJSON.Feature) : undefined;
       const prefs = mapPrefs.peek();
       try {
       const { TrailMap } = await loadMap();
+      mark("map-code");
       // the page is painted before the map is made (its first frame can hold the phone a moment): on a return visit
       // the map's code is already on the phone and would otherwise come first
       await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -277,7 +283,12 @@ export function App() {
           if (modesOpen.peek() || performance.now() - modesClosedAt < 500) { modesOpen.value = false; return; } // that tap closed the map modes
           if (view.peek().name === "place") goBack();
         },
-      }, land, { base: prefs.base, contours: prefs.contours, sun: prefs.sun, groups: poiGroups.peek(), arrival: arrivesPlain(), linzKey: settings.peek()?.linz_api_key ?? null });
+      }, land, {
+        base: prefs.base, contours: prefs.contours, sun: prefs.sun, groups: poiGroups.peek(), linzKey: settings.peek()?.linz_api_key ?? null,
+        light: mapLoad.peek().light, relief3d: prefs.relief3d,
+        // a map made again (the phone dropped the first one) opens where the first one was, with no arrival
+        arrival: camera ? false : arrivesPlain(), camera,
+      });
       } catch (e) {
         // no WebGL 2 (an older iPad, say): the trail is drawn plainly, and the buttons that need the map go away
         console.warn("map unavailable", e);
@@ -303,11 +314,47 @@ export function App() {
         const p = mapPrefs.value;
         tm!.setBase(p.base);
         tm!.setContours(p.contours);
+        tm!.setRelief3d(p.relief3d);
+        tm!.setLight(mapLoad.value.light);
         if (tm!.sunLightOn !== p.sun) tm!.setSunLight(p.sun);
       });
       disposeData = () => { d1(); d2(); d3(); d4(); d5(); };
-    })();
-    return () => { gone = true; disposeData?.(); tm?.destroy(); mapApi.value = null; };
+      // The phone can take the map's drawing surface back (iOS does when a page uses too much memory): the map goes
+      // blank. If it doesn't come back by itself within moments, the map is made again, light, where it was.
+      m.on("webglcontextlost", () => { clearTimeout(lostTimer); lostTimer = window.setTimeout(remake, 2500); });
+      m.on("webglcontextrestored", () => clearTimeout(lostTimer));
+      if (!camera) watchSlow();
+    };
+    const remake = () => {
+      if (gone || !tm || remade >= 2) return;
+      remade++;
+      const m = tm.map;
+      const camera = { center: m.getCenter().toArray() as [number, number], zoom: m.getZoom(), bearing: m.getBearing() };
+      disposeData?.();
+      disposeData = undefined;
+      try { tm.destroy(); } catch (_) { /* already broken */ }
+      tm = null;
+      mapApi.value = null;
+      goLight("crash");
+      void make(camera);
+    };
+    /**
+     * Auto: the first tiles timed. Too slow for the full map (a middle value over 3 s, or almost nothing after 15 s
+     * while online): it turns light, which asks for far fewer tiles.
+     */
+    const watchSlow = () => {
+      const t0 = performance.now();
+      const iv = window.setInterval(() => {
+        if (gone || mapLoad.peek().light || mapPrefs.peek().quality !== "auto") { clearInterval(iv); return; }
+        const med = firstTilesMedian(["ofm", "dem-hs"], 10);
+        const since = performance.now() - t0;
+        const stuck = since > 15_000 && (tiles.ofm?.ok ?? 0) < 2 && navigator.onLine;
+        if (med > 3000 || stuck) { clearInterval(iv); goLight("slow"); }
+        else if ((med > 0 && since > 8000) || since > 40_000) clearInterval(iv); // decided: the full map is fine
+      }, 1000);
+    };
+    void make();
+    return () => { gone = true; clearTimeout(lostTimer); disposeData?.(); tm?.destroy(); mapApi.value = null; };
   }, []);
 
   // LINZ imagery when a key is configured

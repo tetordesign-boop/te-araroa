@@ -23,11 +23,17 @@ jobs:
       - name: Install the browser
         working-directory: scripts/qa
         run: npm init -y >/dev/null && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium webkit
+      # the dev server, or (scripts/qa/prod.txt) the site built as it goes online, to time how it loads
       - name: Start the dev server
         working-directory: web
         run: |
-          nohup npx vite --port 5173 --strictPort > /tmp/vite.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://localhost:5173/ >/dev/null && break; sleep 1; done
+          if [ -f ../scripts/qa/prod.txt ]; then
+            npm run build > /tmp/build.log 2>&1 || { cat /tmp/build.log; exit 1; }
+            nohup npx vite preview --port 5173 --strictPort > /tmp/vite.log 2>&1 &
+          else
+            nohup npx vite --port 5173 --strictPort > /tmp/vite.log 2>&1 &
+          fi
+          for i in $(seq 1 60); do curl -sf http://localhost:5173/ >/dev/null && break; sleep 1; done
       - name: Screenshots
         # under the job's limit, so whatever was taken still gets published below
         timeout-minutes: 40

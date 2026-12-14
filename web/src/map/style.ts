@@ -13,6 +13,10 @@ export interface StyleOptions {
   linzKey?: string | null;
   land?: GeoJSON.Feature;
   contours?: boolean;
+  /** the light map (slow network, an older phone): a coarser relief, no contour lines, a lighter aerial view */
+  light?: boolean;
+  /** Mapterhorn failing: the relief from Terrain Tiles instead */
+  demFallback?: boolean;
   /** relief lit from the actual sun (azimuth/altitude in degrees), or the classic north-west light */
   sun?: { azimuth: number; altitude: number } | null;
   sky?: { sky: string; horizon: string; fog: string } | null;
@@ -183,7 +187,7 @@ function exploreLayers(p: Palette, o: StyleOptions) {
       paint: { "line-color": p.parkLine, "line-width": z([[7, 0.8], [12, 1.6]]), "line-dasharray": [3, 2] },
     },
   ];
-  if (o.contours !== false) {
+  if (o.contours !== false && !o.light) {
     L.push(
       { id: "contour", type: "line", source: "contours", "source-layer": "contours", minzoom: 11.5, filter: ["==", ["get", "level"], 0], paint: { "line-color": p.contour, "line-width": z([[11.5, 0.4], [14, 0.8]]), "line-opacity": z([[11.5, 0], [12.3, 1]]) } },
       { id: "contour-major", type: "line", source: "contours", "source-layer": "contours", minzoom: 10.5, filter: [">", ["get", "level"], 0], paint: { "line-color": p.contourMajor, "line-width": z([[10.5, 0.6], [14, 1.3]]), "line-opacity": z([[10.5, 0], [11.3, 1]]) } },
@@ -228,7 +232,7 @@ function exploreLayers(p: Palette, o: StyleOptions) {
       },
     },
   );
-  if (o.contours !== false) {
+  if (o.contours !== false && !o.light) {
     L.push({
       id: "contour-label", type: "symbol", source: "contours", "source-layer": "contours", minzoom: 12,
       filter: [">", ["get", "level"], 0],
@@ -251,16 +255,14 @@ function satelliteLayers(o: StyleOptions) {
 
 export function buildStyle(base: BaseStyle, opts: StyleOptions): StyleSpecification {
   if (OFFLINE_MAP) return offlineStyle(opts.land, opts.dark);
-  const dem = demFor(opts.linzKey);
+  const dem = demFor({ linzKey: opts.linzKey, light: opts.light, fallback: opts.demFallback });
   const linz = opts.linzKey?.trim();
   const p = opts.dark ? DARK : LIGHT;
   const imagery = linz
     ? { tiles: [`https://basemaps.linz.govt.nz/v1/tiles/aerial/WebMercatorQuad/{z}/{x}/{y}.webp?api=${linz}`], maxzoom: 19, attribution: LINZ_ATTR }
     : { tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`], maxzoom: 18, attribution: ESRI_ATTR };
-  // The elevation tiles are 256 px, but the relief and the 3D ground take them as 512: MapLibre then asks one zoom
-  // level lower, so a view needs about four times fewer of them, and the contours (computed one level lower too,
-  // overzoom 1) read exactly the same tiles. On a phone far from the tile server (Terrain Tiles is in Virginia,
-  // HTTP/1.1, six requests at a time) that is what makes the relief arrive in time; the relief is a little softer.
+  // The relief is drawn as 512 px tiles. Mapterhorn's are 512 px; Terrain Tiles' and LINZ's are 256 px, taken as 512
+  // all the same: MapLibre then asks one zoom level lower, about four times fewer tiles for a view, a little softer.
   const demSource = { type: "raster-dem", tiles: [dem.tiles], tileSize: 512, maxzoom: dem.maxzoom, encoding: dem.encoding };
   return {
     version: 8,
@@ -274,7 +276,8 @@ export function buildStyle(base: BaseStyle, opts: StyleOptions): StyleSpecificat
       dem: { ...demSource, attribution: dem.attribution },
       "dem-hs": demSource,
       contours: { type: "vector", tiles: [dem.contours], maxzoom: 15 },
-      ...(base === "satellite" ? { imagery: { type: "raster", tileSize: 256, ...imagery } } : {}),
+      // (the light map takes the aerial tiles as 512 px: four times fewer of them, a little softer)
+      ...(base === "satellite" ? { imagery: { type: "raster", tileSize: opts.light ? 512 : 256, ...imagery } } : {}),
     },
     layers: base === "satellite" ? satelliteLayers(opts) : exploreLayers(p, opts),
     // (no 3D relief from the start: the map switches it on when it is tilted and close enough, see map.ts)

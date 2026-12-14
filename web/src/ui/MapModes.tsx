@@ -1,4 +1,5 @@
-// The map's settings, like Apple Maps' map modes card: the base map, contour lines, sunlight, places.
+// The map's settings, like Apple Maps' map modes card: the base map, how much it loads, the 3D relief, contour
+// lines, sunlight, places.
 import { signal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import { lang, t } from "../i18n";
@@ -7,12 +8,15 @@ import type { BaseStyle } from "../map/style";
 import { sunPosition } from "../map/sun";
 import { GroupChips } from "./Explore";
 import { Close } from "./icons";
-import { mapApi } from "./state";
+import { Seg } from "./Seg";
+import { mapApi, toast } from "./state";
 
-interface MapPrefs { base: BaseStyle; contours: boolean; sun: boolean }
+/** how much the map loads: decided by the site (auto), or always light, or always everything */
+export type Quality = "auto" | "light" | "full";
+interface MapPrefs { base: BaseStyle; contours: boolean; sun: boolean; relief3d: boolean; quality: Quality }
 const PREFS_KEY = "map-prefs-v1";
 function initialPrefs(): MapPrefs {
-  const def: MapPrefs = { base: "explore", contours: true, sun: false };
+  const def: MapPrefs = { base: "explore", contours: true, sun: false, relief3d: true, quality: "auto" };
   try {
     const v = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null");
     if (v && (v.base === "explore" || v.base === "satellite")) return { ...def, ...v };
@@ -27,6 +31,44 @@ export let modesClosedAt = 0;
 export function setPrefs(p: Partial<MapPrefs>) {
   mapPrefs.value = { ...mapPrefs.value, ...p };
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(mapPrefs.value)); } catch (_) { /* ignore */ }
+  if (p.quality) {
+    // a choice made by hand starts afresh: what Auto had noticed on an earlier visit is forgotten
+    try { localStorage.removeItem(LIGHT_KEY); } catch (_) { /* ignore */ }
+    mapLoad.value = decideLoad();
+  }
+}
+
+// ---------------------------------------------------------------- light or full map
+/** why the map is light or full right now */
+type Why = "chosen" | "fine" | "slow" | "save" | "crash";
+const LIGHT_KEY = "map-light-until";
+type Conn = { saveData?: boolean; effectiveType?: string };
+/** What the map should be when it opens: the setting, or for Auto what the phone says about its network (Chrome
+ * and Android say it; Safari doesn't) and what Auto noticed on a recent visit. */
+function decideLoad(): { light: boolean; why: Why } {
+  const q = mapPrefs.peek().quality;
+  if (q !== "auto") return { light: q === "light", why: "chosen" };
+  const c = (navigator as Navigator & { connection?: Conn }).connection;
+  if (c?.saveData) return { light: true, why: "save" };
+  if (c?.effectiveType && /2g|3g/.test(c.effectiveType)) return { light: true, why: "slow" };
+  try {
+    const [until, why] = (localStorage.getItem(LIGHT_KEY) ?? "").split(" ");
+    if (Number(until) > Date.now()) return { light: true, why: why === "crash" ? "crash" : "slow" };
+  } catch (_) { /* storage unavailable */ }
+  return { light: false, why: "fine" };
+}
+export const mapLoad = signal(decideLoad());
+/**
+ * Auto turns the map light by itself: the network is too slow for the full map, or the phone dropped it (it ran out
+ * of memory). Remembered for a while, so the next visit opens light straight away. A map set to Full stays full
+ * when the network is slow (that was the choice), but not after a crash.
+ */
+export function goLight(why: "slow" | "crash") {
+  const q = mapPrefs.peek().quality;
+  if (mapLoad.peek().light || q === "light" || (q === "full" && why === "slow")) return;
+  mapLoad.value = { light: true, why };
+  try { localStorage.setItem(LIGHT_KEY, `${Date.now() + (why === "crash" ? 24 : 6) * 3600_000} ${why}`); } catch (_) { /* ignore */ }
+  toast(t(why === "crash" ? "qToastCrash" : "qToastSlow"), 3600);
 }
 
 const DIRS: Record<"fr" | "en", string[]> = {
@@ -107,6 +149,10 @@ export function MapModes() {
     </button>
   );
 
+  const load = mapLoad.value;
+  const light = load.light;
+  const qLine = load.why === "crash" ? t("qAutoCrash") : p.quality === "light" ? t("qLightSub") : p.quality === "full" ? t("qFullSub")
+    : load.why === "save" ? t("qAutoSave") : load.light ? t("qAutoSlow") : t("qAutoFine");
   return (
     <div class="modes glass" ref={ref} role="dialog" aria-label={t("mapModes")}>
       <div class="modes__head">
@@ -114,10 +160,26 @@ export function MapModes() {
         <button class="iconbtn" type="button" data-sfx="close" aria-label={t("close")} onClick={() => (modesOpen.value = false)}><Close /></button>
       </div>
       <div class="modes__bases">{base("explore")}{base("satellite")}</div>
+      <h3 class="modes__sub">{t("mapQuality")}</h3>
+      <Seg class="modes__q" label={t("mapQuality")} value={p.quality} onChange={(q) => setPrefs({ quality: q })} options={[
+        { value: "auto", label: t("qAuto") }, { value: "light", label: t("qLight") }, { value: "full", label: t("qFull") },
+      ]} />
+      <p class="modes__qline" aria-live="polite">{qLine}</p>
       <div class="modes__list">
-        <label class={`switchrow${p.base === "satellite" ? " is-disabled" : ""}`}>
-          <span class="switchrow__text">{t("contours")}</span>
-          <input type="checkbox" role="switch" checked={p.contours} disabled={p.base === "satellite"}
+        <label class={`switchrow${light ? " is-disabled" : ""}`}>
+          <span class="switchrow__text">
+            {t("relief3d")}
+            <small>{light ? t("offInLight") : t("relief3dSub")}</small>
+          </span>
+          <input type="checkbox" role="switch" checked={p.relief3d && !light} disabled={light}
+            onChange={(e) => setPrefs({ relief3d: (e.target as HTMLInputElement).checked })} />
+        </label>
+        <label class={`switchrow${p.base === "satellite" || light ? " is-disabled" : ""}`}>
+          <span class="switchrow__text">
+            {t("contours")}
+            {light && <small>{t("offInLight")}</small>}
+          </span>
+          <input type="checkbox" role="switch" checked={p.contours && !light} disabled={p.base === "satellite" || light}
             onChange={(e) => setPrefs({ contours: (e.target as HTMLInputElement).checked })} />
         </label>
         <label class="switchrow">
