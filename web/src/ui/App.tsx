@@ -339,7 +339,7 @@ export function App() {
       void make(camera);
     };
     /**
-     * Auto: the first tiles timed. Too slow for the full map (a middle value over 3 s, or almost nothing after 15 s
+     * Auto: the first tiles timed. Too slow for the full map (a middle value over 4 s, or almost nothing after 15 s
      * while online): it turns light, which asks for far fewer tiles.
      */
     const watchSlow = () => {
@@ -349,7 +349,7 @@ export function App() {
         const med = firstTilesMedian(["ofm", "dem-hs"], 8);
         const since = performance.now() - t0;
         const stuck = since > 15_000 && (tiles.ofm?.ok ?? 0) < 2 && navigator.onLine;
-        if (med > 3000 || stuck) { clearInterval(iv); goLight("slow"); }
+        if (med > 4000 || stuck) { clearInterval(iv); goLight("slow"); }
         else if ((med > 0 && since > 8000) || since > 40_000) clearInterval(iv); // decided: the full map is fine
       }, 1000);
     };
