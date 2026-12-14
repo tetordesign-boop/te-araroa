@@ -132,7 +132,7 @@ export class TrailMap {
   private flightLines: LngLat[][] = [];
 
   constructor(container: HTMLElement, private cb: MapCallbacks, land?: GeoJSON.Feature,
-    init: { base?: BaseStyle; contours?: boolean; sun?: boolean; groups?: Iterable<PoiGroup>; arrival?: boolean; linzKey?: string | null; light?: boolean; relief3d?: boolean; camera?: { center: LngLat; zoom: number; bearing: number } } = {}) {
+    init: { base?: BaseStyle; contours?: boolean; sun?: boolean; groups?: Iterable<PoiGroup>; arrival?: boolean; linzKey?: string | null; light?: boolean; relief3d?: boolean; camera?: { center: LngLat; zoom: number; bearing: number; padding: Padding } } = {}) {
     this.land = land;
     // the LINZ key known from the last visit: the map starts on the right elevation tiles instead of rebuilding
     // itself (and loading everything again) when the settings arrive
@@ -171,6 +171,11 @@ export class TrailMap {
       canvasContextAttributes: { antialias: (window.devicePixelRatio || 1) < 2 },
     } as maplibregl.MapOptions);
     this.map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+    if (init.camera) {
+      // the same picture as the map it replaces: its centre was the centre of the space beside the sheet
+      this.padding = init.camera.padding;
+      this.map.setPadding(init.camera.padding);
+    }
     watchMap(this.map);
     mark("map-made");
     this.map.on("style.load", () => { mark("map-style"); void this.installOverlays(); });

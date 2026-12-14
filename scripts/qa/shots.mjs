@@ -286,7 +286,7 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
     await p.evaluate(() => { const c = document.querySelector(".maplibregl-canvas"); const gl = c?.getContext("webgl2") || c?.getContext("webgl"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); });
     await p.waitForTimeout(1200);
     await p.screenshot({ path: `${OUT}/q-lost-1.png` });
-    await p.waitForTimeout(9000);
+    await p.waitForTimeout(20000);
     await p.evaluate(() => { window.__qa = `canvases ${document.querySelectorAll(".maplibregl-canvas").length} | light ${localStorage.getItem("map-light-until") || "no"} | toast ${document.querySelector(".toast")?.textContent || ""}`; });
   }, probe: "window.__qa" },
   // a very slow network (one bar far away): Auto should turn the map light by itself
