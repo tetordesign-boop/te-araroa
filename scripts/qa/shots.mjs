@@ -149,7 +149,7 @@ const perfReport = async (p) => {
     .map(([h, o]) => `${h}: ${o.n} req ${Math.round(o.kb)} kB med ${med(o.ms)}ms p90 ${p90(o.ms)}ms last at ${(o.last / 1000).toFixed(1)}s${o.fail ? ` FAIL ${o.fail}` : ""}`);
   const slow = reqs.filter((r) => !r.fail).sort((a, b) => b.ms - a.ms).slice(0, 6).map((r) => `${r.ms}ms ${Math.round((r.b || 0) / 1024)}kB ${r.u.replace(/\?.*$/, "").slice(0, 90)}`);
   const fails = [...new Set(reqs.filter((r) => r.fail).map((r) => `${r.fail} ${r.u.replace(/\?.*$/, "").slice(0, 80)}`))].slice(0, 6);
-  const perf = await p.evaluate(() => JSON.stringify(window.__perf || {}));
+  const perf = await p.evaluate(() => JSON.stringify({ ...(window.__perf || {}), light: localStorage.getItem("map-light-until") || "no" }));
   const total = reqs.reduce((a, r) => a + (r.b || 0), 0) / 1048576;
   // the whole waterfall, in the order the requests started, with the site's own marks
   const marks = await p.evaluate(() => performance.getEntriesByType("mark").map((m) => `${(m.startTime / 1000).toFixed(2)}s mark ${m.name}`)).catch(() => []);

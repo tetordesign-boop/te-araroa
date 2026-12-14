@@ -151,8 +151,8 @@ export function MapModes() {
 
   const load = mapLoad.value;
   const light = load.light;
-  const qLine = p.quality === "light" ? t("qLightSub") : p.quality === "full" ? t("qFullSub")
-    : load.why === "save" ? t("qAutoSave") : load.why === "crash" ? t("qAutoCrash") : load.light ? t("qAutoSlow") : t("qAutoFine");
+  const qLine = load.why === "crash" ? t("qAutoCrash") : p.quality === "light" ? t("qLightSub") : p.quality === "full" ? t("qFullSub")
+    : load.why === "save" ? t("qAutoSave") : load.light ? t("qAutoSlow") : t("qAutoFine");
   return (
     <div class="modes glass" ref={ref} role="dialog" aria-label={t("mapModes")}>
       <div class="modes__head">
