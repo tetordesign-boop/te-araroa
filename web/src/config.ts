@@ -1,6 +1,7 @@
 // Public configuration (safe to ship: the publishable key only grants what RLS allows).
-export const SUPABASE_URL = "https://jmedorwtksxxnzwyjvbz.supabase.co";
-export const SUPABASE_KEY = "sb_publishable_-XKxRnwVevyUpGjZ9HF0NQ_4B_ykHCx";
+// (the test bench, scripts/e2e, builds the site against a local copy of the database: VITE_SUPABASE_URL and _KEY)
+export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL || "https://jmedorwtksxxnzwyjvbz.supabase.co";
+export const SUPABASE_KEY: string = import.meta.env.VITE_SUPABASE_KEY || "sb_publishable_-XKxRnwVevyUpGjZ9HF0NQ_4B_ykHCx";
 
 export const STORAGE_PUBLIC = `${SUPABASE_URL}/storage/v1/object/public`;
 export const TRAIL_URL = `${STORAGE_PUBLIC}/site/trail.json`;
