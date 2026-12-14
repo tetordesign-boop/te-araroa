@@ -11,6 +11,13 @@ mkdirSync(OUT, { recursive: true });
 // the address to photograph: the local dev server, or (scripts/qa/base.txt) the site as it is online
 const baseFile = new URL("./base.txt", import.meta.url);
 const BASE = process.env.BASE || (existsSync(baseFile) ? readFileSync(baseFile, "utf8").trim() : "") || "http://localhost:5173/";
+// WebKit (Safari's engine, what every iPhone browser runs) for the scenes that ask for it, launched only then
+let wkBrowser = null;
+const engineFor = async (s) => {
+  if (s.engine !== "webkit") return browser;
+  if (!wkBrowser) { const { webkit } = await import("playwright"); wkBrowser = await webkit.launch(); }
+  return wkBrowser;
+};
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--enable-webgl"] });
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 const mobile = (dark, locale = "fr-FR") => ({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: dark ? "dark" : "light", locale, timezoneId: "Pacific/Auckland", userAgent: IPHONE });
@@ -54,8 +61,8 @@ const watchData = async (p) => {
  * is created, first drawn and first idle. pre (before the page opens) listens and can slow the network like 4G;
  * act (after the wait) puts the summary in window.__qa for the log.
  */
-const perfPre = (net) => async (p) => {
-  const t0 = Date.now(), reqs = (p.__reqs = []);
+const perfPre = (net, id) => async (p) => {
+  const t0 = (p.__t0 = Date.now()), reqs = (p.__reqs = []); p.__id = id;
   if (net) {
     const cdp = await p.context().newCDPSession(p);
     await cdp.send("Network.enable");
@@ -81,6 +88,15 @@ const perfPre = (net) => async (p) => {
       if (performance.now() > 60000) clearInterval(iv);
     }, 100);
   });
+};
+const filmLoad = (times) => async (p) => {
+  const t0 = p.__t0 || Date.now();
+  for (const t of times) {
+    const wait = t * 1000 - (Date.now() - t0);
+    if (wait > 0) await p.waitForTimeout(wait);
+    await p.screenshot({ path: `${OUT}/${p.__id}-${String(t).padStart(2, "0")}s.png` }).catch(() => {});
+  }
+  await perfReport(p);
 };
 const perfReport = async (p) => {
   const reqs = p.__reqs || [];
@@ -130,7 +146,7 @@ const carnetOffline = async (p) => {
 const probe = async (p, s) => {
   if (!s.probe) return "";
   const v = await p.evaluate((x) => { try { return String(new Function(`return (${x})`)() ?? ""); } catch (e) { return `probe failed: ${e}`; } }, s.probe).catch((e) => `probe failed: ${e}`);
-  return `\n  SAYS ${v.replace(/\s*\n\s*/g, " / ").slice(0, s.id.startsWith("perf") ? 6000 : 1500)}`;
+  return `\n  SAYS ${v.replace(/\s*\n\s*/g, " / ").slice(0, (s.id.startsWith("perf") || s.id.startsWith("load")) ? 6000 : 1500)}`;
 };
 
 
@@ -216,6 +232,11 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
     const said = await p.locator(".sheet__card .muted.small, .sheet__card .error").first().innerText().catch(() => "no result");
     console.log("  r-studio-export SAYS", said, "|", await p.locator(".strip__seg").count(), "shots");
   } },
+  // what a visitor sees second by second, on Safari's engine (WebKit) and on Chrome's, from an empty cache
+  { id: "load-wk", engine: "webkit", ctx: mobile(false), url: "", pre: perfPre(null, "load-wk"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },
+  { id: "load-cr", ctx: mobile(false), url: "", pre: perfPre(null, "load-cr"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },
+  { id: "load-cr-4g", ctx: mobile(false), url: "", pre: perfPre({ latency: 250, downloadThroughput: (6 * 1e6) / 8, uploadThroughput: (1.5 * 1e6) / 8 }, "load-cr-4g"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },
+  { id: "load-wk-place", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", pre: perfPre(null, "load-wk-place"), plain: 300, act: filmLoad([3, 10, 20, 30]), probe: "window.__qa" },
   // how the map loads on a phone from an empty cache: as fast as the runner's network, and slowed like 4G far away
   { id: "perf-m-fast", ctx: mobile(false), url: "", pre: perfPre(null), plain: 25000, act: perfReport, probe: "window.__qa" },
   // and zoomed in on a place in 3D (relief, contours, terrain): where the elevation tiles count
@@ -230,7 +251,7 @@ const started = Date.now();
 for (const s of shots) {
   if (prefixes.length && !prefixes.some((x) => s.id.startsWith(x))) continue;
   if (Date.now() - started > 34 * 60_000) { const l = `${s.id} skipped (time budget)`; console.log(l); log.push(l); continue; }
-  const ctx = await browser.newContext(s.ctx);
+  const ctx = await (await engineFor(s)).newContext(s.ctx);
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push(e.message));
@@ -276,3 +297,4 @@ for (const s of shots) {
 }
 writeFileSync(`${OUT}/log.txt`, log.join("\n") + "\n");
 await browser.close();
+if (wkBrowser) await wkBrowser.close();

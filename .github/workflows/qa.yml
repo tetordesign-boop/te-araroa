@@ -22,7 +22,7 @@ jobs:
         run: npm ci
       - name: Install the browser
         working-directory: scripts/qa
-        run: npm init -y >/dev/null && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+        run: npm init -y >/dev/null && npm i --no-save playwright@1.63.0 && npx playwright install --with-deps chromium webkit
       - name: Start the dev server
         working-directory: web
         run: |
