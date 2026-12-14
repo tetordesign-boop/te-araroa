@@ -5,7 +5,7 @@ import { batch } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { lang, setLang, t } from "../i18n";
 import { clock, dayOnTrail, days, latestPosition, liveState, phase, progressKm, route, settings, status } from "../lib/data";
-import { daysBetween, fmtKm, nzToday } from "../lib/format";
+import { daysBetween, fmtDate, fmtKm, nzToday } from "../lib/format";
 import { play } from "../lib/sound";
 import { Mark } from "./icons";
 import { arrivalDue, go, introOpen, mapApi, rememberIntro } from "./state";
@@ -33,7 +33,9 @@ function Today() {
   if (ph === "before") {
     const start = settings.value?.start_date;
     const n = start ? daysBetween(nzToday(new Date(clock.value)), start) : null;
-    const text = n === null || n < 0 ? t("notStarted") : n === 0 ? t("countdownToday") : n === 1 ? t("countdownOne") : t("countdown", { n });
+    const text = n === null ? t("notStarted")
+      : n < 0 ? t("departedOn", { date: fmtDate(start!, lang.value, { day: "numeric", month: "long" }) })
+        : n === 0 ? t("countdownToday") : n === 1 ? t("countdownOne") : t("countdown", { n });
     return <p class="intro__today">{text}</p>;
   }
   const n = dayOnTrail.value;
