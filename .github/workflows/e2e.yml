@@ -1,0 +1,69 @@
+# The test bench: a local Supabase (an empty copy of the live database: same tables, rules and functions, nothing
+# shared with it), the site and the Carnet built against it, and the trail scenarios played in Chrome's and
+# Safari's engines. Nothing touches the live database, nobody gets a notification.
+# Push a commit to bot/e2e to run; results land on the bot/e2e-out branch.
+name: Banc d'essai
+on:
+  push:
+    branches: [bot/e2e]
+permissions:
+  contents: write
+concurrency:
+  group: e2e
+  cancel-in-progress: true
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start the local database
+        run: bash scripts/e2e/start.sh
+      - name: Install the test tools
+        working-directory: scripts/e2e
+        run: |
+          npm init -y >/dev/null && npm i --no-save playwright@1.63.0 @supabase/supabase-js@2
+          npx playwright install --with-deps chromium webkit
+          python3 -m pip install --quiet pillow piexif
+      - name: Fill it (Ewan's settings and trail, an admin account) and serve the functions
+        run: |
+          set -a; . /tmp/sb.env; set +a
+          node scripts/e2e/seed.mjs
+          nohup supabase functions serve --no-verify-jwt > /tmp/functions.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null -w "%{http_code}" "$SB_API_URL/functions/v1/push" | grep -qv "^000$\|^502$\|^503$" && break; sleep 2; done
+          python3 scripts/e2e/photos.py /tmp/e2e-photos
+      - name: Build the site against it
+        working-directory: web
+        run: |
+          set -a; . /tmp/sb.env; set +a
+          npm ci
+          VITE_SUPABASE_URL="$SB_API_URL" VITE_SUPABASE_KEY="$SB_ANON_KEY" npm run build > /tmp/build.log 2>&1 || { cat /tmp/build.log; exit 1; }
+          nohup npx vite preview --port 5173 --strictPort > /tmp/vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:5173/ >/dev/null && break; sleep 1; done
+      - name: Scenarios
+        timeout-minutes: 40
+        run: |
+          set -a; . /tmp/sb.env; set +a
+          mkdir -p /tmp/e2e
+          set -o pipefail
+          node scripts/e2e/run.mjs /tmp/e2e 2>&1 | tee /tmp/e2e/run.log
+      - name: Publish on bot/e2e-out
+        if: always()
+        run: |
+          mkdir -p /tmp/e2e && cd /tmp/e2e
+          cp /tmp/functions.log /tmp/vite.log /tmp/start.log . 2>/dev/null || true
+          supabase --workdir "$GITHUB_WORKSPACE" db dump --local --schema public,private 2>/dev/null | head -c 2000000 > schema.sql || true
+          git init -q -b bot/e2e-out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Bench ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" bot/e2e-out

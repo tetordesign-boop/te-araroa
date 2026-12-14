@@ -293,6 +293,11 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   }, probe: "window.__qa" },
   // a very slow network (one bar far away): Auto should turn the map light by itself
   { id: "load-cr-slow", ctx: mobile(false), url: "#/lieu/s2", pre: perfPre({ latency: 700, downloadThroughput: (0.8 * 1e6) / 8, uploadThroughput: (0.3 * 1e6) / 8 }, "load-cr-slow"), plain: 300, act: filmLoad([5, 15, 30, 45]), probe: "window.__qa" },
+  // the site on the days around the departure (live data, the page's clock moved; nothing is written)
+  ...[["eve", "2026-12-19T20:30:00+13:00"], ["d1-morning", "2026-12-20T06:45:00+13:00"], ["d1-evening", "2026-12-20T20:00:00+13:00"], ["d3-silent", "2026-12-23T12:00:00+13:00"]].flatMap(([n, at]) => [
+    { id: `date-${n}`, ctx: mobile(false), url: "", clock: at, plain: 9000, act: wait(500), probe: "document.querySelector('.sheet')?.innerText ?? document.body.innerText" },
+    { id: `date-${n}-journal`, ctx: mobile(false), url: "#/journal", clock: at, plain: 7000, act: wait(500), probe: "document.querySelector('.sheet')?.innerText ?? document.body.innerText" },
+  ]),
   { id: "probe-dem", ctx: mobile(false), url: "", plain: 2000, act: probeDem, probe: "window.__qa" },
   // what a visitor sees second by second, on Safari's engine (WebKit) and on Chrome's, from an empty cache
   { id: "load-wk", engine: "webkit", ctx: mobile(false), url: "", pre: perfPre(null, "load-wk"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },
@@ -324,6 +329,8 @@ for (const s of shots) {
   const marks = [];
   const mark = (name) => marks.push(`${name} ${Math.round((Date.now() - t0) / 100) / 10}s`);
   try {
+    // a scene can live at another date and hour (New Zealand time): the page's clock runs from there
+    if (s.clock) await page.clock.setSystemTime(new Date(s.clock));
     if (s.pre) await s.pre(page);
     // the presentation shows on a first visit only: these are return visits (except the presentation's own shots)
     if (!s.intro) await page.addInitScript(() => { try { localStorage.setItem("intro-v1", "1"); } catch (_) {} });

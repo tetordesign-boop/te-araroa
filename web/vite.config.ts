@@ -47,14 +47,16 @@ function preloadFonts(): Plugin {
  * database over https; videos only from YouTube (no cookies) and Vimeo. Styles stay open: the code and the map set
  * them inline. Not in development, where Vite injects its own scripts. */
 function contentSecurityPolicy(): Plugin {
+  // (the test bench's local database, plain http on this machine: scripts/e2e)
+  const bench = process.env.VITE_SUPABASE_URL ? ` ${process.env.VITE_SUPABASE_URL} ${process.env.VITE_SUPABASE_URL.replace(/^http/, "ws")}` : "";
   const csp = [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https:",
-    "media-src 'self' data: blob: https:",
+    `img-src 'self' data: blob: https:${bench}`,
+    `media-src 'self' data: blob: https:${bench}`,
     "font-src 'self' data:",
-    "connect-src 'self' https: wss://*.supabase.co",
+    `connect-src 'self' https: wss://*.supabase.co${bench}`,
     "worker-src 'self' blob:",
     "child-src 'self' blob:",
     "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
