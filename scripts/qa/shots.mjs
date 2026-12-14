@@ -106,6 +106,8 @@ const probeDem = async (p) => {
   const tile = (lon, lat, z) => { const n = 2 ** z; return [z, Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n)]; };
   const list = [];
   for (const [lon, lat] of spots) for (const z of [10, 12, 13, 14, 15, 16]) list.push(tile(lon, lat, z));
+  // tiles of open sea around the island (the overview asks for them)
+  list.push([5, 31, 21], [5, 30, 19], [7, 124, 79], [7, 126, 81], ...[[164, -40], [175, -44], [170, -49]].map(([lon, lat]) => tile(lon, lat, 8)));
   const one = (url) => p.evaluate(async (u) => {
     const t = performance.now();
     try { const r = await fetch(u, { cache: "no-store" }); const b = await r.arrayBuffer(); return `${r.status} ${b.byteLength}B ${Math.round(performance.now() - t)}ms`; }
