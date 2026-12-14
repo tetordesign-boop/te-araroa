@@ -258,7 +258,7 @@ export function App() {
     let disposeData: (() => void) | undefined;
     let gone = false;
     let lostTimer = 0, remade = 0;
-    const make = async (camera?: { center: [number, number]; zoom: number; bearing: number }) => {
+    const make = async (camera?: { center: [number, number]; zoom: number; bearing: number; padding: { top: number; right: number; bottom: number; left: number } }) => {
       const land = OFFLINE_MAP ? ((await import("../dev/nz-land.json")).default as unknown as GeoJSON.Feature) : undefined;
       const prefs = mapPrefs.peek();
       try {
@@ -329,7 +329,7 @@ export function App() {
       if (gone || !tm || remade >= 2) return;
       remade++;
       const m = tm.map;
-      const camera = { center: m.getCenter().toArray() as [number, number], zoom: m.getZoom(), bearing: m.getBearing() };
+      const camera = { center: m.getCenter().toArray() as [number, number], zoom: m.getZoom(), bearing: m.getBearing(), padding: { ...tm.viewPadding } };
       disposeData?.();
       disposeData = undefined;
       try { tm.destroy(); } catch (_) { /* already broken */ }
@@ -346,7 +346,7 @@ export function App() {
       const t0 = performance.now();
       const iv = window.setInterval(() => {
         if (gone || mapLoad.peek().light || mapPrefs.peek().quality !== "auto") { clearInterval(iv); return; }
-        const med = firstTilesMedian(["ofm", "dem-hs"], 10);
+        const med = firstTilesMedian(["ofm", "dem-hs"], 8);
         const since = performance.now() - t0;
         const stuck = since > 15_000 && (tiles.ofm?.ok ?? 0) < 2 && navigator.onLine;
         if (med > 3000 || stuck) { clearInterval(iv); goLight("slow"); }
