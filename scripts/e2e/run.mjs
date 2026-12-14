@@ -334,6 +334,43 @@ await scenario("Carnet dans Safari : reprendre la journée sans réseau (texte +
   return `${before} → ${got.media.length} media, story updated`;
 });
 
+// ---------------------------------------------------------------- 9. automatic tracking (OwnTracks on the phone)
+await scenario("Suivi automatique : positions envoyées par l'appli de suivi, avec et sans le bon mot de passe", async () => {
+  const fn = `${process.env.SB_API_URL}/functions/v1/owntracks`;
+  const [lng, lat] = at(34);
+  const body = JSON.stringify({ _type: "location", lat, lon: lng, tst: Math.floor(Date.now() / 1000), acc: 8, batt: 71 });
+  const bad = await fetch(fn, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Basic ${btoa("ewan:wrong")}` }, body });
+  const good = await fetch(fn, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Basic ${btoa("ewan:bench-tracking")}` }, body });
+  const goodText = await good.text();
+  if (bad.status !== 401) throw new Error(`wrong password answered ${bad.status}`);
+  if (!good.ok) throw new Error(`right password answered ${good.status}: ${goodText.slice(0, 200)}`);
+  const pos = await until("tracked position in the database", async () => {
+    const r = await rows(db.from("positions").select("*").order("created_at", { ascending: false }).limit(1));
+    return Math.abs((r[0]?.lat ?? 0) - lat) < 1e-5 ? r[0] : null;
+  }, 20_000);
+  return `wrong password: 401; right password: ${good.status} ${goodText.slice(0, 80)}; stored (source ${pos.source ?? "?"}, km ${pos.km ?? "?"})`;
+});
+
+// ---------------------------------------------------------------- 10. a free kilometre, asked for and given
+await scenario("Kilomètre gratuit : demandé par un visiteur, attribué dans le Carnet avec son mot, visible sur le site", async () => {
+  const anon = createClient(process.env.SB_API_URL, process.env.SB_ANON_KEY || process.env.SB_PUBLISHABLE_KEY, { auth: { persistSession: false } });
+  const r = await anon.rpc("request_sponsor", {
+    p_spot: "km-42", p_label: "Kilomètre 42", p_name: "Cousine Banc", p_contact: "cousine@example.com", p_link: null, p_offer: null,
+    p_message: "Pour tes mollets (banc d'essai)", p_lang: "fr", p_device: crypto.randomUUID(),
+  });
+  if (r.error) throw new Error(`request: ${r.error.message}`);
+  await ewan.goto(SITE + "admin/#/sponsors");
+  await until("request in the Carnet", async () => (await text(ewan)).includes("Cousine Banc"), 20_000);
+  await ewan.click('button:has-text("Attribuer")');
+  await ewan.waitForTimeout(800);
+  await shot(ewan, "10-give-form");
+  await ewan.click('button:has-text("Enregistrer")');
+  const spot = await until("kilometre given", async () => (await rows(db.from("sponsor_spots").select("*").eq("spot_id", "km-42")))[0], 20_000);
+  const seen = await rows(anon.from("sponsor_spots").select("spot_id,name,message").eq("spot_id", "km-42"));
+  await shot(ewan, "10-given");
+  return `given to "${spot.name}", message "${spot.message ?? "(none)"}"; public: ${JSON.stringify(seen)}`;
+});
+
 // ---------------------------------------------------------------- 8. notifications were asked for
 await scenario("Notifications : le Carnet a demandé l'envoi aux abonnés après la publication", async () => {
   const log = readFileSync("/tmp/functions.log", "utf8");
