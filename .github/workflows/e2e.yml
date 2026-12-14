@@ -59,7 +59,8 @@ jobs:
         if: always()
         run: |
           mkdir -p /tmp/e2e && cd /tmp/e2e
-          cp /tmp/functions.log /tmp/vite.log /tmp/start.log . 2>/dev/null || true
+          # (the local keys are throwaway, but nothing that looks like a key is published)
+          for f in functions vite; do [ -f /tmp/$f.log ] && sed -E 's/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/<jwt>/g; s/sb_(secret|publishable)_[A-Za-z0-9_-]+/<key>/g' /tmp/$f.log > $f.log; done
           supabase --workdir "$GITHUB_WORKSPACE" db dump --local --schema public,private 2>/dev/null | head -c 2000000 > schema.sql || true
           git init -q -b bot/e2e-out
           git config user.name "github-actions[bot]"

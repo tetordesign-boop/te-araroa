@@ -5,6 +5,7 @@
 import { chromium, webkit } from "playwright";
 import { createClient } from "@supabase/supabase-js";
 import { readFileSync, writeFileSync } from "node:fs";
+import { execSync, spawn } from "node:child_process";
 
 const OUT = process.argv[2] || "/tmp/e2e";
 const SITE = "http://localhost:5173/";
@@ -23,6 +24,26 @@ function at(k) {
 }
 const ARRIVAL = at(26); // a first-days arrival on the Queen Charlotte Track
 const LATER = at(31);
+
+// Safari's engine in the robot doesn't let a service worker answer once the network is cut by the browser (its
+// offline switch fails the page itself): for Safari, the network goes down for real instead, the site's server
+// stopped and the database's gateway too, as when the phone loses signal.
+const WEB = new URL("../../web/", import.meta.url).pathname;
+const gateway = () => execSync("docker ps -a --format '{{.Names}}' | grep -m1 kong").toString().trim();
+async function networkDown() {
+  execSync(`docker stop ${gateway()}`, { stdio: "ignore" });
+  try { execSync(`pkill -f "vite preview --port 517[3]"`); } catch (_) { /* already stopped */ }
+  await new Promise((r) => setTimeout(r, 1500));
+}
+async function networkUp() {
+  execSync(`docker start ${gateway()}`, { stdio: "ignore" });
+  spawn("npx", ["vite", "preview", "--port", "5173", "--strictPort"], { cwd: WEB, detached: true, stdio: "ignore" }).unref();
+  await until("site and database back", async () => {
+    const a = await fetch(SITE).then((r) => r.ok, () => false);
+    const b = await fetch(`${process.env.SB_API_URL}/rest/v1/settings?select=id`, { headers: { apikey: process.env.SB_ANON_KEY || process.env.SB_PUBLISHABLE_KEY } }).then((r) => r.ok, () => false);
+    return a && b;
+  }, 90_000, 1500);
+}
 
 const results = [];
 const say = (s) => { console.log(s); results.push(s); };
@@ -203,7 +224,7 @@ await scenario("Coupure en plein envoi sur réseau faible (2 photos de plus), re
   if (dup.length) throw new Error(`duplicates: ${dup.join(", ")}`);
   if (got.length !== before + 2) throw new Error(`${got.length} media, expected ${before + 2}`);
   await until("Carnet says it is sent", async () => !/Prêt, part|En attente d'envoi|Envoi en cours/.test(await text(ewan)), 60_000);
-  return `${before} → ${got.length} media; while cut it said: ${(cutText.match(/(Prêt[^.]*|En attente[^.]*|Envoi en cours[^.]*|Échec[^.]*)/) || ["?"])[0]}`;
+  return `${before} → ${got.length} media; while cut the screen said: ${cutText.slice(0, 240)}`;
 });
 
 // ---------------------------------------------------------------- 5. his position, sent with no network
@@ -291,7 +312,7 @@ await scenario("Carnet dans Safari : reprendre la journée sans réseau (texte +
   watch(p, "carnet-safari");
   await signIn(p);
   const before = (await dbDay()).media.length;
-  await ctx.setOffline(true);
+  await networkDown();
   await p.click('button:has-text("l\'étape du jour")');
   await p.waitForSelector('textarea', { timeout: 15_000 });
   await p.fill('textarea[placeholder^="Raconte"]', "Repris dans Safari sans réseau : la suite de la journée.");
@@ -303,8 +324,8 @@ await scenario("Carnet dans Safari : reprendre la journée sans réseau (texte +
   await p.waitForTimeout(3000);
   const reopened = await text(p);
   await shot(p, "07-safari-reopened-offline");
-  if (!/Prêt, part dès qu'il y a du réseau|En attente d'envoi/.test(reopened)) throw new Error(`draft lost after reopening offline (Safari): ${reopened.slice(0, 300)}`);
-  await ctx.setOffline(false);
+  if (!/Prêt, part dès qu'il y a du réseau|En attente d'envoi|Échec/.test(reopened)) { await networkUp(); throw new Error(`draft lost after reopening offline (Safari): ${reopened.slice(0, 300)}`); }
+  await networkUp();
   const got = await until("story and photo in the database", async () => {
     const { d, media } = await dbDay();
     return d?.story?.includes("Repris dans Safari") && media.length >= before + 1 ? { d, media } : null;

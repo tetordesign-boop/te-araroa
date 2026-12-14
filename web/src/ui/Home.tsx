@@ -188,9 +188,10 @@ function Before() {
             <span class="now__of">{date}</span>
           </div>
         </div>
-      ) : <h2 class="before__big">{n === 0 ? t("countdownToday") : t("notStarted")}</h2>}
+      ) : <h2 class="before__big">{n === 0 ? t("countdownToday") : n !== null && date ? t("departedOn", { date }) : t("notStarted")}</h2>}
       <TrailStrip route={route.value} walked={[]} here={null} />
-      {date && <p class="conditions">{t("startsOn", { date })}</p>}
+      {/* (gone, with no news yet: the line says so, instead of a boat still to take) */}
+      {date && <p class="conditions">{n === 0 ? t("startsToday") : n !== null && n < 0 ? t("noNewsYet") : t("startsOn", { date })}</p>}
       <Actions />
     </section>
   );
