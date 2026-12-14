@@ -47,9 +47,10 @@ export function demFor(o: { linzKey?: string | null; light?: boolean; fallback?:
   const srv = provider === "linz"
     ? { url: `https://basemaps.linz.govt.nz/v1/tiles/elevation/WebMercatorQuad/{z}/{x}/{y}.png?api=${key}&pipeline=terrain-rgb`, encoding: "mapbox" as const, size: 256, attribution: LINZ_ATTR }
     : SERVERS[provider];
-  // the deepest level asked for; closer than that, MapLibre enlarges what it has (the 256 px tiles are drawn as
-  // 512, see style.ts: their level counts one lower)
-  const maxzoom = light ? (srv.size === 512 ? 10 : 11) : provider === "linz" ? 14 : 13;
+  // The deepest level asked for; closer than that, MapLibre enlarges what it has. A 512 px Mapterhorn tile at level 12
+  // holds as many points as four 256 px tiles at 13 (what Terrain Tiles gave before): the same detail up close for a
+  // quarter of the downloads there, and twice the detail further out. (The 256 px tiles are drawn as 512: style.ts.)
+  const maxzoom = light ? 11 : provider === "linz" ? 14 : srv.size === 512 ? 12 : 13;
   const source = new mlcontour.DemSource({
     url: srv.url, encoding: srv.encoding, maxzoom, worker: true, timeoutMs: 12_000,
     // decoded for the contour lines, a 512 px tile weighs a megabyte in the worker: a few dozen cover any view,
