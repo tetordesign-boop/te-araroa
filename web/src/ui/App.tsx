@@ -277,7 +277,7 @@ export function App() {
           if (modesOpen.peek() || performance.now() - modesClosedAt < 500) { modesOpen.value = false; return; } // that tap closed the map modes
           if (view.peek().name === "place") goBack();
         },
-      }, land, { base: prefs.base, contours: prefs.contours, sun: prefs.sun, groups: poiGroups.peek(), arrival: arrivesPlain() });
+      }, land, { base: prefs.base, contours: prefs.contours, sun: prefs.sun, groups: poiGroups.peek(), arrival: arrivesPlain(), linzKey: settings.peek()?.linz_api_key ?? null });
       } catch (e) {
         // no WebGL 2 (an older iPad, say): the trail is drawn plainly, and the buttons that need the map go away
         console.warn("map unavailable", e);
