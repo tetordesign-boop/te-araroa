@@ -1,3 +1,4 @@
+import { da } from "../lib/da";
 import { signal } from "@preact/signals";
 import type { TrailMap } from "../map/map";
 
@@ -85,8 +86,24 @@ function firstVisit(): boolean {
   if (!/^#?\/?$/.test(location.hash)) return false;
   try { return !localStorage.getItem(INTRO_KEY); } catch (_) { return false; }
 }
-/** the presentation over the map: only on a first visit to the plain address (and when asked for again) */
-export const introOpen = signal(firstVisit());
+/**
+ * On the screen look, every later opening of the site (the plain address) plays the logo instead: the tube switches
+ * on over the island, "TE ARAROA" flickers on, and it goes into the site by itself. Not for a link to a day, a place
+ * or the flyover (those go straight there), not with reduced motion, and not for the test robots (?splash shows it).
+ */
+function splashVisit(): boolean {
+  if (da.peek() !== "ecran") return false;
+  const q = new URLSearchParams(location.search);
+  if (q.has("splash")) return true;
+  if (q.has("nointro") || navigator.webdriver) return false;
+  if (!/^#?\/?$/.test(location.hash)) return false;
+  return !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
+const first = firstVisit();
+/** the presentation over the map: on a first visit to the plain address (and when asked for again), or the logo alone */
+export const introOpen = signal(first || splashVisit());
+/** the logo alone (a later visit, the screen look): no words to read, no button, it goes in by itself */
+export const introBrief = signal(!first && introOpen.peek());
 // before the first paint: the sheet and the controls wait off screen instead of sliding away
 if (introOpen.peek()) document.documentElement.classList.add("is-intro");
 export function rememberIntro() {

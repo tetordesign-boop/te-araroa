@@ -33,7 +33,7 @@ import { Intro } from "./Intro";
 import { LiquidNav } from "./LiquidNav";
 import { lazy, whenIdle } from "./lazy";
 import {
-  arrival, arrivalDue, cameraShow, detent, FLYOVER_RE, go, goBack, introOpen, isDesktop, mapApi, mapBearing, mapFailed, replayState, searchQuery, toastMsg,
+  arrival, arrivalDue, cameraShow, detent, FLYOVER_RE, go, goBack, introBrief, introOpen, isDesktop, mapApi, mapBearing, mapFailed, replayState, searchQuery, toastMsg,
   trailMode, tunnelOpen, view,
 } from "./state";
 import { startTrailMode, TrailMode } from "./TrailMode";
@@ -110,7 +110,11 @@ function introPadding() {
   const words = document.querySelector(".intro__body")?.getBoundingClientRect().top ?? h;
   return isDesktop.peek()
     ? { top: short ? 54 : 70, bottom: short ? 18 : 70, left: Math.round(w * 0.52), right: 60 }
-    : { top: 64, bottom: Math.round(Math.max(h * 0.47, h - words + 6)), left: 18, right: 64 }; // (room on the right for the names)
+    : introBrief.peek()
+      // the logo alone: the island large, the name centred under it, as in the logo
+      // (more room on the left: the trail runs east of the island's middle, and the whole island should show)
+      ? { top: Math.round(h * 0.1), bottom: Math.round(h * 0.34), left: Math.round(w * 0.2), right: 20 }
+      : { top: 64, bottom: Math.round(Math.max(h * 0.47, h - words + 6)), left: 18, right: 64 }; // (room on the right for the names)
 }
 
 /** After the sheet has moved (it changes the map's padding): camera flights start from the new framing. */
