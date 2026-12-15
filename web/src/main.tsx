@@ -23,7 +23,10 @@ if (document.documentElement.classList.contains("is-intro") && document.fonts?.l
   const root = document.documentElement;
   const done = () => root.classList.remove("fonts-wait");
   root.classList.add("fonts-wait");
-  document.fonts.load('860 100px "Archivo Variable"').then(done, done);
+  // (the screen look's title is in the italic, its small line in Michroma: those too)
+  const faces = document.documentElement.dataset.da === "ecran"
+    ? ['860 100px "Archivo Variable"', 'italic 900 100px "Archivo Variable"', '400 20px "Michroma"'] : ['860 100px "Archivo Variable"'];
+  Promise.all(faces.map((f) => document.fonts.load(f))).then(done, done);
   window.setTimeout(done, 1500);
 }
 startData();
