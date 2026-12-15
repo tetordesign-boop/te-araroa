@@ -1,3 +1,5 @@
-z-d-splash
-z-l-home
-z-splash-hold
+z-d-home
+z-d-splash-hold
+z-home-wk
+z-splash-hold-wk
+z-first
