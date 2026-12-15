@@ -80,7 +80,7 @@ const ECRAN: Palette = {
   reliefOpacity: 1,
   wood: "#04201A", woodOpacity: 0.7, grass: "#05130F", ice: "#C6FFF4", iceOpacity: 0.42, iceLine: "#5BFFD8", rock: "#0A1D1A", sand: "#191B14", wetland: "#051E19",
   parkFill: "rgba(91, 255, 138, 0.03)", parkLine: "rgba(91, 255, 138, 0.34)", parkLabel: "#7DFFA8",
-  shadow: "#000302", highlight: "#3DBBA3", accent: "#000000", hsExaggeration: 0.62,
+  shadow: "#000302", highlight: "#31A08C", accent: "#000000", hsExaggeration: 0.6,
   contour: "rgba(60, 240, 200, 0.13)", contourMajor: "rgba(60, 240, 200, 0.28)", contourLabel: "#62CDB6",
   water: "#06384A", ocean: "#010304", waterEdge: "#2AD4FF", waterEdgeOpacity: 0.7, waterway: "#1C9CC4", waterLabel: "#86E6FF",
   road: "#0D2824", roadCasing: "#010504", roadMajor: "#163F39", roadMajorCasing: "#010504", path: "#5DB5A3", building: "#0A1E1B",
