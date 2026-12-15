@@ -109,7 +109,8 @@ function introPadding() {
   // on a phone, above the words: on a small one they climb higher than half the screen, and Bluff must stay clear
   const words = document.querySelector(".intro__body")?.getBoundingClientRect().top ?? h;
   return isDesktop.peek()
-    ? { top: short ? 54 : 70, bottom: short ? 18 : 70, left: Math.round(w * 0.52), right: 60 }
+    // (the logo alone, centred on the left: the island steps a little further right, clear of the name)
+    ? { top: short ? 54 : 70, bottom: short ? 18 : 70, left: Math.round(w * (introBrief.peek() ? 0.57 : 0.52)), right: 60 }
     : introBrief.peek()
       // the logo alone: the island large, the name centred under it, as in the logo
       // (more room on the left: the trail runs east of the island's middle, and the whole island should show)
