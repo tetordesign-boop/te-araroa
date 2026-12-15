@@ -350,17 +350,38 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "art-site-home", ctx: { ...mobile(true), deviceScaleFactor: 3 }, url: "", plain: 16000, pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "full" }) },
   { id: "art-site-stats", ctx: { ...mobile(true), deviceScaleFactor: 3 }, url: "#/stats", plain: 14000, pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "full" }) },
   // the "Écran" look (lib/da.ts, chosen by ?da=ecran), on the real map, Safari's engine where masks could differ
-  { id: "x-wk-day-c", engine: "webkit", ctx: mobile(false), url: "?mock#/jour/12", plain: 40000 },
-  { id: "x-wk-day-e", engine: "webkit", ctx: mobile(false), url: "?mock&da=ecran#/jour/12", plain: 40000 },
-  { id: "y-e-intro-wk", engine: "webkit", ctx: mobile(false), url: "?intro&da=ecran", intro: true, probe: "document.documentElement.dataset.da + ' | ' + document.querySelector('.intro')?.innerText" },
-  { id: "y-e-home-wk", engine: "webkit", ctx: mobile(false), url: "?da=ecran", plain: 16000, probe: "document.documentElement.dataset.da + ' | ' + getComputedStyle(document.querySelector('.brand__title')).fontStyle + ' | ' + document.fonts.check('400 20px Michroma')" },
-  { id: "y-e-about", ctx: mobile(false), url: "?da=ecran#/apropos", plain: 12000, act: (p) => p.evaluate(() => { const b = document.querySelector(".sheet__body"); if (b) b.scrollTop = b.scrollHeight; }), probe: "[...document.querySelectorAll('.seg')].map((x) => x.innerText.replace(/\\n/g, '/')).join(' ; ')" },
-  { id: "y-c-home", ctx: mobile(false), url: "", plain: 16000, probe: "document.documentElement.dataset.da + ' | ' + getComputedStyle(document.body).backgroundColor + ' | ' + !!document.querySelector('.h-page, .now__big')" },
-  { id: "y-c-about", ctx: mobile(false), url: "#/apropos", plain: 12000, probe: "'switch shown: ' + document.body.innerText.includes('Style du site')" },
-  { id: "y-s-splash-wk", engine: "webkit", ctx: mobile(false), url: "?splash=hold", plain: 9000, probe: "document.documentElement.dataset.da + ' | brief ' + !!document.querySelector('.intro.is-brief') + ' | ' + document.querySelector('link[rel=apple-touch-icon]')?.getAttribute('href') + ' | ' + document.querySelector('meta[property=\"og:image\"]')?.content" },
-  { id: "y-s-after", ctx: mobile(false), url: "?splash", plain: 12000, probe: "'intro gone: ' + !document.querySelector('.intro') + ' | sheet ' + !!document.querySelector('.sheet')" },
-  { id: "y-s-default-wk", engine: "webkit", ctx: mobile(false), url: "", plain: 14000, probe: "document.documentElement.dataset.da + ' | splash shown to robots: ' + !!document.querySelector('.intro')" },
-  { id: "y-s-classique", ctx: mobile(false), url: "?da=classique", plain: 14000, probe: "document.documentElement.dataset.da + ' | ' + document.querySelector('meta[name=theme-color]')?.content + ' | ' + document.querySelector('link[rel=icon]')?.getAttribute('href')" },
+  // every view of the site as it is online, both engines, looking for errors (z-: live, plain pages, no settling)
+  { id: "z-splash", ctx: mobile(false), url: "?splash", plain: 12000, probe: "'intro gone: ' + !document.querySelector('.intro') + ' | ' + document.documentElement.dataset.da" },
+  { id: "z-splash-hold-wk", engine: "webkit", ctx: mobile(false), url: "?splash=hold", plain: 9000 },
+  { id: "z-first", ctx: mobile(false), url: "?intro", intro: true },
+  { id: "z-first-en-wk", engine: "webkit", ctx: mobile(false, "en-NZ"), url: "?intro", intro: true, probe: "document.querySelector('.intro')?.innerText" },
+  { id: "z-home-wk", engine: "webkit", ctx: mobile(false), url: "", plain: 14000, act: (p) => grip(p, 2), probe: "document.querySelector('.sheet')?.innerText.slice(0, 300)" },
+  { id: "z-home-en", ctx: mobile(false, "en-NZ"), url: "", plain: 14000, act: (p) => grip(p, 2) },
+  { id: "z-journal", ctx: mobile(false), url: "#/journal", plain: 12000, act: (p) => grip(p, 2) },
+  { id: "z-journal-wk", engine: "webkit", ctx: mobile(false), url: "#/journal", plain: 12000, act: (p) => grip(p, 2) },
+  { id: "z-explore", ctx: mobile(false), url: "#/explorer", plain: 12000, act: (p) => grip(p, 2) },
+  { id: "z-place", ctx: mobile(false), url: "#/lieu/s2", plain: 12000 },
+  { id: "z-stats", ctx: mobile(false), url: "#/stats", plain: 12000, act: (p) => grip(p, 2) },
+  { id: "z-about-wk", engine: "webkit", ctx: mobile(false), url: "#/apropos", plain: 12000, act: async (p) => { await grip(p, 2); await p.evaluate(() => { const b = document.querySelector(".sheet__body"); if (b) b.scrollTop = b.scrollHeight; }); await p.waitForTimeout(800); } },
+  { id: "z-questions", ctx: mobile(false), url: "#/questions", plain: 12000, act: (p) => grip(p, 2) },
+  { id: "z-sponsors-wk", engine: "webkit", ctx: mobile(false), url: "#/parrainer", plain: 12000, act: (p) => grip(p, 2) },
+  { id: "z-voyage", ctx: mobile(false), url: "#/voyage", plain: 10000 },
+  { id: "z-flyover", ctx: mobile(false), url: "#/survol", plain: 16000 },
+  { id: "z-switch", ctx: mobile(false), url: "#/apropos", plain: 12000, act: async (p) => {
+    await grip(p, 2);
+    await p.evaluate(() => { const b = document.querySelector(".sheet__body"); if (b) b.scrollTop = b.scrollHeight; });
+    await ((p) => p.evaluate((t) => [...document.querySelectorAll(".seg button")].find((b) => b.textContent.trim() === t)?.click(), "Classique"))(p); await p.waitForTimeout(5000);
+    const a = await p.evaluate(() => document.documentElement.dataset.da + " " + getComputedStyle(document.body).backgroundColor);
+    await ((p) => p.evaluate((t) => [...document.querySelectorAll(".seg button")].find((b) => b.textContent.trim() === t)?.click(), "Écran"))(p); await p.waitForTimeout(5000);
+    const b = await p.evaluate(() => document.documentElement.dataset.da + " " + getComputedStyle(document.body).backgroundColor);
+    await p.evaluate((x) => { window.__qa = x; }, `after Classique: ${a} | after Écran: ${b}`);
+  }, probe: "window.__qa" },
+  { id: "z-classique", ctx: mobile(false), url: "?da=classique", plain: 14000, probe: "document.documentElement.dataset.da" },
+  { id: "z-d-home", ctx: desktop(false), url: "", plain: 16000 },
+  { id: "z-d-splash-hold", ctx: desktop(false), url: "?splash=hold", plain: 9000 },
+  { id: "z-l-home", ctx: sideways(), url: "", plain: 14000 },
+  { id: "z-t-home", ctx: tablet(), url: "", plain: 14000 },
+  { id: "z-carnet", ctx: mobile(false), url: "admin/", plain: 6000, probe: "document.body.innerText.slice(0, 120)" },
   { id: "e-m-intro", ctx: mobile(false), url: "?mock&intro&da=ecran", intro: true },
   { id: "e-m-intro-wk", engine: "webkit", ctx: mobile(false), url: "?mock&intro&da=ecran", intro: true },
   { id: "e-d-intro", ctx: desktop(false), url: "?mock&intro&da=ecran", intro: true },
@@ -396,6 +417,10 @@ for (const s of shots) {
   const errs = [];
   page.on("pageerror", (e) => errs.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errs.push(m.text().slice(0, 200)); });
+  // which address failed, when it did (a console line alone doesn't say)
+  const short = (u) => u.replace(/^https?:\/\//, "").replace(/\?.*$/, "").slice(0, 110);
+  page.on("response", (r) => { if (r.status() >= 400) errs.push(`HTTP ${r.status()} ${short(r.url())}`); });
+  page.on("requestfailed", (r) => { const f = r.failure()?.errorText || "failed"; if (!/ERR_ABORTED|cancelled|NS_BINDING_ABORTED/i.test(f)) errs.push(`FAILED ${f} ${short(r.url())}`); });
   const t0 = Date.now();
   let status = "ok";
   let info = "";
@@ -415,7 +440,7 @@ for (const s of shots) {
       if (s.act) { await s.act(page); mark("acted"); }
       await page.screenshot({ path: `${OUT}/${s.id}.png`, timeout: 120000 });
       const info = await probe(page, s);
-      const line = `${s.id} ${Date.now() - t0}ms ok [${marks.join(", ")}]${errs.length ? " ERR " + [...new Set(errs)].slice(0, 5).join(" | ") : ""}${info}`;
+      const line = `${s.id} ${Date.now() - t0}ms ok [${marks.join(", ")}]${errs.length ? " ERR " + [...new Set(errs)].slice(0, 10).join(" | ") : ""}${info}`;
       console.log(line); log.push(line);
       await ctx.close();
       continue;
@@ -433,7 +458,7 @@ for (const s of shots) {
     status = `FAIL ${String(e.message || e).split("\n")[0]}`;
     await page.screenshot({ path: `${OUT}/${s.id}.png`, timeout: 120000 }).catch(() => {});
   }
-  const line = `${s.id} ${Date.now() - t0}ms ${status} [${marks.join(", ")}]${errs.length ? " ERR " + [...new Set(errs)].slice(0, 5).join(" | ") : ""}${info}`;
+  const line = `${s.id} ${Date.now() - t0}ms ${status} [${marks.join(", ")}]${errs.length ? " ERR " + [...new Set(errs)].slice(0, 10).join(" | ") : ""}${info}`;
   console.log(line); log.push(line);
   await ctx.close();
 }
