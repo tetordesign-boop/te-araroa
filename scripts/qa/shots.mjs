@@ -299,25 +299,48 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
     { id: `date-${n}-journal`, ctx: mobile(false), url: "#/journal", clock: at, plain: 7000, act: wait(500), probe: "document.querySelector('.sheet')?.innerText ?? document.body.innerText" },
   ]),
   // pictures for Ewan's trek carousel (9:16, 1080 x 1920): the site's own map, the real relief, the trail in orange,
-  // without the interface; the site itself as it shows on a phone
+  // without the interface. Taken from the map's own canvas the moment it draws (a page screenshot waits for a quiet
+  // frame that software 3D never gives), then the map is closed so the robot's own picture is quick.
   ...[
-    ["art-thumbs", { center: [170.62, -43.86], zoom: 10.9, pitch: 74, bearing: 205 }],
-    ["art-thumbs-dusk", { center: [170.62, -43.86], zoom: 10.9, pitch: 74, bearing: 205 }, "2026-12-20T20:50:00+13:00"],
-    ["art-travers", { center: [172.74, -42.08], zoom: 11.2, pitch: 72, bearing: 175 }],
-    ["art-travers-dusk", { center: [172.74, -42.08], zoom: 11.2, pitch: 72, bearing: 175 }, "2026-12-20T20:50:00+13:00"],
-    ["art-shipcove", { center: [174.16, -41.16], zoom: 10.6, pitch: 62, bearing: 215 }],
+    ["art-thumbs", { center: [170.64, -43.84], zoom: 10.9, pitch: 64, bearing: 205 }],
+    ["art-thumbs-dusk", { center: [170.64, -43.84], zoom: 10.9, pitch: 64, bearing: 205 }, "2026-12-20T20:40:00+13:00"],
+    ["art-travers", { center: [172.74, -42.07], zoom: 11.2, pitch: 64, bearing: 175 }],
+    ["art-travers-dusk", { center: [172.74, -42.07], zoom: 11.2, pitch: 64, bearing: 175 }, "2026-12-20T20:40:00+13:00"],
+    ["art-shipcove", { center: [174.15, -41.17], zoom: 10.7, pitch: 56, bearing: 215 }],
     ["art-island", { center: [171.15, -43.62], zoom: 5.95, pitch: 0, bearing: 36 }],
-    ["art-richmond", { center: [173.25, -41.47], zoom: 11.0, pitch: 70, bearing: 215 }],
-    ["art-harper", { center: [171.86, -42.78], zoom: 11.2, pitch: 70, bearing: 160 }],
-    ["art-wanaka", { center: [169.12, -44.74], zoom: 10.8, pitch: 68, bearing: 200 }],
-    ["art-bluff", { center: [168.33, -46.55], zoom: 10.6, pitch: 58, bearing: 190 }],
+    ["art-richmond", { center: [173.25, -41.47], zoom: 11.0, pitch: 62, bearing: 215 }],
+    ["art-harper", { center: [171.86, -42.76], zoom: 11.1, pitch: 62, bearing: 160 }],
+    ["art-wanaka", { center: [169.12, -44.72], zoom: 10.8, pitch: 60, bearing: 200 }],
+    ["art-bluff", { center: [168.34, -46.56], zoom: 10.8, pitch: 52, bearing: 190 }],
   ].map(([id, cam, clock]) => ({
-    id, ctx: { ...mobile(true), viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 }, url: "", clock,
+    id, ctx: { ...mobile(true), viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 }, url: "", clock, noSettle: true,
     pre: seq(prefs({ base: "explore", contours: true, sun: !!clock, relief3d: true, quality: "full" }), (p) => p.addInitScript(() => {
       const add = () => { const st = document.createElement("style"); st.textContent = "#app > :not(.map), .maplibregl-control-container, .toast { display: none !important; }"; document.head.appendChild(st); };
       if (document.head) add(); else document.addEventListener("DOMContentLoaded", add);
     })),
-    act: seq((p) => camera(p, cam), wait(2500)),
+    act: async (p) => {
+      await camera(p, cam);
+      // the trail in Ewan's orange, wider, with a glow
+      await p.evaluate(() => {
+        const m = window.__tm.map;
+        try {
+          m.setPaintProperty("route", "line-color", "#FF8B3D");
+          m.setPaintProperty("route", "line-opacity", 1);
+          m.setPaintProperty("route", "line-width", ["interpolate", ["linear"], ["zoom"], 5, 2.4, 10, 4.2, 13, 6]);
+          if (!m.getLayer("art-glow")) m.addLayer({ id: "art-glow", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" },
+            paint: { "line-color": "#FF6B12", "line-width": ["interpolate", ["linear"], ["zoom"], 5, 8, 10, 14, 13, 20], "line-blur": 9, "line-opacity": 0.55 } }, "route-casing");
+        } catch (e) { console.warn("art paint", e.message); }
+      });
+      await p.waitForFunction(() => { const m = window.__tm?.map; return !!m && !m.isMoving() && m.loaded() && m.areTilesLoaded(); }, null, { timeout: 90000, polling: 1000 }).catch(() => {});
+      await p.waitForTimeout(1500);
+      const data = await p.evaluate(() => new Promise((res) => {
+        const m = window.__tm.map;
+        m.once("render", () => res(m.getCanvas().toDataURL("image/jpeg", 0.93)));
+        m.triggerRepaint();
+      }));
+      writeFileSync(`${OUT}/${id}.jpg`, Buffer.from(data.split(",")[1], "base64"));
+      await p.evaluate(() => { try { window.__tm.map.remove(); } catch (_) { /* gone */ } });
+    },
   })),
   { id: "art-site-home", ctx: { ...mobile(true), deviceScaleFactor: 3 }, url: "", plain: 16000, pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "full" }) },
   { id: "art-site-stats", ctx: { ...mobile(true), deviceScaleFactor: 3 }, url: "#/stats", plain: 14000, pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "full" }) },
