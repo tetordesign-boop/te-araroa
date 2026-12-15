@@ -376,6 +376,14 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
     const b = await p.evaluate(() => document.documentElement.dataset.da + " " + getComputedStyle(document.body).backgroundColor);
     await p.evaluate((x) => { window.__qa = x; }, `after Classique: ${a} | after Écran: ${b}`);
   }, probe: "window.__qa" },
+  // a restyle while the 3D relief is on (Plan, then Satellite, then Plan again): no error between the styles
+  ...["chromium", "webkit"].map((engine) => ({ id: `z-restyle-${engine === "webkit" ? "wk" : "cr"}`, engine, ctx: mobile(false), url: "", plain: 14000, act: async (p) => {
+    const tapText = (t) => p.evaluate((t) => [...document.querySelectorAll(".controls button")].find((b) => b.textContent.trim() === t)?.click(), t);
+    await tapText("3D"); await p.waitForTimeout(4000);
+    await p.evaluate(() => document.querySelector("[data-modes-toggle]")?.click()); await p.waitForTimeout(1200);
+    await p.evaluate(() => document.querySelectorAll(".modes .mbase")[1]?.click()); await p.waitForTimeout(5000);
+    await p.evaluate(() => document.querySelectorAll(".modes .mbase")[0]?.click()); await p.waitForTimeout(5000);
+  } })),
   { id: "z-classique", ctx: mobile(false), url: "?da=classique", plain: 14000, probe: "document.documentElement.dataset.da" },
   { id: "z-d-home", ctx: desktop(false), url: "", plain: 16000 },
   { id: "z-d-splash-hold", ctx: desktop(false), url: "?splash=hold", plain: 9000 },
