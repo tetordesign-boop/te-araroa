@@ -181,7 +181,8 @@ export class TrailMap {
     }
     watchMap(this.map);
     mark("map-made");
-    this.map.on("style.load", () => { mark("map-style"); void this.installOverlays(); if (this.logoLines) this.setLogoLines(true); });
+    this.map.on("style.load", () => { mark("map-style"); void this.installOverlays(); this.setLogoLines(this.logoLines); });
+    // (always: a style asked for during the opening may arrive once it is over, still drawn with the opening's black)
     this.map.once("load", () => { mark("map-load"); this.resolveReady(); });
     this.map.once("idle", () => mark("map-idle"));
     this.map.on("error", (e: { sourceId?: string; tile?: unknown; error?: { message?: string } }) => this.demTrouble(e));
