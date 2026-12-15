@@ -312,6 +312,11 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
     ["art-harper", { center: [171.86, -42.76], zoom: 11.1, pitch: 62, bearing: 160 }],
     ["art-wanaka", { center: [169.12, -44.72], zoom: 10.8, pitch: 60, bearing: 200 }],
     ["art-bluff", { center: [168.34, -46.56], zoom: 10.8, pitch: 52, bearing: 190 }],
+    ["art-island2", { center: [171.42, -43.30], zoom: 5.78, pitch: 0, bearing: 36 }],
+    ["art-island3", { center: [171.55, -43.15], zoom: 5.7, pitch: 0, bearing: 36 }],
+    ["art-richmond-dusk", { center: [173.25, -41.47], zoom: 11.0, pitch: 62, bearing: 215 }, "2026-12-20T20:40:00+13:00"],
+    ["art-harper-dusk", { center: [171.86, -42.76], zoom: 11.1, pitch: 62, bearing: 160 }, "2026-12-20T20:40:00+13:00"],
+    ["art-wanaka-dusk", { center: [169.12, -44.72], zoom: 10.8, pitch: 60, bearing: 200 }, "2026-12-20T20:40:00+13:00"],
   ].map(([id, cam, clock]) => ({
     id, ctx: { ...mobile(true), viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 }, url: "", clock, noSettle: true,
     pre: seq(prefs({ base: "explore", contours: true, sun: !!clock, relief3d: true, quality: "full" }), (p) => p.addInitScript(() => {
