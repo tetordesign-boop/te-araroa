@@ -458,6 +458,10 @@ export class TrailMap {
   }
 
   private applyStyle() {
+    // (the 3D relief is taken off first: MapLibre 5.24 keeps drawing the ground with the new style while that style
+    // has no projection yet, and throws "reading 'shaderPreludeCode'" on that frame; the relief comes back on
+    // style.load, where it belongs)
+    if (this.map.getTerrain()) this.map.setTerrain(null);
     this.map.setStyle(buildStyle(this.base, this.styleOpts()), { diff: false });
   }
 
