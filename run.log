@@ -1,0 +1,39 @@
+PASS Carnet : connexion, service worker en place (5 s) — Voir le site Carnet Bonjour Ewan, on est le mercredi 16 décembre en Nouvelle-Zélande. Tout est en ligne Mon étape km 0 · Le départ, à Ship Cove Prépare ta journ
+PASS Journée écrite sans réseau (3 photos, 1 vidéo), Carnet rouvert hors ligne, puis envoyée au retour du réseau (11 s) — day 2 "Banc d'essai : Queen Charlotte", media 4 (photo,photo,photo,video)
+PASS Visiteur (Chrome) : la journée, ses photos, sa vidéo (24 s) — 4 photos shown, 0 video(s)
+PASS Visiteur (Safari) : la journée, ses photos, sa vidéo (10 s) — 4 photos shown, 0 video(s)
+PASS Connexion coupée à chaque étape de l'envoi (2 photos de plus) : reprise sans perte ni doublon (77 s) — connections cut: upload 0, file 1, day 1; 4 → 6 media, all files there; meanwhile the Carnet said: En attente d'envoi, 6 médias Étapes publiées Jour 2, Banc d'essai : Queen Charlotte 16 déc
+PASS Position partagée sans réseau, envoyée au retour, visible des visiteurs (25 s) — Carnet said "Position enregistrée, envoi dès que tu as du réseau."; km ?; delay setting 0 min; visible to visitors now: yes; home: Moi Esri, Maxar, Earthstar Geographics | OpenFreeMap © OpenStreetMap · Tracé Te Araroa Trust CC BY 4.0 TE ARAROA L'ÎLE DU SUD À PIED , À propos Où j'en suis En direct à l'instant 26 km Jour 2 sur 1 334 km Ship Cove 44 km avant Anakiwa Bluff Il est 01:04 en Nou
+PASS Visiteur : un mot et une question ; Ewan lit le mot et répond ; la réponse apparaît (27 s) — note from "Mamie Banc", question "Tu as vu des wekas (banc d'essai) ?" answered and shown
+PASS Carnet dans Safari (profil normal, comme le téléphone) : reprendre la journée sans réseau (texte + 1 photo), rouvrir, envoyer (62 s) — 6 → 7 media, story updated
+PASS Carnet dans Safari (session sans disque, comme la navigation privée) : reprendre la journée sans réseau (texte + 1 photo), rouvrir, envoyer (57 s) — 7 → 8 media, story updated
+PASS Suivi automatique : positions envoyées par l'appli de suivi, avec et sans le bon mot de passe (0 s) — wrong password: 401; right password: 200 []; stored (source owntracks, km ?)
+PASS Kilomètre gratuit : demandé par un visiteur, attribué dans le Carnet avec son mot, visible sur le site (3 s) — given to "Cousine Banc", message "Pour tes mollets (banc d'essai)"; public: [{"spot_id":"km-42","name":"Cousine Banc","message":"Pour tes mollets (banc d'essai)"}]
+PASS Notifications : le Carnet a demandé l'envoi aux abonnés après la publication (0 s) — push_sent: [{"day_id":"e0064b64-919f-4658-8f80-63d41d99b132","sent_at":"2026-12-15T12:02:03.891547+00:00","phones":0}]; push mentions in the functions log: 19
+
+12 passed, 0 failed
+problems seen (console errors, failed requests): 24
+  carnet console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+  carnet console: Failed to load resource: net::ERR_CONNECTION_RESET
+  carnet-safari-profil normal page error: TypeError: Load failed @ 
+  carnet-safari-profil normal page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/606749df-bed3-49df-aa5d-dc7a1abc86ab_t.jpg. @ 
+  carnet-safari-profil normal console: Failed to load resource: FetchEvent.respondWith received an error: TypeError: Load failed
+  carnet-safari-profil normal page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/d88ac8a2-ec85-4501-9166-cc02fcfac377_t.jpg. @ 
+  carnet-safari-profil normal page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/64f7ee17-aa48-469b-b3f4-11638b516ecb_t.jpg. @ 
+  carnet-safari-profil normal page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/7f4e814e-4afb-49b5-8141-6231681e1205_t.jpg. @ 
+  carnet-safari-profil normal page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/8efb40bb-1568-4445-b0c3-9bf903c4f71a_t.jpg. @ 
+  carnet-safari-profil normal page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/3418aa3e-e8e0-4d8c-be22-0e6f095a6e85_t.jpg. @ 
+  carnet-safari-profil normal console: Failed to load resource: Could not connect to 127.0.0.1: Connection refused
+  carnet-safari-profil normal console: Failed to load resource: Connection terminated unexpectedly
+  carnet-safari-profil normal console: Failed to load resource: Error receiving data: Connection reset by peer
+  carnet-safari-session sans disque page error: /127.0.0.1:54321/rest/v1/questions?select=id%2Cauthor%2Cbody%2Canswer%2Canswer_en%2Cpublished%2Canswered_at%2Ccreated_at&order=created_at.desc&limit=300 due to access control checks. @ Fetch API cannot load http://127.0.0.1:54321/rest/v1/questions?select=id%2Cauthor%2Cbody%2Canswer%2Canswer_en%2Cpublished%2Canswered_at%2Ccreated_at&order=created_at.desc&limit=300 due to access control checks. <     at fetch ([native code]:0:0)
+  carnet-safari-session sans disque page error: TypeError: Load failed @ 
+  carnet-safari-session sans disque page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/606749df-bed3-49df-aa5d-dc7a1abc86ab_t.jpg. @ 
+  carnet-safari-session sans disque console: Failed to load resource: FetchEvent.respondWith received an error: TypeError: Load failed
+  carnet-safari-session sans disque page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/d88ac8a2-ec85-4501-9166-cc02fcfac377_t.jpg. @ 
+  carnet-safari-session sans disque page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/64f7ee17-aa48-469b-b3f4-11638b516ecb_t.jpg. @ 
+  carnet-safari-session sans disque page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/7f4e814e-4afb-49b5-8141-6231681e1205_t.jpg. @ 
+  carnet-safari-session sans disque page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/8efb40bb-1568-4445-b0c3-9bf903c4f71a_t.jpg. @ 
+  carnet-safari-session sans disque page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/3418aa3e-e8e0-4d8c-be22-0e6f095a6e85_t.jpg. @ 
+  carnet-safari-session sans disque page error: /127.0.0.1:54321/storage/v1/object/public/media/d/e0064b64-919f-4658-8f80-63d41d99b132/77a4d09a-cbc0-432f-b774-153c92d98c44_t.jpg. @ 
+  carnet-safari-session sans disque console: Failed to load resource: Could not connect to 127.0.0.1: Connection refused

@@ -1,0 +1,33 @@
+Setting up Edge Functions runtime...
+2026-12-15T12:01:34.040284281Z Serving functions on http://127.0.0.1:54321/functions/v1/<function-name>
+2026-12-15T12:01:34.040323228Z  - http://127.0.0.1:54321/functions/v1/admin-setup
+2026-12-15T12:01:34.040326353Z  - http://127.0.0.1:54321/functions/v1/checkout
+2026-12-15T12:01:34.040328747Z  - http://127.0.0.1:54321/functions/v1/e2e-test
+2026-12-15T12:01:34.040333013Z  - http://127.0.0.1:54321/functions/v1/owntracks
+2026-12-15T12:01:34.040335657Z  - http://127.0.0.1:54321/functions/v1/push
+2026-12-15T12:01:34.040338461Z ... and 1 more functions
+2026-12-15T12:01:34.040341115Z Using supabase-edge-runtime-1.81.0 (compatible with Deno v2.1.4)
+2026-12-15T12:01:50.924298594Z serving the request with supabase/functions/push
+2026-12-15T12:01:51.044793683Z serving the request with supabase/functions/push
+2026-12-15T12:02:03.229105110Z serving the request with supabase/functions/push
+2026-12-15T12:02:03.862227442Z serving the request with supabase/functions/push
+2026-12-15T12:02:07.191444430Z serving the request with supabase/functions/push
+2026-12-15T12:02:07.823340030Z serving the request with supabase/functions/push
+2026-12-15T12:02:32.088093090Z serving the request with supabase/functions/push
+2026-12-15T12:02:40.310978606Z serving the request with supabase/functions/push
+2026-12-15T12:03:57.417800937Z serving the request with supabase/functions/push
+2026-12-15T12:03:59.885651437Z serving the request with supabase/functions/push
+2026-12-15T12:04:02.274772355Z serving the request with supabase/functions/push
+2026-12-15T12:04:22.528194781Z serving the request with supabase/functions/push
+2026-12-15T12:04:50.535846710Z serving the request with supabase/functions/push
+2026-12-15T12:04:50.786539099Z serving the request with supabase/functions/push
+2026-12-15T12:05:07.012408462Z serving the request with supabase/functions/push
+2026-12-15T12:05:11.592948207Z wall clock duration warning: isolate: df5c9a6e-756e-4310-846f-96a5f8e5c55d
+2026-12-15T12:05:11.603320008Z early termination has been triggered: isolate: df5c9a6e-756e-4310-846f-96a5f8e5c55d
+2026-12-15T12:05:11.612116827Z wall clock duration warning: isolate: 1d9b29ee-0735-4ce3-aafd-f3406131278e
+2026-12-15T12:05:11.620522616Z early termination has been triggered: isolate: 1d9b29ee-0735-4ce3-aafd-f3406131278e
+2026-12-15T12:05:51.621942290Z serving the request with supabase/functions/push
+2026-12-15T12:05:51.855772900Z serving the request with supabase/functions/push
+2026-12-15T12:06:08.233476110Z serving the request with supabase/functions/push
+2026-12-15T12:06:48.250016430Z serving the request with supabase/functions/owntracks
+2026-12-15T12:06:48.389251535Z serving the request with supabase/functions/owntracks
