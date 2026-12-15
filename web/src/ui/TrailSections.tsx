@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { mediaUrl } from "../config";
 import { lang, t } from "../i18n";
+import { da } from "../lib/da";
 import { days, media, mediaKm, phase, progressKm, route } from "../lib/data";
 import { fmtDate, fmtKm } from "../lib/format";
 import type { LngLat } from "../lib/geo";
@@ -17,6 +18,23 @@ import { titleOf } from "./Home";
 import { Camera, MapIcon } from "./icons";
 import { openPlace, placeName } from "./Place";
 import { detent, go, hrefFor, isDesktop, mapApi } from "./state";
+
+/**
+ * On the screen look (lib/da.ts) the folders' pictures are phosphor, going down the island as in the logo: green
+ * in the north, turquoise in the middle, blue in the south. Same movement as each section's own picture.
+ */
+const PHOSPHOR = ["#5BFF8A", "#22EFC8", "#2AA8FF"];
+function mixHex(a: string, b: string, t: number) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const c = [16, 8, 0].map((sh) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t));
+  return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+function screenArt(art: ArtRecipe, i: number, n: number): ArtRecipe {
+  const k = n > 1 ? i / (n - 1) : 0;
+  const c = k < 0.5 ? mixHex(PHOSPHOR[0], PHOSPHOR[1], k * 2) : mixHex(PHOSPHOR[1], PHOSPHOR[2], (k - 0.5) * 2);
+  const ink = "#010403";
+  return { ...art, colors: [ink, mixHex(ink, c, 0.13), mixHex(ink, c, 0.3), mixHex(ink, c, 0.6), c, mixHex(c, "#ffffff", 0.7)] };
+}
 
 /** The sections, by the trail towns that bound them (indices in the trail's places), and their light. */
 const SECTIONS: { from: number; to: number; art: ArtRecipe }[] = [
@@ -195,7 +213,7 @@ export function TrailSections() {
             <GlassFolder key={s.i}
               label={s.label} meta={meta}
               flag={n === here ? <><span class="status__dot" aria-hidden="true" />{t("sectionHere")}</> : undefined}
-              art={s.art} seed={s.i * 7 + 3}
+              art={da.value === "ecran" ? screenArt(s.art, s.i, SECTIONS.length) : s.art} seed={s.i * 7 + 3}
               image={latest ? mediaUrl(printOf(latest)) : undefined}
               files={files}
               keyIcon={<MapIcon />} keyLabel={t("sectionOnMap", { label: s.label })} onKey={() => frame(s.k0, s.k1)}

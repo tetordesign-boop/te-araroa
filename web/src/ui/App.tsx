@@ -21,6 +21,7 @@ import { Close, Compass, Expand, Eye, Locate, MapIcon, Orbit, Replay, Search, Sh
 import { MapFallback } from "./MapFallback";
 import { goLight, mapLoad, MapModes, mapPrefs, modesClosedAt, modesOpen } from "./MapModes";
 import { firstTilesMedian, mark, tiles } from "../lib/perf";
+import { da } from "../lib/da";
 import { About, Journal, Stats } from "./Pages";
 import { Pack } from "./Pack";
 import { QuestionsPage } from "./Questions";
@@ -284,7 +285,7 @@ export function App() {
           if (view.peek().name === "place") goBack();
         },
       }, land, {
-        base: prefs.base, contours: prefs.contours, sun: prefs.sun, groups: poiGroups.peek(), linzKey: settings.peek()?.linz_api_key ?? null,
+        da: da.peek(), base: prefs.base, contours: prefs.contours, sun: prefs.sun, groups: poiGroups.peek(), linzKey: settings.peek()?.linz_api_key ?? null,
         light: mapLoad.peek().light, relief3d: prefs.relief3d,
         // a map made again (the phone dropped the first one) opens where the first one was, with no arrival
         arrival: camera ? false : arrivesPlain(), camera,
@@ -318,7 +319,8 @@ export function App() {
         tm!.setLight(mapLoad.value.light);
         if (tm!.sunLightOn !== p.sun) tm!.setSunLight(p.sun);
       });
-      disposeData = () => { d1(); d2(); d3(); d4(); d5(); };
+      const d6 = effect(() => tm!.setDa(da.value));
+      disposeData = () => { d1(); d2(); d3(); d4(); d5(); d6(); };
       // The phone can take the map's drawing surface back (iOS does when a page uses too much memory): the map goes
       // blank. If it doesn't come back by itself within moments, the map is made again, light, where it was.
       m.on("webglcontextlost", () => { clearTimeout(lostTimer); lostTimer = window.setTimeout(remake, 2500); });

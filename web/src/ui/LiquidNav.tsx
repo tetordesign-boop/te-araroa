@@ -7,6 +7,7 @@
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { lang, t } from "../i18n";
+import { da } from "../lib/da";
 import { play } from "../lib/sound";
 import { detent, go, hrefFor, view, type View } from "./state";
 
@@ -178,6 +179,9 @@ export function LiquidNav({ inert }: { inert?: boolean }) {
   const [gl, setGl] = useState<"on" | "off">("on");
   const [refract, setRefract] = useState(false);
   const [fx, setFx] = useState({ i: -1, n: 0 });
+  // the site's look changed: the water takes its colour at once
+  const look = da.value;
+  useEffect(() => { if (st.current.ready) draw(); }, [look]);
 
   // ---------------------------------------------------------------- drawing
   const draw = () => {
@@ -207,8 +211,13 @@ export function LiquidNav({ inert }: { inert?: boolean }) {
       g.uniform4fv(u.uRip, rips);
       g.uniform3f(u.uMouse, s.mouse.x, s.mouse.y, s.mouse.s);
       g.uniform1f(u.uAmb, s.reduce ? 0 : s.amb);
-      g.uniform3f(u.uTint, 0.42, 0.86, 0.93); // the lakes (--glacier, a touch lighter)
-      g.uniform3f(u.uDeep, 0.03, 0.42, 0.5);
+      if (da.peek() === "ecran") {
+        g.uniform3f(u.uTint, 0.24, 0.95, 0.82); // the screen's phosphor (--glacier, a touch lighter)
+        g.uniform3f(u.uDeep, 0.0, 0.33, 0.28);
+      } else {
+        g.uniform3f(u.uTint, 0.42, 0.86, 0.93); // the lakes (--glacier, a touch lighter)
+        g.uniform3f(u.uDeep, 0.03, 0.42, 0.5);
+      }
       g.clearColor(0, 0, 0, 0);
       g.clear(g.COLOR_BUFFER_BIT);
       g.drawArrays(g.TRIANGLES, 0, 3);

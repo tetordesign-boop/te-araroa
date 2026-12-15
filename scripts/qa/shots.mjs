@@ -349,6 +349,17 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   })),
   { id: "art-site-home", ctx: { ...mobile(true), deviceScaleFactor: 3 }, url: "", plain: 16000, pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "full" }) },
   { id: "art-site-stats", ctx: { ...mobile(true), deviceScaleFactor: 3 }, url: "#/stats", plain: 14000, pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "full" }) },
+  // the "Écran" look (lib/da.ts, chosen by ?da=ecran), on the real map, Safari's engine where masks could differ
+  { id: "e-m-intro", ctx: mobile(false), url: "?mock&intro&da=ecran", intro: true },
+  { id: "e-m-intro-wk", engine: "webkit", ctx: mobile(false), url: "?mock&intro&da=ecran", intro: true },
+  { id: "e-d-intro", ctx: desktop(false), url: "?mock&intro&da=ecran", intro: true },
+  { id: "e-m-home-half", ctx: mobile(false), url: "?mock&da=ecran", act: half },
+  { id: "e-m-day-wk", engine: "webkit", ctx: mobile(false), url: "?mock&da=ecran#/jour/12" },
+  { id: "e-m-island", ctx: mobile(false), url: "?mock&da=ecran", act: (p) => camera(p, { center: [171.6, -43.4], zoom: 5.4, pitch: 0, bearing: 0 }) },
+  { id: "e-m-alps-3d", ctx: mobile(false), url: "?mock&da=ecran", act: (p) => camera(p, { center: [172.62, -42.13], zoom: 11.6, pitch: 62, bearing: 160 }) },
+  { id: "e-m-lakes", ctx: mobile(false), url: "?mock&da=ecran", act: (p) => camera(p, { center: [170.38, -44.05], zoom: 9.3, pitch: 50, bearing: 15 }) },
+  { id: "e-d-home", ctx: desktop(false), url: "?mock&da=ecran" },
+  { id: "e-m-sat", ctx: mobile(false), url: "?mock&da=ecran", pre: prefs({ base: "satellite", contours: true, sun: false }), act: (p) => camera(p, { center: [172.62, -42.13], zoom: 11.6, pitch: 62, bearing: 160 }) },
   { id: "probe-dem", ctx: mobile(false), url: "", plain: 2000, act: probeDem, probe: "window.__qa" },
   // what a visitor sees second by second, on Safari's engine (WebKit) and on Chrome's, from an empty cache
   { id: "load-wk", engine: "webkit", ctx: mobile(false), url: "", pre: perfPre(null, "load-wk"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },

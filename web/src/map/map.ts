@@ -7,7 +7,7 @@ import type { Day, Media } from "../types";
 import { installIcons } from "./icons";
 import { fold, GROUP_OF, GROUPS, KIND_COLOR, PRIORITY, type Poi, type PoiGroup, type PoiKind } from "./pois";
 import { flyAlong } from "./replay";
-import { buildStyle, FONT, OFFLINE_FONT, shadeColors, sky, SKY_DAY, SKY_NIGHT, sunLight, type BaseStyle } from "./style";
+import { buildStyle, FONT, OFFLINE_FONT, shadeColors, sky, SKY_DAY, SKY_ECRAN, SKY_NIGHT, sunLight, type BaseStyle } from "./style";
 import { skyFor, sunPosition } from "./sun";
 
 export const ORANGE = "#FF6B12";
@@ -107,6 +107,8 @@ export class TrailMap {
   private relief3d = true;
   /** Mapterhorn failing: the relief comes from Terrain Tiles (see demTrouble) */
   private demFallback = false;
+  /** the site's look (lib/da.ts): "ecran" draws the map as a phosphor screen */
+  private da: "classique" | "ecran" = "classique";
   private sunOn = false;
   private sunTimer: number | undefined;
   private data: MapData | null = null;
@@ -132,7 +134,7 @@ export class TrailMap {
   private flightLines: LngLat[][] = [];
 
   constructor(container: HTMLElement, private cb: MapCallbacks, land?: GeoJSON.Feature,
-    init: { base?: BaseStyle; contours?: boolean; sun?: boolean; groups?: Iterable<PoiGroup>; arrival?: boolean; linzKey?: string | null; light?: boolean; relief3d?: boolean; camera?: { center: LngLat; zoom: number; bearing: number; padding: Padding } } = {}) {
+    init: { da?: "classique" | "ecran"; base?: BaseStyle; contours?: boolean; sun?: boolean; groups?: Iterable<PoiGroup>; arrival?: boolean; linzKey?: string | null; light?: boolean; relief3d?: boolean; camera?: { center: LngLat; zoom: number; bearing: number; padding: Padding } } = {}) {
     this.land = land;
     // the LINZ key known from the last visit: the map starts on the right elevation tiles instead of rebuilding
     // itself (and loading everything again) when the settings arrive
@@ -143,6 +145,7 @@ export class TrailMap {
       this.armArrivalFallback();
     }
     if (init.base) this.base = init.base;
+    if (init.da) this.da = init.da;
     if (init.contours !== undefined) this.contours = init.contours;
     if (init.light) this.light = true;
     if (init.relief3d === false) this.relief3d = false;
@@ -338,8 +341,16 @@ export class TrailMap {
     this.mapDark = this.dark || night;
     return {
       dark: this.mapDark, linzKey: this.linzKey, land: this.land, contours: this.contours, light: this.light, demFallback: this.demFallback,
-      sun, sky: night ? SKY_NIGHT : sun ? skyFor(sun.altitude, this.mapDark) : null,
+      sun, sky: night ? this.nightSky : sun ? skyFor(sun.altitude, this.mapDark) : null, da: this.da,
     };
+  }
+  private get nightSky() { return this.da === "ecran" ? SKY_ECRAN : SKY_NIGHT; }
+
+  /** the site's look changed: the whole map is drawn again in it */
+  setDa(v: "classique" | "ecran") {
+    if (v === this.da) return;
+    this.da = v;
+    this.restyleSoon();
   }
 
   setBase(base: BaseStyle) {
@@ -437,13 +448,13 @@ export class TrailMap {
     if (night !== this.sunNight) { this.applyStyle(); return; }
     if (!m.getLayer("hillshade")) return;
     const light = sunLight(sun);
-    const tint = shadeColors(this.mapDark, this.base === "satellite" && !OFFLINE_MAP, sun?.altitude ?? null);
+    const tint = shadeColors(this.mapDark, this.base === "satellite" && !OFFLINE_MAP, sun?.altitude ?? null, this.da);
     m.setPaintProperty("hillshade", "hillshade-illumination-anchor", light.anchor);
     m.setPaintProperty("hillshade", "hillshade-illumination-direction", light.direction);
     m.setPaintProperty("hillshade", "hillshade-illumination-altitude", light.altitude);
     m.setPaintProperty("hillshade", "hillshade-shadow-color", tint.shadow);
     m.setPaintProperty("hillshade", "hillshade-highlight-color", tint.highlight);
-    m.setSky(sky(sun ? skyFor(sun.altitude, this.mapDark) : this.mapDark ? SKY_NIGHT : SKY_DAY));
+    m.setSky(sky(sun ? skyFor(sun.altitude, this.mapDark) : this.mapDark ? this.nightSky : SKY_DAY));
   }
 
   private applyStyle() {
@@ -463,9 +474,11 @@ export class TrailMap {
       m.addSource("photos", { type: "geojson", data: empty, cluster: true, clusterRadius: 70, clusterMaxZoom: 14 });
     }
     const dark = this.mapDark;
+    const ecran = this.da === "ecran";
     // the trail still to walk: a pale line in the night; what Ewan walked: a lit tube of marker orange
-    const routeColor = sat ? "#ffffff" : dark ? "#C3D2EA" : "#2c3640";
-    const casing = sat ? "rgba(0,0,0,0.45)" : dark ? "rgba(3,8,18,0.7)" : "rgba(255,255,255,0.95)";
+    // (on the screen look the pale line is phosphor ice, and its dark casing cuts it out of the island's lines)
+    const routeColor = sat ? "#ffffff" : dark ? (ecran ? "#BFFCEF" : "#C3D2EA") : "#2c3640";
+    const casing = sat ? "rgba(0,0,0,0.45)" : dark ? (ecran ? "rgba(0,4,4,0.82)" : "rgba(3,8,18,0.7)") : "rgba(255,255,255,0.95)";
     const w = (a: number, b: number) => zi([[5, a], [12, b]]);
     // trail lines sit under the place names, like roads do
     const before = ["contour-label", "water-name"].find((l) => m.getLayer(l));
@@ -479,7 +492,7 @@ export class TrailMap {
     line({ id: "transfer", type: "line", source: "transfer", layout: { "line-cap": "round" }, paint: { "line-color": ORANGE, "line-width": w(1.5, 3), "line-dasharray": [0.1, 1.8] } });
     // the flyover's way so far, from Ship Cove to its point, in the map's turquoise (Ewan's orange goes over it)
     line({ id: "flight-casing", type: "line", source: "flight", layout: round, paint: { "line-color": "rgba(3,8,18,0.75)", "line-width": w(5, 8) } });
-    line({ id: "flight", type: "line", source: "flight", layout: round, paint: { "line-color": "#5CD6E6", "line-width": w(2.6, 4.4) } });
+    line({ id: "flight", type: "line", source: "flight", layout: round, paint: { "line-color": ecran ? "#22EFC8" : "#5CD6E6", "line-width": w(2.6, 4.4) } });
     line({ id: "walked-glow", type: "line", source: "walked", layout: round, paint: { "line-color": ORANGE, "line-width": w(9, 20), "line-blur": w(6, 12), "line-opacity": sat ? 0.5 : dark ? 0.6 : 0.3 } });
     line({ id: "walked", type: "line", source: "walked", layout: round, paint: { "line-color": ORANGE, "line-width": w(2.6, 5) } });
     line({ id: "walked-core", type: "line", source: "walked", layout: round, paint: { "line-color": "#FFD9BD", "line-width": w(0.5, 1.3), "line-opacity": dark || sat ? 0.85 : 0 } });
@@ -501,7 +514,7 @@ export class TrailMap {
         "circle-radius": ["interpolate", ["linear"], ["zoom"],
           5, ["case", ["boolean", ["get", "sel"], false], 6, 3],
           11, ["case", ["boolean", ["get", "sel"], false], 8, 5.5]],
-        "circle-color": ["case", ["boolean", ["get", "sel"], false], ORANGE, dark ? "#0C1526" : "#ffffff"],
+        "circle-color": ["case", ["boolean", ["get", "sel"], false], ORANGE, dark ? (ecran ? "#030607" : "#0C1526") : "#ffffff"],
         "circle-stroke-color": ["case", ["boolean", ["get", "sel"], false], dark ? "#FFE9D9" : "#ffffff", ORANGE],
         "circle-stroke-width": ["case", ["boolean", ["get", "sel"], false], 3, 2.2],
         "circle-pitch-alignment": "viewport",
@@ -515,7 +528,7 @@ export class TrailMap {
     // points of interest and the trail's own stations: icons need to exist before their layers
     await installIcons(m, dark || sat);
     if (gen !== this.styleGen || !m.getSource("pois")) return; // the style changed again meanwhile
-    const halo = sat ? "rgba(0,0,0,0.7)" : dark ? "rgba(6,12,24,0.88)" : "rgba(255,255,255,0.95)";
+    const halo = sat ? "rgba(0,0,0,0.7)" : dark ? (ecran ? "rgba(1,5,4,0.88)" : "rgba(6,12,24,0.88)") : "rgba(255,255,255,0.95)";
     m.addLayer({ id: "poi-ring", type: "symbol", source: "poi-selected", layout: { "icon-image": "poi-ring", "icon-allow-overlap": true, "icon-ignore-placement": true } });
     // the place under the mouse
     m.addLayer({
