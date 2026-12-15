@@ -298,6 +298,29 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
     { id: `date-${n}`, ctx: mobile(false), url: "", clock: at, plain: 9000, act: wait(500), probe: "document.querySelector('.sheet')?.innerText ?? document.body.innerText" },
     { id: `date-${n}-journal`, ctx: mobile(false), url: "#/journal", clock: at, plain: 7000, act: wait(500), probe: "document.querySelector('.sheet')?.innerText ?? document.body.innerText" },
   ]),
+  // pictures for Ewan's trek carousel (9:16, 1080 x 1920): the site's own map, the real relief, the trail in orange,
+  // without the interface; the site itself as it shows on a phone
+  ...[
+    ["art-thumbs", { center: [170.62, -43.86], zoom: 10.9, pitch: 74, bearing: 205 }],
+    ["art-thumbs-dusk", { center: [170.62, -43.86], zoom: 10.9, pitch: 74, bearing: 205 }, "2026-12-20T20:50:00+13:00"],
+    ["art-travers", { center: [172.74, -42.08], zoom: 11.2, pitch: 72, bearing: 175 }],
+    ["art-travers-dusk", { center: [172.74, -42.08], zoom: 11.2, pitch: 72, bearing: 175 }, "2026-12-20T20:50:00+13:00"],
+    ["art-shipcove", { center: [174.16, -41.16], zoom: 10.6, pitch: 62, bearing: 215 }],
+    ["art-island", { center: [171.15, -43.62], zoom: 5.95, pitch: 0, bearing: 36 }],
+    ["art-richmond", { center: [173.25, -41.47], zoom: 11.0, pitch: 70, bearing: 215 }],
+    ["art-harper", { center: [171.86, -42.78], zoom: 11.2, pitch: 70, bearing: 160 }],
+    ["art-wanaka", { center: [169.12, -44.74], zoom: 10.8, pitch: 68, bearing: 200 }],
+    ["art-bluff", { center: [168.33, -46.55], zoom: 10.6, pitch: 58, bearing: 190 }],
+  ].map(([id, cam, clock]) => ({
+    id, ctx: { ...mobile(true), viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 }, url: "", clock,
+    pre: seq(prefs({ base: "explore", contours: true, sun: !!clock, relief3d: true, quality: "full" }), (p) => p.addInitScript(() => {
+      const add = () => { const st = document.createElement("style"); st.textContent = "#app > :not(.map), .maplibregl-control-container, .toast { display: none !important; }"; document.head.appendChild(st); };
+      if (document.head) add(); else document.addEventListener("DOMContentLoaded", add);
+    })),
+    act: seq((p) => camera(p, cam), wait(2500)),
+  })),
+  { id: "art-site-home", ctx: { ...mobile(true), deviceScaleFactor: 3 }, url: "", plain: 16000, pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "full" }) },
+  { id: "art-site-stats", ctx: { ...mobile(true), deviceScaleFactor: 3 }, url: "#/stats", plain: 14000, pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "full" }) },
   { id: "probe-dem", ctx: mobile(false), url: "", plain: 2000, act: probeDem, probe: "window.__qa" },
   // what a visitor sees second by second, on Safari's engine (WebKit) and on Chrome's, from an empty cache
   { id: "load-wk", engine: "webkit", ctx: mobile(false), url: "", pre: perfPre(null, "load-wk"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },
