@@ -22,6 +22,8 @@ export interface StyleOptions {
   sky?: { sky: string; horizon: string; fog: string } | null;
   /** the site's look (lib/da.ts): "ecran" draws the night map in phosphor, the island in lines from afar */
   da?: "classique" | "ecran";
+  /** the opening is on screen: the island's lines at full strength (the logo); otherwise a faint trace */
+  logo?: boolean;
 }
 
 const OFM = "https://tiles.openfreemap.org/planet";
@@ -205,7 +207,7 @@ function exploreLayers(p: Palette, o: StyleOptions) {
       paint: { "line-color": p.parkLine, "line-width": z([[7, 0.8], [12, 1.6]]), "line-dasharray": [3, 2] },
     },
   ];
-  if (o.da === "ecran") L.push(...islandLayers());
+  if (o.da === "ecran") L.push(...islandLayers(!!o.logo));
   if (o.contours !== false && !o.light) {
     L.push(
       { id: "contour", type: "line", source: "contours", "source-layer": "contours", minzoom: 11.5, filter: ["==", ["get", "level"], 0], paint: { "line-color": p.contour, "line-width": z([[11.5, 0.4], [14, 0.8]]), "line-opacity": z([[11.5, 0], [12.3, 1]]) } },
@@ -268,21 +270,24 @@ function exploreLayers(p: Palette, o: StyleOptions) {
  * horizontal lines clipped to its coast, green in the north to turquoise to blue in the south (k, 0 to 1), and the
  * coast itself. They fade as the map comes closer, where the relief takes over. (scripts/brand/island-lines.py)
  */
-function islandLayers() {
-  // (they belong to the far views: closer, the map turns and they would read as hatching)
-  const fade = (a: number) => z([[4, a], [5.8, a * 0.85], [6.8, 0]]);
+/** the island's lines: the logo's strength during the opening, a faint trace on the map; gone close up (where the
+ * map turns and they would read as hatching) */
+export const islandLineOpacity = (logo: boolean) => z([[4, logo ? 0.62 : 0.13], [5.8, logo ? 0.53 : 0.09], [6.8, 0]]);
+export const islandCoastOpacity = (logo: boolean) => z([[4, logo ? 0.85 : 0.5], [6.5, logo ? 0.7 : 0.4], [8.3, 0]]);
+
+function islandLayers(logo: boolean) {
   return [
     {
       id: "island-lines", type: "line", source: "island", maxzoom: 6.9, filter: ["has", "k"],
       paint: {
         "line-color": ["interpolate", ["linear"], ["get", "k"], 0, "#5BFF8A", 0.45, "#22EFC8", 1, "#2AA8FF"],
-        "line-width": z([[4, 1.2], [5.5, 1.9], [7, 2.6]]), "line-opacity": fade(0.62),
+        "line-width": z([[4, 1.2], [5.5, 1.9], [7, 2.6]]), "line-opacity": islandLineOpacity(logo),
       },
     },
     {
       id: "island-coast", type: "line", source: "island", maxzoom: 8.4, filter: ["has", "coast"],
       layout: { "line-join": "round" },
-      paint: { "line-color": "#3CF5D2", "line-width": z([[4, 1.3], [7, 1.8]]), "line-opacity": z([[4, 0.85], [6.5, 0.7], [8.3, 0]]), "line-blur": 0.4 },
+      paint: { "line-color": "#3CF5D2", "line-width": z([[4, 1.3], [7, 1.8]]), "line-opacity": islandCoastOpacity(logo), "line-blur": 0.4 },
     },
   ];
 }

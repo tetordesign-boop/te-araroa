@@ -7,7 +7,7 @@ import type { Day, Media } from "../types";
 import { installIcons } from "./icons";
 import { fold, GROUP_OF, GROUPS, KIND_COLOR, PRIORITY, type Poi, type PoiGroup, type PoiKind } from "./pois";
 import { flyAlong } from "./replay";
-import { buildStyle, FONT, OFFLINE_FONT, shadeColors, sky, SKY_DAY, SKY_ECRAN, SKY_NIGHT, sunLight, type BaseStyle } from "./style";
+import { buildStyle, FONT, islandCoastOpacity, islandLineOpacity, OFFLINE_FONT, shadeColors, sky, SKY_DAY, SKY_ECRAN, SKY_NIGHT, sunLight, type BaseStyle } from "./style";
 import { skyFor, sunPosition } from "./sun";
 
 export const ORANGE = "#FF6B12";
@@ -181,7 +181,7 @@ export class TrailMap {
     }
     watchMap(this.map);
     mark("map-made");
-    this.map.on("style.load", () => { mark("map-style"); void this.installOverlays(); });
+    this.map.on("style.load", () => { mark("map-style"); void this.installOverlays(); if (this.logoLines) this.setLogoLines(true); });
     this.map.once("load", () => { mark("map-load"); this.resolveReady(); });
     this.map.once("idle", () => mark("map-idle"));
     this.map.on("error", (e: { sourceId?: string; tile?: unknown; error?: { message?: string } }) => this.demTrouble(e));
@@ -341,10 +341,23 @@ export class TrailMap {
     this.mapDark = this.dark || night;
     return {
       dark: this.mapDark, linzKey: this.linzKey, land: this.land, contours: this.contours, light: this.light, demFallback: this.demFallback,
-      sun, sky: night ? this.nightSky : sun ? skyFor(sun.altitude, this.mapDark) : null, da: this.da,
+      sun, sky: night ? this.nightSky : sun ? skyFor(sun.altitude, this.mapDark) : null, da: this.da, logo: this.logoLines,
     };
   }
   private get nightSky() { return this.da === "ecran" ? SKY_ECRAN : SKY_NIGHT; }
+
+  /**
+   * The island's lines (screen look) are the logo: full during the opening, only a faint trace on the map itself
+   * (Ewan, 16 Dec: too much of a grid once the map is zoomed out).
+   */
+  private logoLines = false;
+  private setLogoLines(on: boolean) {
+    this.logoLines = on;
+    const m = this.map;
+    if (!m.getLayer("island-lines")) return;
+    m.setPaintProperty("island-lines", "line-opacity", islandLineOpacity(on));
+    m.setPaintProperty("island-coast", "line-opacity", islandCoastOpacity(on));
+  }
 
   /** the site's look changed: the whole map is drawn again in it */
   setDa(v: "classique" | "ecran") {
@@ -1301,8 +1314,10 @@ export class TrailMap {
     const watch = attrib ? new MutationObserver(fold) : null;
     if (attrib) watch!.observe(attrib, { attributes: true, attributeFilter: ["class"] });
     fold();
+    this.setLogoLines(true);
     const done = () => {
       this.replaying = false;
+      this.setLogoLines(false);
       clear();
       watch?.disconnect();
       attrib?.removeEventListener("pointerdown", ask, true);
