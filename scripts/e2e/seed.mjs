@@ -42,4 +42,6 @@ const password = crypto.randomUUID();
 const user = must("create admin", await db.auth.admin.createUser({ email, password, email_confirm: true })).user;
 must("make admin", await db.rpc("svc_add_admin", { p_user: user.id }));
 writeFileSync("/tmp/e2e-admin.json", JSON.stringify({ email, password }));
+// the automatic tracking's password (the phone's tracking app sends it with each position)
+must("tracking password", await db.rpc("svc_set_secret", { p_key: "owntracks_password", p_value: "bench-tracking" }));
 console.log("admin account ready");

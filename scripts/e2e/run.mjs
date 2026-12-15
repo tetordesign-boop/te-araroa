@@ -67,18 +67,19 @@ async function until(what, fn, ms = 60_000, every = 1000) {
 }
 const rows = async (q) => { const r = await q; if (r.error) throw new Error(r.error.message); return r.data; };
 
-function context(browser, extra = {}) {
-  return browser.newContext({
+function contextOptions(extra = {}) {
+  return {
     viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     locale: "fr-FR", timezoneId: "Pacific/Auckland",
     geolocation: { longitude: ARRIVAL[0], latitude: ARRIVAL[1], accuracy: 12 }, permissions: ["geolocation"],
     ...extra,
-  });
+  };
 }
+const context = (browser, extra = {}) => browser.newContext(contextOptions(extra));
 /** every console error and failed request of a page, for the log */
 const problems = [];
 function watch(page, tag) {
-  page.on("pageerror", (e) => problems.push(`${tag} page error: ${e.message.slice(0, 200)}`));
+  page.on("pageerror", (e) => problems.push(`${tag} page error: ${e.message.slice(0, 200)} @ ${(e.stack ?? "").split("\n").slice(0, 3).join(" < ").slice(0, 300)}`));
   page.on("console", (m) => { if (m.type() === "error") problems.push(`${tag} console: ${m.text().slice(0, 200)}`); });
   page.on("response", (r) => { if (r.status() >= 400 && !/favicon/.test(r.url())) problems.push(`${tag} ${r.status()} ${r.request().method()} ${r.url().replace(/\?.*/, "").slice(0, 140)}`); });
 }
@@ -189,6 +190,8 @@ for (const [name, browser] of [["Chrome", cr], ["Safari", wk]]) {
       const n = await p.$$eval("img", (els) => els.filter((i) => /\/media\//.test(i.currentSrc || i.src) && i.complete && i.naturalWidth > 0).length);
       return n >= 2 ? n : null;
     }, 30_000);
+    // (Safari's engine in the robot draws without a graphics chip: it paints late, so the picture waits a little)
+    await p.waitForTimeout(8000);
     await shot(p, `03-visitor-day-${name}`);
     const video = await p.$$eval("video", (els) => els.map((v) => v.currentSrc || v.querySelector("source")?.src || "").filter(Boolean).length);
     await ctx.close();
@@ -196,35 +199,38 @@ for (const [name, browser] of [["Chrome", cr], ["Safari", wk]]) {
   });
 }
 
-// ---------------------------------------------------------------- 4. a cut in the middle of sending, on a weak network
-await scenario("Coupure en plein envoi sur réseau faible (2 photos de plus), reprise sans doublon", async () => {
+// ---------------------------------------------------------------- 4. connections dropping in the middle of sending
+await scenario("Connexion coupée à chaque étape de l'envoi (2 photos de plus) : reprise sans perte ni doublon", async () => {
   const before = (await dbDay()).media.length;
-  const cdp = await ewanCtx.newCDPSession(ewan);
-  await cdp.send("Network.enable");
-  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 400, downloadThroughput: 400_000 / 8, uploadThroughput: 250_000 / 8 });
+  const cut = { upload: 0, object: 0, day: 0 };
+  // the first try of each step dies mid-way, like a signal lost on a ridge
+  await ewan.route(/\/storage\/v1\/upload\/resumable/, (r) => (r.request().method() === "PATCH" && !cut.upload++ ? r.abort("connectionreset") : r.continue()));
+  await ewan.route(/\/storage\/v1\/object\/media\//, (r) => (r.request().method() === "POST" && !cut.object++ ? r.abort("connectionreset") : r.continue()));
+  await ewan.route(/\/rest\/v1\/days/, (r) => (["POST", "PATCH"].includes(r.request().method()) && !cut.day++ ? r.abort("connectionreset") : r.continue()));
+  await ewan.goto(SITE + "admin/");
+  await ewan.waitForSelector('h1.adm-h1', { timeout: 20_000 });
   await ewan.click('button:has-text("l\'étape du jour")');
   await ewan.waitForSelector('textarea', { timeout: 15_000 });
   await ewan.setInputFiles('input[type="file"]', [`${PHOTOS}/photo-4.jpg`, `${PHOTOS}/photo-5.jpg`]);
   await waitPrepared(ewan);
   await ewan.click('button:has-text("Publier le jour")');
-  await ewan.waitForTimeout(2500);
-  await shot(ewan, "04-sending-slow");
-  await ewanCtx.setOffline(true);
-  await ewan.waitForTimeout(6000);
-  await shot(ewan, "04-cut");
-  const cutText = await text(ewan);
-  await ewanCtx.setOffline(false);
-  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await ewan.waitForTimeout(3000);
+  await shot(ewan, "04-after-cuts");
+  const midText = await text(ewan);
   const got = await until("the two photos in the database", async () => {
     const { media } = await dbDay();
     return media.length >= before + 2 ? media : null;
   }, 240_000, 3000);
+  await ewan.unrouteAll({ behavior: "ignoreErrors" });
   const paths = got.map((m) => m.path);
   const dup = paths.filter((x, i) => x && paths.indexOf(x) !== i);
   if (dup.length) throw new Error(`duplicates: ${dup.join(", ")}`);
   if (got.length !== before + 2) throw new Error(`${got.length} media, expected ${before + 2}`);
-  await until("Carnet says it is sent", async () => !/Prêt, part|En attente d'envoi|Envoi en cours/.test(await text(ewan)), 60_000);
-  return `${before} → ${got.length} media; while cut the screen said: ${cutText.slice(0, 240)}`;
+  const missing = [];
+  for (const m of got) { if (m.path && !(await objectExists(m.path))) missing.push(m.path); if (m.thumb_path && !(await objectExists(m.thumb_path))) missing.push(m.thumb_path); }
+  if (missing.length) throw new Error(`files missing in storage: ${missing.join(", ")}`);
+  await until("Carnet says it is sent", async () => !/Prêt, part|En attente d'envoi|Envoi en cours|Échec/.test(await text(ewan)), 90_000);
+  return `connections cut: upload ${cut.upload ? 1 : 0}, file ${cut.object ? 1 : 0}, day ${cut.day ? 1 : 0}; ${before} → ${got.length} media, all files there; meanwhile the Carnet said: ${(midText.match(/(Prêt[^.]*|En attente[^.]*|Envoi en cours[^.]*|Échec[^.]*|rien en attente)/) || ["?"])[0]}`;
 });
 
 // ---------------------------------------------------------------- 5. his position, sent with no network
@@ -306,32 +312,82 @@ await scenario("Visiteur : un mot et une question ; Ewan lit le mot et répond ;
 });
 
 // ---------------------------------------------------------------- 7. Safari: Ewan edits his day with no network
-await scenario("Carnet dans Safari : reprendre la journée sans réseau (texte + 1 photo), rouvrir, envoyer", async () => {
-  const ctx = await context(wk);
-  const p = await ctx.newPage();
-  watch(p, "carnet-safari");
-  await signIn(p);
-  const before = (await dbDay()).media.length;
-  await networkDown();
-  await p.click('button:has-text("l\'étape du jour")');
-  await p.waitForSelector('textarea', { timeout: 15_000 });
-  await p.fill('textarea[placeholder^="Raconte"]', "Repris dans Safari sans réseau : la suite de la journée.");
-  await p.setInputFiles('input[type="file"]', [`${PHOTOS}/photo-5.jpg`]);
-  await waitPrepared(p);
-  await p.click('button:has-text("Publier le jour")');
-  await p.waitForTimeout(1500);
-  await p.reload({ waitUntil: "load" });
-  await p.waitForTimeout(3000);
-  const reopened = await text(p);
-  await shot(p, "07-safari-reopened-offline");
-  if (!/Prêt, part dès qu'il y a du réseau|En attente d'envoi|Échec/.test(reopened)) { await networkUp(); throw new Error(`draft lost after reopening offline (Safari): ${reopened.slice(0, 300)}`); }
-  await networkUp();
-  const got = await until("story and photo in the database", async () => {
-    const { d, media } = await dbDay();
-    return d?.story?.includes("Repris dans Safari") && media.length >= before + 1 ? { d, media } : null;
-  }, 180_000, 3000);
-  await ctx.close();
-  return `${before} → ${got.media.length} media, story updated`;
+for (const [label, make] of [
+  ["profil normal, comme le téléphone", () => webkit.launchPersistentContext("/tmp/wk-profile", contextOptions())],
+  ["session sans disque, comme la navigation privée", async () => ({ ctx: await wk.newContext(contextOptions()) })],
+]) {
+  await scenario(`Carnet dans Safari (${label}) : reprendre la journée sans réseau (texte + 1 photo), rouvrir, envoyer`, async () => {
+    const made = await make();
+    const ctx = made.ctx ?? made;
+    const p = await ctx.newPage();
+    watch(p, `carnet-safari-${label.split(",")[0]}`);
+    let down = false;
+    try {
+      await signIn(p);
+      const before = (await dbDay()).media.length;
+      await networkDown(); down = true;
+      await p.click('button:has-text("l\'étape du jour")');
+      await p.waitForSelector('textarea', { timeout: 15_000 });
+      const story = `Repris dans Safari sans réseau (${label}).`;
+      await p.fill('textarea[placeholder^="Raconte"]', story);
+      await p.setInputFiles('input[type="file"]', [`${PHOTOS}/photo-${label.startsWith("profil") ? 3 : 2}.jpg`]);
+      await waitPrepared(p).catch(async (e) => { await shot(p, `07-stuck-${label.slice(0, 6)}`); throw e; });
+      const tileErr = await p.$$eval(".mitem", (els) => els.map((e) => e.textContent?.trim() ?? "").filter((x) => x && !/^\+/.test(x)).join(" | "));
+      await p.click('button:has-text("Publier le jour")');
+      await p.waitForTimeout(1500);
+      await p.reload({ waitUntil: "load" });
+      await p.waitForTimeout(3000);
+      const reopened = await text(p);
+      await shot(p, `07-safari-reopened-${label.slice(0, 6)}`);
+      if (!/Prêt, part dès qu'il y a du réseau|En attente d'envoi|Échec/.test(reopened)) throw new Error(`draft lost after reopening with no network: ${reopened.slice(0, 300)} (tiles: ${tileErr})`);
+      await networkUp(); down = false;
+      const got = await until("story and photo in the database", async () => {
+        const { d, media } = await dbDay();
+        return d?.story?.includes(story) && media.length >= before + 1 ? { d, media } : null;
+      }, 180_000, 3000);
+      return `${before} → ${got.media.length} media, story updated`;
+    } finally {
+      if (down) await networkUp().catch(() => {});
+      await ctx.close().catch(() => {});
+    }
+  });
+}
+
+// ---------------------------------------------------------------- 9. automatic tracking (OwnTracks on the phone)
+await scenario("Suivi automatique : positions envoyées par l'appli de suivi, avec et sans le bon mot de passe", async () => {
+  const fn = `${process.env.SB_API_URL}/functions/v1/owntracks`;
+  const [lng, lat] = at(34);
+  const body = JSON.stringify({ _type: "location", lat, lon: lng, tst: Math.floor(Date.now() / 1000), acc: 8, batt: 71 });
+  const bad = await fetch(fn, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Basic ${btoa("ewan:wrong")}` }, body });
+  const good = await fetch(fn, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Basic ${btoa("ewan:bench-tracking")}` }, body });
+  const goodText = await good.text();
+  if (bad.status !== 401) throw new Error(`wrong password answered ${bad.status}`);
+  if (!good.ok) throw new Error(`right password answered ${good.status}: ${goodText.slice(0, 200)}`);
+  const pos = await until("tracked position in the database", async () => {
+    const r = await rows(db.from("positions").select("*").order("created_at", { ascending: false }).limit(1));
+    return Math.abs((r[0]?.lat ?? 0) - lat) < 1e-5 ? r[0] : null;
+  }, 20_000);
+  return `wrong password: 401; right password: ${good.status} ${goodText.slice(0, 80)}; stored (source ${pos.source ?? "?"}, km ${pos.km ?? "?"})`;
+});
+
+// ---------------------------------------------------------------- 10. a free kilometre, asked for and given
+await scenario("Kilomètre gratuit : demandé par un visiteur, attribué dans le Carnet avec son mot, visible sur le site", async () => {
+  const anon = createClient(process.env.SB_API_URL, process.env.SB_ANON_KEY || process.env.SB_PUBLISHABLE_KEY, { auth: { persistSession: false } });
+  const r = await anon.rpc("request_sponsor", {
+    p_spot: "km-42", p_label: "Kilomètre 42", p_name: "Cousine Banc", p_contact: "cousine@example.com", p_link: null, p_offer: null,
+    p_message: "Pour tes mollets (banc d'essai)", p_lang: "fr", p_device: crypto.randomUUID(),
+  });
+  if (r.error) throw new Error(`request: ${r.error.message}`);
+  await ewan.goto(SITE + "admin/#/sponsors");
+  await until("request in the Carnet", async () => (await text(ewan)).includes("Cousine Banc"), 20_000);
+  await ewan.click('button:has-text("Attribuer")');
+  await ewan.waitForTimeout(800);
+  await shot(ewan, "10-give-form");
+  await ewan.click('button:has-text("Enregistrer")');
+  const spot = await until("kilometre given", async () => (await rows(db.from("sponsor_spots").select("*").eq("spot_id", "km-42")))[0], 20_000);
+  const seen = await rows(anon.from("sponsor_spots").select("spot_id,name,message").eq("spot_id", "km-42"));
+  await shot(ewan, "10-given");
+  return `given to "${spot.name}", message "${spot.message ?? "(none)"}"; public: ${JSON.stringify(seen)}`;
 });
 
 // ---------------------------------------------------------------- 8. notifications were asked for
