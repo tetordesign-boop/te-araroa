@@ -20,6 +20,8 @@ export interface StyleOptions {
   /** relief lit from the actual sun (azimuth/altitude in degrees), or the classic north-west light */
   sun?: { azimuth: number; altitude: number } | null;
   sky?: { sky: string; horizon: string; fog: string } | null;
+  /** the site's look (lib/da.ts): "ecran" draws the night map in phosphor, the island in lines from afar */
+  da?: "classique" | "ecran";
 }
 
 const OFM = "https://tiles.openfreemap.org/planet";
@@ -70,6 +72,22 @@ const DARK: Palette = {
   label: "#E9EFF8", labelMinor: "#9DADC6", halo: "rgba(6, 12, 24, 0.86)",
 };
 
+/** "Écran": the night map as a phosphor screen. Black sea, the land a deep green-black that rises to teal with the
+ * mountains, lakes glowing blue, the relief lit in teal; the place names a cool white. */
+const ECRAN: Palette = {
+  land: "#030807",
+  relief: [[-50, "#020605"], [0, "#03100D"], [300, "#041512"], [700, "#061D19"], [1200, "#082621"], [1700, "#0B312B"], [2200, "#103F37"], [2700, "#175246"], [3400, "#226B5D"]],
+  reliefOpacity: 1,
+  wood: "#04201A", woodOpacity: 0.7, grass: "#05130F", ice: "#C6FFF4", iceOpacity: 0.42, iceLine: "#5BFFD8", rock: "#0A1D1A", sand: "#191B14", wetland: "#051E19",
+  parkFill: "rgba(91, 255, 138, 0.03)", parkLine: "rgba(91, 255, 138, 0.34)", parkLabel: "#7DFFA8",
+  shadow: "#000302", highlight: "#3DBBA3", accent: "#000000", hsExaggeration: 0.62,
+  contour: "rgba(60, 240, 200, 0.13)", contourMajor: "rgba(60, 240, 200, 0.28)", contourLabel: "#62CDB6",
+  water: "#06384A", ocean: "#010304", waterEdge: "#2AD4FF", waterEdgeOpacity: 0.7, waterway: "#1C9CC4", waterLabel: "#86E6FF",
+  road: "#0D2824", roadCasing: "#010504", roadMajor: "#163F39", roadMajorCasing: "#010504", path: "#5DB5A3", building: "#0A1E1B",
+  label: "#E6FFF9", labelMinor: "#8FC4BA", halo: "rgba(1, 5, 4, 0.88)",
+};
+export const SKY_ECRAN = { sky: "#010405", horizon: "#05302A", fog: "#031210" };
+
 export const SKY_DAY = { sky: "#86b8ea", horizon: "#e7eef6", fog: "#edf1f5" };
 export const SKY_NIGHT = { sky: "#040A17", horizon: "#1B3560", fog: "#0C1829" };
 export function sky(s: { sky: string; horizon: string; fog: string }): SkySpecification {
@@ -87,8 +105,8 @@ const name = ["coalesce", ["get", "name:latin"], ["get", "name"]];
  * Shading colours: the palette's, or the light of the hour when the relief follows the real sun
  * (warm slopes and violet shadows when the sun is low, blue at dusk).
  */
-export function shadeColors(dark: boolean, satellite: boolean, sunAltitude: number | null) {
-  const p = dark ? DARK : LIGHT;
+export function shadeColors(dark: boolean, satellite: boolean, sunAltitude: number | null, da?: StyleOptions["da"]) {
+  const p = dark ? (da === "ecran" ? ECRAN : DARK) : LIGHT;
   if (satellite) return { shadow: "rgba(0,0,0,0.6)", highlight: sunAltitude !== null && sunAltitude < 10 ? "rgba(255,214,160,0.22)" : "rgba(255,255,255,0.18)" };
   if (dark) {
     // the night map keeps its colours; only the light on the slopes changes with the hour
@@ -112,7 +130,7 @@ export function sunLight(sun: { azimuth: number; altitude: number } | null | und
 
 function hillshade(p: Palette, o: StyleOptions, satellite: boolean) {
   const light = sunLight(o.sun);
-  const tint = shadeColors(o.dark, satellite, o.sun?.altitude ?? null);
+  const tint = shadeColors(o.dark, satellite, o.sun?.altitude ?? null, o.da);
   return {
     id: "hillshade", type: "hillshade", source: "dem-hs",
     paint: {
@@ -187,6 +205,7 @@ function exploreLayers(p: Palette, o: StyleOptions) {
       paint: { "line-color": p.parkLine, "line-width": z([[7, 0.8], [12, 1.6]]), "line-dasharray": [3, 2] },
     },
   ];
+  if (o.da === "ecran") L.push(...islandLayers());
   if (o.contours !== false && !o.light) {
     L.push(
       { id: "contour", type: "line", source: "contours", "source-layer": "contours", minzoom: 11.5, filter: ["==", ["get", "level"], 0], paint: { "line-color": p.contour, "line-width": z([[11.5, 0.4], [14, 0.8]]), "line-opacity": z([[11.5, 0], [12.3, 1]]) } },
@@ -244,9 +263,33 @@ function exploreLayers(p: Palette, o: StyleOptions) {
   return L;
 }
 
+/**
+ * "Écran": the South Island in phosphor lines, as in the logo, seen from afar (the presentation, the whole trail):
+ * horizontal lines clipped to its coast, green in the north to turquoise to blue in the south (k, 0 to 1), and the
+ * coast itself. They fade as the map comes closer, where the relief takes over. (scripts/brand/island-lines.py)
+ */
+function islandLayers() {
+  // (they belong to the far views: closer, the map turns and they would read as hatching)
+  const fade = (a: number) => z([[4, a], [5.8, a * 0.85], [6.8, 0]]);
+  return [
+    {
+      id: "island-lines", type: "line", source: "island", maxzoom: 6.9, filter: ["has", "k"],
+      paint: {
+        "line-color": ["interpolate", ["linear"], ["get", "k"], 0, "#5BFF8A", 0.45, "#22EFC8", 1, "#2AA8FF"],
+        "line-width": z([[4, 1.2], [5.5, 1.9], [7, 2.6]]), "line-opacity": fade(0.62),
+      },
+    },
+    {
+      id: "island-coast", type: "line", source: "island", maxzoom: 8.4, filter: ["has", "coast"],
+      layout: { "line-join": "round" },
+      paint: { "line-color": "#3CF5D2", "line-width": z([[4, 1.3], [7, 1.8]]), "line-opacity": z([[4, 0.85], [6.5, 0.7], [8.3, 0]]), "line-blur": 0.4 },
+    },
+  ];
+}
+
 function satelliteLayers(o: StyleOptions) {
   return [
-    { id: "background", type: "background", paint: { "background-color": o.dark ? "#0C1526" : "#dfe7ec" } },
+    { id: "background", type: "background", paint: { "background-color": o.da === "ecran" ? "#030607" : o.dark ? "#0C1526" : "#dfe7ec" } },
     { id: "imagery", type: "raster", source: "imagery", paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } },
     hillshade(LIGHT, o, true),
     ...labelLayers(o.dark ? DARK : LIGHT, true),
@@ -257,7 +300,7 @@ export function buildStyle(base: BaseStyle, opts: StyleOptions): StyleSpecificat
   if (OFFLINE_MAP) return offlineStyle(opts.land, opts.dark);
   const dem = demFor({ linzKey: opts.linzKey, light: opts.light, fallback: opts.demFallback });
   const linz = opts.linzKey?.trim();
-  const p = opts.dark ? DARK : LIGHT;
+  const p = opts.dark ? (opts.da === "ecran" ? ECRAN : DARK) : LIGHT;
   const imagery = linz
     ? { tiles: [`https://basemaps.linz.govt.nz/v1/tiles/aerial/WebMercatorQuad/{z}/{x}/{y}.webp?api=${linz}`], maxzoom: 19, attribution: LINZ_ATTR }
     : { tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`], maxzoom: 18, attribution: ESRI_ATTR };
@@ -278,10 +321,12 @@ export function buildStyle(base: BaseStyle, opts: StyleOptions): StyleSpecificat
       contours: { type: "vector", tiles: [dem.contours], maxzoom: 15 },
       // (the light map takes the aerial tiles as 512 px: four times fewer of them, a little softer)
       ...(base === "satellite" ? { imagery: { type: "raster", tileSize: opts.light ? 512 : 256, ...imagery } } : {}),
+      // (only the screen look draws the island in lines: only it fetches them)
+      ...(opts.da === "ecran" && base === "explore" ? { island: { type: "geojson", data: new URL(`${import.meta.env.BASE_URL}data/island-lines.json`, location.href).href } } : {}),
     },
     layers: base === "satellite" ? satelliteLayers(opts) : exploreLayers(p, opts),
     // (no 3D relief from the start: the map switches it on when it is tilted and close enough, see map.ts)
-    sky: sky(opts.sky ?? (opts.dark ? SKY_NIGHT : SKY_DAY)),
+    sky: sky(opts.sky ?? (opts.dark ? (opts.da === "ecran" ? SKY_ECRAN : SKY_NIGHT) : SKY_DAY)),
   } as unknown as StyleSpecification;
 }
 

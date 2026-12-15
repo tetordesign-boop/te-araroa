@@ -9,6 +9,8 @@ import type { Day } from "../types";
 import { dayKm, excerpt, LangSwitch, titleOf } from "./Home";
 import { AddSquare, ArrowRight, Ask, Close, Pencil, Play, Trail } from "./icons";
 import { replayIntro } from "./Intro";
+import { Seg } from "./Seg";
+import { da, daChosen, setDa } from "../lib/da";
 import { setSound, soundOn } from "../lib/sound";
 import { bandSupported, PhotoBand } from "./PhotoBand";
 import { go, goBack, hrefFor, openTunnel, tunnelOpen } from "./state";
@@ -472,6 +474,16 @@ export function About() {
           </label>
         </div>
       </section>
+
+      {daChosen.value && (
+        <section class="block">
+          <h2 class="h-section" style={{ marginBottom: "12px" }}>{t("daTitle")}</h2>
+          <Seg label={t("daTitle")} value={da.value} onChange={setDa} options={[
+            { value: "ecran", label: t("daEcran") }, { value: "classique", label: t("daClassique") },
+          ]} />
+          <p class="fine" style={{ marginTop: "10px" }}>{t("daSub")}</p>
+        </section>
+      )}
 
       <button class="btn btn--tint btn--block block" type="button" onClick={replayIntro}>
         <Play />{t("replayIntro")}

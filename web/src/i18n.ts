@@ -403,6 +403,10 @@ const fr = {
   voicePosition: "Position dans le message",
   voiceOf: "{t} sur {total}",
   voiceError: "Le message ne se lit pas pour l'instant.",
+  daTitle: "Style du site",
+  daEcran: "Écran",
+  daClassique: "Classique",
+  daSub: "Écran : le nouveau style, l'île en lignes. Classique : celui des débuts. Changez quand vous voulez.",
   sounds: "Sons de l'interface",
   soundsSub: "Discrets, et muets quand l'iPhone est en mode silencieux",
 };
@@ -808,6 +812,10 @@ const en: Dict = {
   voicePosition: "Position in the voice note",
   voiceOf: "{t} of {total}",
   voiceError: "The voice note won't play right now.",
+  daTitle: "Site style",
+  daEcran: "Screen",
+  daClassique: "Classic",
+  daSub: "Screen: the new style, the island in lines. Classic: the original one. Switch whenever you like.",
   sounds: "Interface sounds",
   soundsSub: "Quiet, and silent when your phone is on silent",
 };

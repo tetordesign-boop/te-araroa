@@ -1,6 +1,8 @@
 import { render } from "preact";
 import "@fontsource-variable/archivo/wdth.css";
 import "./styles/app.css";
+import "./styles/ecran.css";
+import "./lib/da";
 import { lang } from "./i18n";
 import { startData } from "./lib/data";
 import { loadPlaces } from "./lib/places";
