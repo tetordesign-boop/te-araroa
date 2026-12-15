@@ -3,15 +3,14 @@
 // - "ecran": the colours of the logo Ewan chose (black, the island in phosphor lines going green to blue, his
 //   trail in orange) and the logo itself where it appears (the presentation, which switches on like a tube; the
 //   brand); the rest of the type stays as in the classic look.
-// The default is DEFAULT below. A link with ?da=ecran or ?da=classique picks one on that phone and keeps it; the
-// About page then shows the switch (it stays hidden from visitors who never followed such a link while the default
-// is the classic one). Everything the look changes reads `da` (styles: html[data-da]; the map, the navigation's
+// The default is DEFAULT_DA below (the screen look since 15 December 2026). A link with ?da=ecran or ?da=classique
+// picks one on that phone and keeps it, and the About page has the switch. Everything the look changes reads `da` (styles: html[data-da]; the map, the navigation's
 // water, the folders' pictures: this signal).
 import { signal } from "@preact/signals";
 
 export type Da = "classique" | "ecran";
-/** what a visitor gets without choosing: the classic look until Ewan approves the screen */
-export const DEFAULT_DA: Da = "classique";
+/** what a visitor gets without choosing (Ewan, 15 Dec 2026: the screen look; the classic one stays in About) */
+export const DEFAULT_DA: Da = "ecran";
 const KEY = "da-v1";
 
 function initial(): { da: Da; chosen: boolean } {
@@ -30,7 +29,7 @@ function initial(): { da: Da; chosen: boolean } {
 const first = initial();
 export const da = signal<Da>(first.da);
 /** whether this phone ever picked a look (then the About page offers the switch) */
-export const daChosen = signal(first.chosen || DEFAULT_DA !== "classique");
+export const daChosen = signal(first.chosen || (DEFAULT_DA as Da) !== "classique");
 
 const THEME: Record<Da, string> = { classique: "#0C1526", ecran: "#030607" };
 const ICONS: Record<Da, { icon: string; touch: string }> = {
@@ -39,11 +38,11 @@ const ICONS: Record<Da, { icon: string; touch: string }> = {
 };
 
 /** the page follows the look: its attribute, the colour of the browser's bars, the tab's icon (the page itself is
- * written for the classic look, so on opening in it only the attribute is set) */
+ * written for the default look, index.html, so on opening in it only the attribute is set) */
 function apply(v: Da, opening = false) {
   const root = document.documentElement;
   root.dataset.da = v;
-  if (opening && v === "classique") return;
+  if (opening && v === DEFAULT_DA) return;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME[v]);
   const base = import.meta.env.BASE_URL;
   document.querySelector('link[rel="icon"]')?.setAttribute("href", base + ICONS[v].icon);

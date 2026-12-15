@@ -8,13 +8,14 @@ import { clock, dayOnTrail, days, latestPosition, liveState, phase, progressKm, 
 import { daysBetween, fmtDate, fmtKm, nzToday } from "../lib/format";
 import { play } from "../lib/sound";
 import { Mark } from "./icons";
-import { arrivalDue, go, introOpen, mapApi, rememberIntro } from "./state";
+import { arrivalDue, go, introBrief, introOpen, mapApi, rememberIntro } from "./state";
 
 /** From "About": the presentation again, and the arrival after it. */
 export function replayIntro() {
   mapApi.value?.resetArrival();
   // all at once: the arrival must see the presentation open, or it would play now, underneath
   batch(() => {
+    introBrief.value = false; // the whole presentation, words and button
     introOpen.value = true;
     arrivalDue.value = true;
     go({ name: "home" });
@@ -51,16 +52,20 @@ function Today() {
   );
 }
 
+/** how long the logo alone stays (a later visit, the screen look): the tube opens, the name flickers on, a beat */
+const BRIEF_MS = 2500;
+
 export function Intro() {
   const l = lang.value;
+  const brief = introBrief.value;
   const [leaving, setLeaving] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const title = settings.value?.site_title || "Te Araroa";
 
-  const enter = () => {
+  const enter = (auto = false) => {
     if (leaving) return;
     setLeaving(true);
-    play("enter");
+    if (!auto) play("enter");
     rememberIntro();
     // the sheet and the controls come in while the words go
     document.documentElement.classList.remove("is-intro");
@@ -78,27 +83,38 @@ export function Intro() {
       else if ((e.key === "Enter" || e.key === " ") && document.activeElement === box.current) { e.preventDefault(); enter(); }
     };
     document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); root.classList.remove("is-intro"); };
+    // the logo alone goes in by itself, once its fonts are there (or a moment has passed)
+    let timer = 0;
+    // (?splash=hold keeps it on screen, to look at it)
+    if (brief && !/[?&]splash=hold\b/.test(location.search)) {
+      const fonts = document.fonts?.ready ?? Promise.resolve();
+      Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))]).then(() => { timer = window.setTimeout(() => enter(true), BRIEF_MS); });
+    }
+    return () => { clearTimeout(timer); document.removeEventListener("keydown", onKey); root.classList.remove("is-intro"); };
   }, []);
 
   return (
-    <div class={`intro${leaving ? " is-leaving" : ""}`} role="dialog" aria-modal="true" aria-labelledby="intro-title" tabIndex={-1} ref={box}
+    <div class={`intro${leaving ? " is-leaving" : ""}${brief ? " is-brief" : ""}`} role="dialog" aria-modal="true" aria-labelledby="intro-title" tabIndex={-1} ref={box}
       onClick={(e) => { if (!(e.target as HTMLElement).closest(".intro__lang")) enter(); }}>
       <div class="intro__scrim" aria-hidden="true" />
-      <button class="intro__lang" type="button" lang={l === "fr" ? "en" : "fr"} onClick={() => setLang(l === "fr" ? "en" : "fr")}>
-        {l === "fr" ? "English" : "Français"}
-      </button>
+      {!brief && (
+        <button class="intro__lang" type="button" lang={l === "fr" ? "en" : "fr"} onClick={() => setLang(l === "fr" ? "en" : "fr")}>
+          {l === "fr" ? "English" : "Français"}
+        </button>
+      )}
       <div class="intro__body">
         <Mark class="intro__mark" />
         <h1 class="intro__title" id="intro-title">
           <span class="intro__line" translate={false}>{title}</span>
           <span class="intro__line">{t("introWith")}</span>
         </h1>
-        <p class="intro__lede voice">{t("introLede", { km: fmtKm(route.value.total, l, 0) })}</p>
-        <Today />
-        <button class="intro__cta" type="button" data-sfx="none" onClick={(e) => { e.stopPropagation(); enter(); }}>
-          {t("introCta")}
-        </button>
+        {!brief && <>
+          <p class="intro__lede voice">{t("introLede", { km: fmtKm(route.value.total, l, 0) })}</p>
+          <Today />
+          <button class="intro__cta" type="button" data-sfx="none" onClick={(e) => { e.stopPropagation(); enter(); }}>
+            {t("introCta")}
+          </button>
+        </>}
       </div>
     </div>
   );

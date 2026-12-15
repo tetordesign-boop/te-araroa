@@ -219,8 +219,8 @@ self.addEventListener("push", (event) => {
   const scope = self.registration.scope;
   event.waitUntil(self.registration.showNotification(d.title || "Te Araroa", {
     body: d.body || "",
-    icon: d.icon || new URL("icons/icon-192.png", scope).href,
-    badge: new URL("icons/icon-192.png", scope).href,
+    icon: d.icon || new URL("icons/ecran/icon-192.png", scope).href,
+    badge: new URL("icons/ecran/icon-192.png", scope).href,
     tag: d.tag || "te-araroa",
     data: { url: d.url || scope },
   }));
