@@ -7,7 +7,7 @@ import type { Day, Media } from "../types";
 import { installIcons } from "./icons";
 import { fold, GROUP_OF, GROUPS, KIND_COLOR, PRIORITY, type Poi, type PoiGroup, type PoiKind } from "./pois";
 import { flyAlong } from "./replay";
-import { buildStyle, FONT, islandCoastOpacity, islandLineOpacity, OFFLINE_FONT, shadeColors, sky, SKY_DAY, SKY_ECRAN, SKY_NIGHT, sunLight, type BaseStyle } from "./style";
+import { buildStyle, FONT, islandCoastOpacity, islandLineOpacity, logoVeilOpacity, OFFLINE_FONT, shadeColors, sky, SKY_DAY, SKY_ECRAN, SKY_NIGHT, sunLight, type BaseStyle } from "./style";
 import { skyFor, sunPosition } from "./sun";
 
 export const ORANGE = "#FF6B12";
@@ -355,8 +355,10 @@ export class TrailMap {
     this.logoLines = on;
     const m = this.map;
     if (!m.getLayer("island-lines")) return;
-    m.setPaintProperty("island-lines", "line-opacity", islandLineOpacity(on));
-    m.setPaintProperty("island-coast", "line-opacity", islandCoastOpacity(on));
+    const sat = this.base === "satellite";
+    m.setPaintProperty("island-lines", "line-opacity", islandLineOpacity(on, sat));
+    m.setPaintProperty("island-coast", "line-opacity", islandCoastOpacity(on, sat));
+    if (m.getLayer("logo-veil")) m.setPaintProperty("logo-veil", "background-opacity", logoVeilOpacity(on));
   }
 
   /** the site's look changed: the whole map is drawn again in it */
