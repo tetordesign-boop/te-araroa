@@ -352,6 +352,11 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   // the "Écran" look (lib/da.ts, chosen by ?da=ecran), on the real map, Safari's engine where masks could differ
   { id: "x-wk-day-c", engine: "webkit", ctx: mobile(false), url: "?mock#/jour/12", plain: 40000 },
   { id: "x-wk-day-e", engine: "webkit", ctx: mobile(false), url: "?mock&da=ecran#/jour/12", plain: 40000 },
+  { id: "y-e-intro-wk", engine: "webkit", ctx: mobile(false), url: "?intro&da=ecran", intro: true, probe: "document.documentElement.dataset.da + ' | ' + document.querySelector('.intro')?.innerText" },
+  { id: "y-e-home-wk", engine: "webkit", ctx: mobile(false), url: "?da=ecran", plain: 16000, probe: "document.documentElement.dataset.da + ' | ' + getComputedStyle(document.querySelector('.brand__title')).fontStyle + ' | ' + document.fonts.check('400 20px Michroma')" },
+  { id: "y-e-about", ctx: mobile(false), url: "?da=ecran#/apropos", plain: 12000, act: (p) => p.evaluate(() => { const b = document.querySelector(".sheet__body"); if (b) b.scrollTop = b.scrollHeight; }), probe: "[...document.querySelectorAll('.seg')].map((x) => x.innerText.replace(/\\n/g, '/')).join(' ; ')" },
+  { id: "y-c-home", ctx: mobile(false), url: "", plain: 16000, probe: "document.documentElement.dataset.da + ' | ' + getComputedStyle(document.body).backgroundColor + ' | ' + !!document.querySelector('.h-page, .now__big')" },
+  { id: "y-c-about", ctx: mobile(false), url: "#/apropos", plain: 12000, probe: "'switch shown: ' + document.body.innerText.includes('Style du site')" },
   { id: "e-m-intro", ctx: mobile(false), url: "?mock&intro&da=ecran", intro: true },
   { id: "e-m-intro-wk", engine: "webkit", ctx: mobile(false), url: "?mock&intro&da=ecran", intro: true },
   { id: "e-d-intro", ctx: desktop(false), url: "?mock&intro&da=ecran", intro: true },
