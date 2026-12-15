@@ -350,6 +350,8 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "art-site-home", ctx: { ...mobile(true), deviceScaleFactor: 3 }, url: "", plain: 16000, pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "full" }) },
   { id: "art-site-stats", ctx: { ...mobile(true), deviceScaleFactor: 3 }, url: "#/stats", plain: 14000, pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "full" }) },
   // the "Écran" look (lib/da.ts, chosen by ?da=ecran), on the real map, Safari's engine where masks could differ
+  { id: "x-wk-day-c", engine: "webkit", ctx: mobile(false), url: "?mock#/jour/12", plain: 40000 },
+  { id: "x-wk-day-e", engine: "webkit", ctx: mobile(false), url: "?mock&da=ecran#/jour/12", plain: 40000 },
   { id: "e-m-intro", ctx: mobile(false), url: "?mock&intro&da=ecran", intro: true },
   { id: "e-m-intro-wk", engine: "webkit", ctx: mobile(false), url: "?mock&intro&da=ecran", intro: true },
   { id: "e-d-intro", ctx: desktop(false), url: "?mock&intro&da=ecran", intro: true },
