@@ -1,7 +1,8 @@
 // The site's look ("direction artistique"). Two of them live side by side:
 // - "classique": Mackenzie night, the look the site has had from the start;
-// - "ecran": the 1980s screen, after the logo Ewan chose (the island drawn in phosphor lines, his trail in orange,
-//   stretched italic titles, small screen readouts).
+// - "ecran": the colours of the logo Ewan chose (black, the island in phosphor lines going green to blue, his
+//   trail in orange) and the logo itself where it appears (the presentation, which switches on like a tube; the
+//   brand); the rest of the type stays as in the classic look.
 // The default is DEFAULT below. A link with ?da=ecran or ?da=classique picks one on that phone and keeps it; the
 // About page then shows the switch (it stays hidden from visitors who never followed such a link while the default
 // is the classic one). Everything the look changes reads `da` (styles: html[data-da]; the map, the navigation's
