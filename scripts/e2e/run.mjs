@@ -190,6 +190,8 @@ for (const [name, browser] of [["Chrome", cr], ["Safari", wk]]) {
       const n = await p.$$eval("img", (els) => els.filter((i) => /\/media\//.test(i.currentSrc || i.src) && i.complete && i.naturalWidth > 0).length);
       return n >= 2 ? n : null;
     }, 30_000);
+    // (Safari's engine in the robot draws without a graphics chip: it paints late, so the picture waits a little)
+    await p.waitForTimeout(8000);
     await shot(p, `03-visitor-day-${name}`);
     const video = await p.$$eval("video", (els) => els.map((v) => v.currentSrc || v.querySelector("source")?.src || "").filter(Boolean).length);
     await ctx.close();
