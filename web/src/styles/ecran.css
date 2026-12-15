@@ -286,6 +286,8 @@ html[data-da="ecran"] .intro.is-brief .intro__scrim { background: linear-gradien
   html[data-da="ecran"] .intro.is-brief .intro__line:nth-child(2) { letter-spacing: 0.42em; margin-right: -0.42em; }
 }
 @media (min-width: 900px), (min-width: 600px) and (max-height: 520px) {
-  /* beside the island: the name a little smaller, so it never reaches the coast */
+  /* beside the island: the name a little smaller and up in the top left, where the island (north-east to south-west)
+     leaves the screen empty, so it never reaches the coast */
+  html[data-da="ecran"] .intro.is-brief { justify-content: flex-start; padding-top: calc(var(--safe-t) + 17vh); }
   html[data-da="ecran"] .intro.is-brief .intro__title { font-size: clamp(34px, min(5.6vw, 12vh), 88px); }
 }
