@@ -42,6 +42,8 @@ type Palette = {
   shadow: string; highlight: string; accent: string; hsExaggeration: number;
   contour: string; contourMajor: string; contourLabel: string;
   water: string; ocean: string; waterEdge: string; waterEdgeOpacity: number; waterway: string; waterLabel: string;
+  /** the sea floor by depth (metres below sea level, deepest first), and its shading: the ocean as on a globe */
+  seabed: [number, string][]; seabedShadow: string; seabedLight: string;
   road: string; roadCasing: string; roadMajor: string; roadMajorCasing: string; path: string; building: string;
   label: string; labelMinor: string; halo: string;
 };
@@ -55,6 +57,8 @@ const LIGHT: Palette = {
   shadow: "#465567", highlight: "#ffffff", accent: "#55606c", hsExaggeration: 0.44,
   contour: "rgba(118, 98, 72, 0.2)", contourMajor: "rgba(118, 98, 72, 0.4)", contourLabel: "#8a7558",
   water: "#a8d0ee", ocean: "#a8d0ee", waterEdge: "#8fc0e6", waterEdgeOpacity: 0, waterway: "#95c4e8", waterLabel: "#3a73a3",
+  seabed: [[-7000, "#5E93C2"], [-4000, "#6FA2CE"], [-2000, "#83B2DA"], [-600, "#98C3E5"], [-150, "#ADD3EF"], [-20, "#BEDFF5"]],
+  seabedShadow: "rgba(40, 80, 130, 0.35)", seabedLight: "rgba(255, 255, 255, 0.3)",
   road: "#ffffff", roadCasing: "#d6d4cc", roadMajor: "#fffdf7", roadMajorCasing: "#cdc6b4", path: "#9a8b76", building: "#e6e3dd",
   label: "#26292e", labelMinor: "#5b6168", halo: "rgba(255, 255, 255, 0.92)",
 };
@@ -70,6 +74,8 @@ const DARK: Palette = {
   contour: "rgba(125, 165, 220, 0.12)", contourMajor: "rgba(125, 165, 220, 0.27)", contourLabel: "#7F96B8",
   // the glacier lakes (Tekapo, Pukaki, Ōhau, Wānaka...) glow; the sea stays the darkest thing on the map
   water: "#0D7487", ocean: "#060D19", waterEdge: "#5CD6E6", waterEdgeOpacity: 0.75, waterway: "#2AA9BE", waterLabel: "#83E0EC",
+  seabed: [[-7000, "#03060F"], [-4500, "#050B18"], [-2500, "#081224"], [-1000, "#0B1A31"], [-250, "#11264A"], [-60, "#163259"], [-10, "#1B3B66"]],
+  seabedShadow: "rgba(0, 2, 8, 0.55)", seabedLight: "rgba(120, 170, 230, 0.16)",
   road: "#22314B", roadCasing: "#0A1220", roadMajor: "#34486B", roadMajorCasing: "#0A1220", path: "#7489AC", building: "#1A263B",
   label: "#E9EFF8", labelMinor: "#9DADC6", halo: "rgba(6, 12, 24, 0.86)",
 };
@@ -85,6 +91,9 @@ const ECRAN: Palette = {
   shadow: "#000302", highlight: "#31A08C", accent: "#000000", hsExaggeration: 0.6,
   contour: "rgba(60, 240, 200, 0.13)", contourMajor: "rgba(60, 240, 200, 0.28)", contourLabel: "#62CDB6",
   water: "#06384A", ocean: "#010304", waterEdge: "#2AD4FF", waterEdgeOpacity: 0.7, waterway: "#1C9CC4", waterLabel: "#86E6FF",
+  // (the deep sea near black, the continental shelf lit in the blue of the island's south)
+  seabed: [[-7000, "#010305"], [-4500, "#02070B"], [-2500, "#040D13"], [-1000, "#06161E"], [-250, "#0A2530"], [-60, "#0E3340"], [-10, "#12404D"]],
+  seabedShadow: "rgba(0, 1, 2, 0.6)", seabedLight: "rgba(80, 200, 255, 0.14)",
   road: "#0D2824", roadCasing: "#010504", roadMajor: "#163F39", roadMajorCasing: "#010504", path: "#5DB5A3", building: "#0A1E1B",
   label: "#E6FFF9", labelMinor: "#8FC4BA", halo: "rgba(1, 5, 4, 0.88)",
 };
@@ -188,9 +197,10 @@ function labelLayers(p: Palette, satellite: boolean) {
 function exploreLayers(p: Palette, o: StyleOptions) {
   const L: unknown[] = [
     { id: "background", type: "background", paint: { "background-color": p.land } },
+    ...(o.light ? [] : seabedLayers(p)),
     {
       id: "color-relief", type: "color-relief", source: "dem-hs",
-      paint: { "color-relief-opacity": p.reliefOpacity, "color-relief-color": ["interpolate", ["linear"], ["elevation"], ...p.relief.flat()] },
+      paint: { "color-relief-opacity": p.reliefOpacity, "color-relief-color": ["interpolate", ["linear"], ["elevation"], ...reliefStops(p, !o.light).flat()] },
     },
     { id: "landcover-grass", type: "fill", source: "ofm", "source-layer": "landcover", filter: ["match", ["get", "class"], ["grass", "farmland"], true, false], paint: { "fill-color": p.grass, "fill-opacity": 0.45 } },
     { id: "landcover-wood", type: "fill", source: "ofm", "source-layer": "landcover", filter: ["==", ["get", "class"], "wood"], paint: { "fill-color": p.wood, "fill-opacity": z([[6, p.woodOpacity * 0.8], [12, p.woodOpacity]]) } },
@@ -215,7 +225,15 @@ function exploreLayers(p: Palette, o: StyleOptions) {
     );
   }
   L.push(
-    { id: "water", type: "fill", source: "ofm", "source-layer": "water", filter: ["!=", ["get", "brunnel"], "tunnel"], paint: { "fill-color": ["match", ["get", "class"], "ocean", p.ocean, p.water] } },
+    {
+      id: "water", type: "fill", source: "ofm", "source-layer": "water", filter: ["!=", ["get", "brunnel"], "tunnel"],
+      paint: {
+        "fill-color": ["match", ["get", "class"], "ocean", p.ocean, p.water],
+        // (the sea floor shows through the ocean from afar; close up, where it would be blurred, the ocean's flat
+        // colour comes back; lakes stay as they are)
+        ...(o.light ? {} : { "fill-opacity": ["interpolate", ["linear"], ["zoom"], 9, ["match", ["get", "class"], "ocean", 0, 1], 11.5, ["match", ["get", "class"], "ocean", 0.9, 1]] }),
+      },
+    },
     {
       id: "water-edge", type: "line", source: "ofm", "source-layer": "water", minzoom: 6,
       filter: ["all", ["!=", ["get", "brunnel"], "tunnel"], ["match", ["get", "class"], ["lake", "river"], true, false]],
@@ -270,24 +288,56 @@ function exploreLayers(p: Palette, o: StyleOptions) {
  * horizontal lines clipped to its coast, green in the north to turquoise to blue in the south (k, 0 to 1), and the
  * coast itself. They fade as the map comes closer, where the relief takes over. (scripts/brand/island-lines.py)
  */
+/**
+ * The sea floor (Terrain Tiles, which carry the ocean depths, from ETOPO and GEBCO): coloured by depth and lightly
+ * shaded, under the land's own relief, so the ocean reads as on a globe (the shelves, the trenches, the Chatham Rise)
+ * instead of a flat fill. Its land is never seen: the land relief above covers everything above sea level.
+ */
+const SEABED_TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+function seabedLayers(p: Palette) {
+  const deep = p.seabed[p.seabed.length - 1][1];
+  return [
+    {
+      id: "seabed", type: "color-relief", source: "seabed",
+      paint: { "color-relief-color": ["interpolate", ["linear"], ["elevation"], ...p.seabed.flat(), 0, deep, 1, p.land] },
+    },
+    {
+      id: "seabed-shade", type: "hillshade", source: "seabed",
+      paint: { "hillshade-exaggeration": 0.45, "hillshade-shadow-color": p.seabedShadow, "hillshade-highlight-color": p.seabedLight, "hillshade-accent-color": "rgba(0,0,0,0)", "hillshade-illumination-direction": 315 },
+    },
+  ];
+}
+/** the land's relief colours, see-through at sea level when the sea floor is drawn under them (the relief tiles out
+ * at sea are flat, at 0 m: see sw.js) */
+function reliefStops(p: Palette, seabed: boolean): [number, string][] {
+  if (!seabed) return p.relief;
+  const land = p.relief.filter(([e]) => e > 0);
+  return [[0, "rgba(0,0,0,0)"], [1, p.relief.find(([e]) => e === 0)?.[1] ?? land[0][1]], ...land];
+}
+
 /** the island's lines: the logo's strength during the opening, a faint trace on the map; gone close up (where the
  * map turns and they would read as hatching) */
-export const islandLineOpacity = (logo: boolean) => z([[4, logo ? 0.62 : 0.13], [5.8, logo ? 0.53 : 0.09], [6.8, 0]]);
-export const islandCoastOpacity = (logo: boolean) => z([[4, logo ? 0.85 : 0.5], [6.5, logo ? 0.7 : 0.4], [8.3, 0]]);
+export const islandLineOpacity = (logo: boolean, satellite = false) =>
+  z([[4, logo ? 0.62 : satellite ? 0 : 0.13], [5.8, logo ? 0.53 : satellite ? 0 : 0.09], [6.8, 0]]);
+export const islandCoastOpacity = (logo: boolean, satellite = false) =>
+  z([[4, logo ? 0.85 : satellite ? 0 : 0.5], [6.5, logo ? 0.7 : satellite ? 0 : 0.4], [8.3, 0]]);
+/** on the aerial view, the opening puts the screen's black over the planet, then lifts it as the site opens */
+export const logoVeilOpacity = (logo: boolean) => (logo ? 0.94 : 0);
 
-function islandLayers(logo: boolean) {
+function islandLayers(logo: boolean, satellite = false) {
   return [
     {
       id: "island-lines", type: "line", source: "island", maxzoom: 6.9, filter: ["has", "k"],
       paint: {
         "line-color": ["interpolate", ["linear"], ["get", "k"], 0, "#5BFF8A", 0.45, "#22EFC8", 1, "#2AA8FF"],
-        "line-width": z([[4, 1.2], [5.5, 1.9], [7, 2.6]]), "line-opacity": islandLineOpacity(logo),
+        "line-width": z([[4, 1.2], [5.5, 1.9], [7, 2.6]]), "line-opacity": islandLineOpacity(logo, satellite),
+        "line-opacity-transition": { duration: 1200, delay: 0 },
       },
     },
     {
       id: "island-coast", type: "line", source: "island", maxzoom: 8.4, filter: ["has", "coast"],
       layout: { "line-join": "round" },
-      paint: { "line-color": "#3CF5D2", "line-width": z([[4, 1.3], [7, 1.8]]), "line-opacity": islandCoastOpacity(logo), "line-blur": 0.4 },
+      paint: { "line-color": "#3CF5D2", "line-width": z([[4, 1.3], [7, 1.8]]), "line-opacity": islandCoastOpacity(logo, satellite), "line-opacity-transition": { duration: 1200, delay: 0 }, "line-blur": 0.4 },
     },
   ];
 }
@@ -297,6 +347,11 @@ function satelliteLayers(o: StyleOptions) {
     { id: "background", type: "background", paint: { "background-color": o.da === "ecran" ? "#030607" : o.dark ? "#0C1526" : "#dfe7ec" } },
     { id: "imagery", type: "raster", source: "imagery", paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } },
     hillshade(LIGHT, o, true),
+    // (screen look: the opening's black over the planet, and the island's lines on it, see logoVeilOpacity)
+    ...(o.da === "ecran" ? [
+      { id: "logo-veil", type: "background", paint: { "background-color": "#030607", "background-opacity": logoVeilOpacity(!!o.logo), "background-opacity-transition": { duration: 1600, delay: 0 } } },
+      ...islandLayers(!!o.logo, true),
+    ] : []),
     ...labelLayers(o.dark ? DARK : LIGHT, true),
   ];
 }
@@ -326,8 +381,10 @@ export function buildStyle(base: BaseStyle, opts: StyleOptions): StyleSpecificat
       contours: { type: "vector", tiles: [dem.contours], maxzoom: 15 },
       // (the light map takes the aerial tiles as 512 px: four times fewer of them, a little softer)
       ...(base === "satellite" ? { imagery: { type: "raster", tileSize: opts.light ? 512 : 256, ...imagery } } : {}),
+      // (the sea floor, on the map but not the aerial view, nor the light map)
+      ...(base === "explore" && !opts.light ? { seabed: { type: "raster-dem", tiles: [SEABED_TILES], tileSize: 256, maxzoom: 8, encoding: "terrarium", attribution: "Terrain Tiles" } } : {}),
       // (only the screen look draws the island in lines: only it fetches them)
-      ...(opts.da === "ecran" && base === "explore" ? { island: { type: "geojson", data: new URL(`${import.meta.env.BASE_URL}data/island-lines.json`, location.href).href } } : {}),
+      ...(opts.da === "ecran" ? { island: { type: "geojson", data: new URL(`${import.meta.env.BASE_URL}data/island-lines.json`, location.href).href } } : {}),
     },
     layers: base === "satellite" ? satelliteLayers(opts) : exploreLayers(p, opts),
     // (no 3D relief from the start: the map switches it on when it is tilted and close enough, see map.ts)

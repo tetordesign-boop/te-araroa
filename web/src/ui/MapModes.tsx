@@ -15,11 +15,18 @@ import { mapApi, toast } from "./state";
 export type Quality = "auto" | "light" | "full";
 interface MapPrefs { base: BaseStyle; contours: boolean; sun: boolean; relief3d: boolean; quality: Quality }
 const PREFS_KEY = "map-prefs-v1";
+/** set once the aerial view became the default here (16 Dec 2026): a phone that chose Plan before gets it once */
+const SAT_KEY = "map-sat-default";
 function initialPrefs(): MapPrefs {
-  const def: MapPrefs = { base: "explore", contours: true, sun: false, relief3d: true, quality: "auto" };
+  // (the aerial view by default since 16 December 2026: once for everyone, then each phone's own choice)
+  const def: MapPrefs = { base: "satellite", contours: true, sun: false, relief3d: true, quality: "auto" };
   try {
     const v = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null");
-    if (v && (v.base === "explore" || v.base === "satellite")) return { ...def, ...v };
+    if (v && (v.base === "explore" || v.base === "satellite")) {
+      if (!localStorage.getItem(SAT_KEY)) { localStorage.setItem(SAT_KEY, "1"); v.base = "satellite"; localStorage.setItem(PREFS_KEY, JSON.stringify({ ...def, ...v })); }
+      return { ...def, ...v };
+    }
+    localStorage.setItem(SAT_KEY, "1");
   } catch (_) { /* storage unavailable */ }
   return def;
 }

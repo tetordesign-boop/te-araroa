@@ -39,7 +39,8 @@ const full = ui("u.detent.value = 'full'");
 const tap = (sel) => (p) => p.evaluate((sel) => document.querySelector(sel)?.click(), sel);
 // (claimCamera: the arrival flight must not take the camera back)
 const camera = (p, c) => p.evaluate((c) => { window.__tm?.claimCamera(); window.__tm?.map.jumpTo(c); }, c);
-const prefs = (v) => (p) => p.addInitScript((v) => { try { localStorage.setItem("map-prefs-v1", JSON.stringify(v)); } catch (_) {} }, v);
+// (with the marker that the aerial view became the default here, so the base asked for is kept)
+const prefs = (v) => (p) => p.addInitScript((v) => { try { localStorage.setItem("map-prefs-v1", JSON.stringify(v)); localStorage.setItem("map-sat-default", "1"); } catch (_) {} }, v);
 const click = (sel) => (p) => p.click(sel);
 const wait = (ms) => (p) => p.waitForTimeout(ms);
 const seq = (...fs) => async (p) => { for (const f of fs) await f(p); };
@@ -351,6 +352,16 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "art-site-stats", ctx: { ...mobile(true), deviceScaleFactor: 3 }, url: "#/stats", plain: 14000, pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "full" }) },
   // the "Écran" look (lib/da.ts, chosen by ?da=ecran), on the real map, Safari's engine where masks could differ
   // every view of the site as it is online, both engines, looking for errors (z-: live, plain pages, no settling)
+  // 16 Dec: the aerial view by default (the opening's black lifting off it), and the sea floor on the Plan map
+  { id: "p-m-globe", ctx: mobile(false), url: "?mock", pre: prefs({ base: "explore", contours: true, sun: false }), act: (p) => camera(p, { center: [172, -42], zoom: 3.1, pitch: 0, bearing: 0 }) },
+  { id: "p-m-island", ctx: mobile(false), url: "?mock", pre: prefs({ base: "explore", contours: true, sun: false }), act: (p) => camera(p, { center: [172.4, -43.2], zoom: 5.3, pitch: 0, bearing: 0 }) },
+  { id: "p-m-coast", ctx: mobile(false), url: "?mock", pre: prefs({ base: "explore", contours: true, sun: false }), act: (p) => camera(p, { center: [174.05, -41.05], zoom: 9.6, pitch: 0, bearing: 0 }) },
+  { id: "p-m-near", ctx: mobile(false), url: "?mock", pre: prefs({ base: "explore", contours: true, sun: false }), act: (p) => camera(p, { center: [174.2, -41.18], zoom: 12, pitch: 0, bearing: 0 }) },
+  { id: "p-d-classique-globe", ctx: desktop(false), url: "?mock&da=classique", pre: prefs({ base: "explore", contours: true, sun: false }), act: (p) => camera(p, { center: [172, -42], zoom: 3.6, pitch: 0, bearing: 0 }) },
+  { id: "p-m-sat-home", ctx: mobile(false), url: "?mock" },
+  { id: "p-m-sat-splash", ctx: mobile(false), url: "?mock&splash=hold", plain: 16000 },
+  { id: "p-m-sat-after", ctx: mobile(false), url: "?mock&splash", plain: 16000 },
+  { id: "p-d-sat-splash", ctx: desktop(false), url: "?mock&splash=hold", plain: 16000 },
   { id: "z-splash", ctx: mobile(false), url: "?splash", plain: 12000, probe: "'intro gone: ' + !document.querySelector('.intro') + ' | ' + document.documentElement.dataset.da" },
   { id: "z-splash-hold-wk", engine: "webkit", ctx: mobile(false), url: "?splash=hold", plain: 9000 },
   { id: "z-first", ctx: mobile(false), url: "?intro", intro: true },
