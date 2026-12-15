@@ -280,7 +280,7 @@ html[data-da="ecran"] .intro.is-leaving::before, html[data-da="ecran"] .intro.is
    centred under the island, as in the logo, and the night only darkens the foot of the screen */
 html[data-da="ecran"] .intro.is-brief .intro__scrim { background: linear-gradient(180deg, rgba(1, 3, 4, 0) 55%, rgba(1, 3, 4, 0.7) 100%); }
 @media (max-width: 899px) and (min-height: 521px) {
-  html[data-da="ecran"] .intro.is-brief { justify-content: flex-start; padding-top: 61vh; padding-top: 61dvh; }
+  html[data-da="ecran"] .intro.is-brief { justify-content: flex-start; padding-top: 67vh; padding-top: 67dvh; }
   html[data-da="ecran"] .intro.is-brief .intro__body { max-width: none; text-align: center; }
   html[data-da="ecran"] .intro.is-brief .intro__title { font-size: clamp(32px, 11.2vw, 64px); }
   html[data-da="ecran"] .intro.is-brief .intro__line:nth-child(2) { letter-spacing: 0.42em; margin-right: -0.42em; }

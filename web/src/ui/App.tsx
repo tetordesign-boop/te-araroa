@@ -113,7 +113,7 @@ function introPadding() {
     : introBrief.peek()
       // the logo alone: the island large, the name centred under it, as in the logo
       // (more room on the left: the trail runs east of the island's middle, and the whole island should show)
-      ? { top: Math.round(h * 0.1), bottom: Math.round(h * 0.34), left: Math.round(w * 0.2), right: 20 }
+      ? { top: Math.round(h * 0.09), bottom: Math.round(h * 0.37), left: Math.round(w * 0.2), right: 20 }
       : { top: 64, bottom: Math.round(Math.max(h * 0.47, h - words + 6)), left: 18, right: 64 }; // (room on the right for the names)
 }
 
