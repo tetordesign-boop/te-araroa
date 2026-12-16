@@ -8,7 +8,20 @@ export const STEP = 0.5;
 
 type MB = typeof import("mediabunny");
 let mbp: Promise<MB> | null = null;
-export const mediabunny = () => (mbp ??= import("mediabunny"));
+export const mediabunny = () => (mbp ??= import("mediabunny").then((m) => { sessionStorage.removeItem("rushs-reloaded"); return m; }, (e) => { mbp = null; staleApp(e); throw e; }));
+
+/**
+ * A piece of the app that can't be loaded: the app was updated while it stayed open on the phone, and this page still
+ * asks for the old version's files. It reloads itself into the new version (the rushs and montages are kept).
+ */
+export function staleApp(e: unknown) {
+  const msg = String((e as Error)?.message ?? e);
+  if (!/dynamically imported module|Importing a module script failed|error loading dynamically|Failed to fetch/i.test(msg)) return;
+  if (sessionStorage.getItem("rushs-reloaded") === "1") return; // (once: never a loop)
+  sessionStorage.setItem("rushs-reloaded", "1");
+  window.setTimeout(() => location.reload(), 1500);
+  throw new MediaError("L'app vient d'être mise à jour : je la recharge, réessaie juste après");
+}
 
 export class MediaError extends Error {}
 

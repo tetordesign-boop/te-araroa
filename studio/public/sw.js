@@ -15,9 +15,15 @@ self.addEventListener("install", (event) => {
   })());
 });
 
+// The previous version's files are kept (only older ones go): a page opened before an update, still on the phone's
+// screen, loads its own pieces when it needs them (the video reader on the first import), not the new version's.
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith("rushs-") && k !== CACHE) await caches.delete(k);
+    const order = JSON.parse((await (await caches.open("rushs-meta")).match("order").then((r) => r?.text()).catch(() => null)) || "[]").filter((k) => k !== CACHE);
+    order.push(CACHE);
+    const keep = new Set(order.slice(-2));
+    for (const k of await caches.keys()) if (k.startsWith("rushs-") && k !== "rushs-meta" && !keep.has(k)) await caches.delete(k);
+    await (await caches.open("rushs-meta")).put("order", new Response(JSON.stringify([...keep])));
     await self.clients.claim();
   })());
 });
@@ -43,7 +49,8 @@ self.addEventListener("fetch", (event) => {
   }
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const hit = await cache.match(req, { ignoreVary: true, ignoreSearch: false });
+    // (this version's files, else the previous version's)
+    const hit = (await cache.match(req, { ignoreVary: true, ignoreSearch: false })) || (await caches.match(req, { ignoreVary: true }));
     if (hit) return hit;
     const res = await fetch(req);
     if (res.ok && res.status === 200 && /\/assets\//.test(url.pathname)) cache.put(req, res.clone()).catch(() => {});
