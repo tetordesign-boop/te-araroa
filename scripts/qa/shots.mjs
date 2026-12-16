@@ -187,10 +187,62 @@ const carnetOffline = async (p) => {
 };
 
 /** what the page says, for the log (probe: an expression evaluated in the page) */
+/** the map's state, and a LINZ elevation tile over Havelock decoded as the contour library does it (and without
+ * colour management): where the camera is, whether the relief is sane, what each source holds. The key stays here. */
+const DIAG = async () => {
+  const out = [];
+  const m = window.__tm?.map;
+  if (!m) return "no map";
+  const safe = (f) => { try { return f(); } catch (e) { return `ERR ${e.message}`; } };
+  const c = m.getCenter();
+  out.push(`z ${m.getZoom().toFixed(2)} pitch ${m.getPitch().toFixed(0)} at ${c.lng.toFixed(3)},${c.lat.toFixed(3)} loaded ${m.loaded()} tiles ${m.areTilesLoaded()}`);
+  out.push(`terrain ${JSON.stringify(m.getTerrain())} elev@center ${safe(() => Math.round(m.queryTerrainElevation(c) ?? NaN))}`);
+  out.push(`camAlt ${safe(() => Math.round(m.transform.getCameraAltitude?.() ?? m.getFreeCameraOptions().position.toAltitude()))}`);
+  const caches = m.style.sourceCaches || m.style.tileManagers || {};
+  out.push("sources " + Object.entries(caches).map(([id, sc]) => { const by = {}; Object.values(sc._tiles || {}).forEach((t) => { by[t.state] = (by[t.state] || 0) + 1; }); return `${id}:${JSON.stringify(by)}`; }).join(" "));
+  out.push(`layers ${m.getStyle().layers.length} ${m.getLayer("imagery-linz") ? "linz" : m.getLayer("imagery") ? "esri" : "plan"}`);
+  const tpl = m.getStyle().sources["imagery-linz"]?.tiles?.[0];
+  const key = tpl ? new URL(tpl.replace("{z}/{x}/{y}", "0/0/0")).searchParams.get("api") : null;
+  if (!key) return out.join(" / ") + " / no key";
+  const zz = 12, lng = 173.77, lat = -41.28, r0 = (lat * Math.PI) / 180;
+  const x = Math.floor(((lng + 180) / 360) * 2 ** zz);
+  const y = Math.floor(((1 - Math.log(Math.tan(r0) + 1 / Math.cos(r0)) / Math.PI) / 2) * 2 ** zz);
+  const r = await fetch(`https://basemaps.linz.govt.nz/v1/tiles/elevation/WebMercatorQuad/${zz}/${x}/${y}.png?api=${key}&pipeline=terrain-rgb`);
+  const buf = await r.arrayBuffer();
+  const b = new Uint8Array(buf);
+  const chunks = [];
+  for (let i = 8; i + 8 <= b.length && chunks.length < 40;) {
+    const len = ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+    const t = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+    chunks.push(t === "IHDR" ? `IHDR(${b[i + 16]}bit ct${b[i + 17]})` : t);
+    i += 12 + len;
+  }
+  out.push(`linz dem ${r.status} ${r.headers.get("content-type")} ${buf.byteLength}B ${[...new Set(chunks)].join(",")}`);
+  const dec = async (opts) => {
+    const img = await createImageBitmap(new Blob([buf], { type: "image/png" }), opts);
+    const cv = new OffscreenCanvas(img.width, img.height);
+    const g = cv.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height).data;
+    let mn = 1e9, mx = -1e9, transp = 0;
+    for (let k = 0; k < d.length; k += 4) {
+      if (d[k + 3] < 255) transp++;
+      const e = -10000 + (d[k] * 65536 + d[k + 1] * 256 + d[k + 2]) * 0.1;
+      if (e < mn) mn = e;
+      if (e > mx) mx = e;
+    }
+    const mid = (128 * img.width + 128) * 4;
+    return `${img.width}px ${Math.round(mn)}..${Math.round(mx)}m mid ${d[mid]},${d[mid + 1]},${d[mid + 2]},${d[mid + 3]} transp ${transp}`;
+  };
+  out.push(`decode default ${await dec().catch((e) => `ERR ${e.message}`)}`);
+  out.push(`decode none ${await dec({ colorSpaceConversion: "none", premultiplyAlpha: "none" }).catch((e) => `ERR ${e.message}`)}`);
+  out.push(`VideoFrame ${typeof VideoFrame} OffscreenCanvas ${typeof OffscreenCanvas}`);
+  return out.join(" / ");
+};
 const probe = async (p, s) => {
   if (!s.probe) return "";
   const v = await p.evaluate((x) => { try { return String(new Function(`return (${x})`)() ?? ""); } catch (e) { return `probe failed: ${e}`; } }, s.probe).catch((e) => `probe failed: ${e}`);
-  return `\n  SAYS ${v.replace(/\s*\n\s*/g, " / ").slice(0, (s.id.startsWith("perf") || s.id.startsWith("load")) ? 6000 : 1500)}`;
+  return `\n  SAYS ${v.replace(/\s*\n\s*/g, " / ").slice(0, (s.id.startsWith("perf") || s.id.startsWith("load") || s.id.includes("diag") || s.id.includes("wk-")) ? 6000 : 1500)}`;
 };
 
 
@@ -376,6 +428,24 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
       { id: "k-plan-place", ctx: mobile(false), url: "#/lieu/s2", pre: prefs({ base: "explore", contours: true, sun: false }), plain: 20000 },
     ];
   })(),
+  // 16 Dec: the water on the aerial view (a dark veil over the photos' sea), the Plan map's shallows, and why WebKit
+  // showed nothing but black at a place once the key was set (real data, not ?mock: the key is in the settings)
+  ...(() => {
+    const at = (c) => (p) => camera(p, { pitch: 0, bearing: 0, ...c });
+    const sat = prefs({ base: "satellite", contours: true, sun: false });
+    const plan = prefs({ base: "explore", contours: true, sun: false });
+    const diag = async (p) => { const r = await p.evaluate(DIAG).catch((e) => `diag failed ${e.message}`); await p.evaluate((r) => { window.__qa = r; }, r); };
+    return [
+      { id: "w-sat-bight", ctx: mobile(false), url: "", pre: sat, act: at({ center: [172.6, -43.9], zoom: 8.2 }) },
+      { id: "w-sat-sounds", ctx: mobile(false), url: "", pre: sat, act: at({ center: [174.0, -41.2], zoom: 10.8 }) },
+      { id: "w-sat-havelock", ctx: mobile(false), url: "", pre: sat, act: at({ center: [173.77, -41.265], zoom: 13.2 }) },
+      { id: "w-sat-tekapo", ctx: mobile(false), url: "", pre: sat, act: at({ center: [170.5, -43.95], zoom: 11 }) },
+      { id: "w-plan-sounds", ctx: mobile(false), url: "", pre: plan, act: at({ center: [174.0, -41.2], zoom: 9.8 }) },
+      { id: "w-diag-cr", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: diag, probe: "window.__qa" },
+      { id: "w-diag-wk", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 25000, act: diag, probe: "window.__qa" },
+      { id: "w-wk-sounds", engine: "webkit", ctx: mobile(false), url: "", pre: sat, plain: 14000, act: seq(at({ center: [174.0, -41.2], zoom: 10.8 }), wait(15000), diag), probe: "window.__qa" },
+    ];
+  })(),
   { id: "z-splash", ctx: mobile(false), url: "?splash", plain: 12000, probe: "'intro gone: ' + !document.querySelector('.intro') + ' | ' + document.documentElement.dataset.da" },
   { id: "z-splash-hold-wk", engine: "webkit", ctx: mobile(false), url: "?splash=hold", plain: 9000 },
   { id: "z-first", ctx: mobile(false), url: "?intro", intro: true },
@@ -454,6 +524,8 @@ for (const s of shots) {
   const short = (u) => u.replace(/^https?:\/\//, "").replace(/\?.*$/, "").slice(0, 110);
   page.on("response", (r) => { if (r.status() >= 400) errs.push(`HTTP ${r.status()} ${short(r.url())}`); });
   page.on("requestfailed", (r) => { const f = r.failure()?.errorText || "failed"; if (!/ERR_ABORTED|cancelled|NS_BINDING_ABORTED/i.test(f)) errs.push(`FAILED ${f} ${short(r.url())}`); });
+  // (a wedged engine must not eat the whole run: past this, the scene's context is closed and the run goes on)
+  const dog = setTimeout(() => { errs.push("watchdog: scene stopped after " + (s.engine === "webkit" ? 150 : 240) + " s"); ctx.close().catch(() => {}); }, s.engine === "webkit" ? 150000 : 240000);
   const t0 = Date.now();
   let status = "ok";
   let info = "";
@@ -475,7 +547,8 @@ for (const s of shots) {
       const info = await probe(page, s);
       const line = `${s.id} ${Date.now() - t0}ms ok [${marks.join(", ")}]${errs.length ? " ERR " + [...new Set(errs)].slice(0, 10).join(" | ") : ""}${info}`;
       console.log(line); log.push(line);
-      await ctx.close();
+      clearTimeout(dog);
+      await ctx.close().catch(() => {});
       continue;
     }
     await page.waitForTimeout(3000);
@@ -493,7 +566,8 @@ for (const s of shots) {
   }
   const line = `${s.id} ${Date.now() - t0}ms ${status} [${marks.join(", ")}]${errs.length ? " ERR " + [...new Set(errs)].slice(0, 10).join(" | ") : ""}${info}`;
   console.log(line); log.push(line);
-  await ctx.close();
+  clearTimeout(dog);
+  await ctx.close().catch(() => {});
 }
 writeFileSync(`${OUT}/log.txt`, log.join("\n") + "\n");
 await browser.close();

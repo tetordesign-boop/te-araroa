@@ -76,7 +76,7 @@ const DARK: Palette = {
   contour: "rgba(125, 165, 220, 0.12)", contourMajor: "rgba(125, 165, 220, 0.27)", contourLabel: "#7F96B8",
   // the glacier lakes (Tekapo, Pukaki, Ōhau, Wānaka...) glow; the sea stays the darkest thing on the map
   water: "#0D7487", ocean: "#060D19", waterEdge: "#5CD6E6", waterEdgeOpacity: 0.75, waterway: "#2AA9BE", waterLabel: "#83E0EC",
-  seabed: [[-7000, "#03060F"], [-4500, "#050B18"], [-2500, "#081224"], [-1000, "#0B1A31"], [-250, "#11264A"], [-60, "#163259"], [-10, "#1B3B66"]],
+  seabed: [[-7000, "#03060F"], [-4500, "#050B18"], [-2500, "#081224"], [-1000, "#0B1A31"], [-250, "#10244A"], [-60, "#132C52"], [-10, "#17345C"]],
   seabedShadow: "rgba(0, 2, 8, 0.55)", seabedLight: "rgba(120, 170, 230, 0.16)",
   road: "#22314B", roadCasing: "#0A1220", roadMajor: "#34486B", roadMajorCasing: "#0A1220", path: "#7489AC", building: "#1A263B",
   label: "#E9EFF8", labelMinor: "#9DADC6", halo: "rgba(6, 12, 24, 0.86)",
@@ -94,7 +94,7 @@ const ECRAN: Palette = {
   contour: "rgba(60, 240, 200, 0.13)", contourMajor: "rgba(60, 240, 200, 0.28)", contourLabel: "#62CDB6",
   water: "#06384A", ocean: "#010304", waterEdge: "#2AD4FF", waterEdgeOpacity: 0.7, waterway: "#1C9CC4", waterLabel: "#86E6FF",
   // (the deep sea near black, the continental shelf lit in the blue of the island's south)
-  seabed: [[-7000, "#010305"], [-4500, "#02070B"], [-2500, "#040D13"], [-1000, "#06161E"], [-250, "#0A2530"], [-60, "#0E3340"], [-10, "#12404D"]],
+  seabed: [[-7000, "#010305"], [-4500, "#02070B"], [-2500, "#040D13"], [-1000, "#06161E"], [-250, "#092230"], [-60, "#0B2B37"], [-10, "#0E3541"]],
   seabedShadow: "rgba(0, 1, 2, 0.6)", seabedLight: "rgba(80, 200, 255, 0.14)",
   road: "#0D2824", roadCasing: "#010504", roadMajor: "#163F39", roadMajorCasing: "#010504", path: "#5DB5A3", building: "#0A1E1B",
   label: "#E6FFF9", labelMinor: "#8FC4BA", halo: "rgba(1, 5, 4, 0.88)",
@@ -233,7 +233,7 @@ function exploreLayers(p: Palette, o: StyleOptions) {
         "fill-color": ["match", ["get", "class"], "ocean", p.ocean, p.water],
         // (the sea floor shows through the ocean from afar; close up, where it would be blurred, the ocean's flat
         // colour comes back; lakes stay as they are)
-        ...(o.light ? {} : { "fill-opacity": ["interpolate", ["linear"], ["zoom"], 9, ["match", ["get", "class"], "ocean", 0, 1], 11.5, ["match", ["get", "class"], "ocean", 0.9, 1]] }),
+        ...(o.light ? {} : { "fill-opacity": ["interpolate", ["linear"], ["zoom"], 8.5, ["match", ["get", "class"], "ocean", 0, 1], 10.8, ["match", ["get", "class"], "ocean", 0.9, 1]] }),
       },
     },
     {
@@ -344,12 +344,34 @@ function islandLayers(logo: boolean, satellite = false) {
   ];
 }
 
+/**
+ * The aerial view's water, darkened. From afar the planet's ocean is a deep blue; closer, the photos of the coast
+ * show the sea as it was on the day (milky jade in the Sounds, pale turquoise off Canterbury), much lighter: a dark
+ * veil over the sea and the lakes keeps the water deep as one zooms in. Lighter on the lakes (Tekapo stays
+ * turquoise), and a little lighter up close, where the drawn coast and the photo's may differ by a few metres.
+ */
+function waterTint(o: StyleOptions) {
+  const color = o.da === "ecran" ? "#01141B" : o.dark ? "#06142A" : "#0E3550";
+  const k = o.dark ? 1 : 0.7;
+  const sea = (a: number) => ["match", ["get", "class"], "ocean", a * k, a * k * 0.6];
+  return {
+    id: "water-tint", type: "fill", source: "ofm", "source-layer": "water", minzoom: 5,
+    filter: ["all", ["!=", ["get", "brunnel"], "tunnel"], ["match", ["get", "class"], ["ocean", "lake", "river", "bay", "sea", "strait", "lagoon", "reservoir"], true, false]],
+    paint: {
+      "fill-color": color,
+      "fill-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0, 7, sea(0.42), 9, sea(0.55), 13, sea(0.55), 16, sea(0.4)],
+      "fill-antialias": true,
+    },
+  };
+}
+
 function satelliteLayers(o: StyleOptions) {
   return [
     { id: "background", type: "background", paint: { "background-color": o.da === "ecran" ? "#030607" : o.dark ? "#0C1526" : "#dfe7ec" } },
     // (with LINZ over it, Esri is only needed until LINZ's photos are there: it stops a little after they start)
     { id: "imagery", type: "raster", source: "imagery", ...(o.linzKey?.trim() ? { maxzoom: LINZ_FROM + 3 } : {}), paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } },
     ...(o.linzKey?.trim() ? [{ id: "imagery-linz", type: "raster", source: "imagery-linz", minzoom: LINZ_FROM, paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } }] : []),
+    waterTint(o),
     hillshade(LIGHT, o, true),
     // (screen look: the opening's black over the planet, and the island's lines on it, see logoVeilOpacity)
     ...(o.da === "ecran" ? [
