@@ -3,7 +3,7 @@
 // relief lit like by the moon, glacier lakes glowing turquoise; the light version stays for the Carnet.
 // "satellite": aerial imagery with the same relief and the place names on top.
 import type { SkySpecification, StyleSpecification } from "maplibre-gl";
-import { OFFLINE_MAP } from "../config";
+import { DEM_FORCE, OFFLINE_MAP } from "../config";
 import { demFor } from "./dem";
 
 export type BaseStyle = "explore" | "satellite";
@@ -384,7 +384,7 @@ function satelliteLayers(o: StyleOptions) {
 
 export function buildStyle(base: BaseStyle, opts: StyleOptions): StyleSpecification {
   if (OFFLINE_MAP) return offlineStyle(opts.land, opts.dark);
-  const dem = demFor({ linzKey: opts.linzKey, light: opts.light, fallback: opts.demFallback });
+  const dem = demFor({ linzKey: DEM_FORCE === "mapterhorn" ? null : opts.linzKey, light: opts.light, fallback: opts.demFallback });
   const linz = opts.linzKey?.trim();
   const p = opts.dark ? (opts.da === "ecran" ? ECRAN : DARK) : LIGHT;
   // The aerial view: Esri's world imagery, the planet seen from afar; with a LINZ key, LINZ's own aerial photos of New
