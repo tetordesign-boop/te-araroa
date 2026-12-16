@@ -362,6 +362,20 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "p-m-sat-splash", ctx: mobile(false), url: "?mock&splash=hold", plain: 16000 },
   { id: "p-m-sat-after", ctx: mobile(false), url: "?mock&splash", plain: 16000 },
   { id: "p-d-sat-splash", ctx: desktop(false), url: "?mock&splash=hold", plain: 16000 },
+  // 16 Dec: the LINZ key is set (in the site's settings): LINZ's aerial photos from zoom 7 over Esri, LINZ's relief
+  ...(() => {
+    const wheel = (n, x, y) => async (p) => { await p.mouse.move(x, y); for (let i = 0; i < Math.abs(n); i++) { await p.mouse.wheel(0, n > 0 ? -420 : 420); await p.waitForTimeout(350); } await p.waitForTimeout(9000); };
+    return [
+      { id: "k-place-cr", ctx: mobile(false), url: "#/lieu/s2", plain: 20000 },
+      { id: "k-place-wk", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000 },
+      { id: "k-zoom-cr", ctx: mobile(false), url: "", plain: 14000, act: wheel(7, 196, 300) },
+      { id: "k-d-zoom", ctx: desktop(false), url: "", plain: 14000, act: wheel(8, 900, 420) },
+      { id: "k-d-zoom-wk", engine: "webkit", ctx: desktop(false), url: "", plain: 14000, act: wheel(8, 900, 420) },
+      { id: "k-d-globe", ctx: desktop(false), url: "", plain: 14000, act: wheel(-6, 900, 420) },
+      { id: "k-flyover", ctx: mobile(false), url: "#/survol", plain: 24000 },
+      { id: "k-plan-place", ctx: mobile(false), url: "#/lieu/s2", pre: prefs({ base: "explore", contours: true, sun: false }), plain: 20000 },
+    ];
+  })(),
   { id: "z-splash", ctx: mobile(false), url: "?splash", plain: 12000, probe: "'intro gone: ' + !document.querySelector('.intro') + ' | ' + document.documentElement.dataset.da" },
   { id: "z-splash-hold-wk", engine: "webkit", ctx: mobile(false), url: "?splash=hold", plain: 9000 },
   { id: "z-first", ctx: mobile(false), url: "?intro", intro: true },
