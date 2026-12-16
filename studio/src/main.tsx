@@ -1,4 +1,8 @@
 import "@fontsource-variable/archivo/wdth.css";
+// the look of the site (Ma patte v3): the logo's italic, and Michroma for the small lines
+import "@fontsource-variable/archivo/wdth-italic.css";
+import "@fontsource/michroma/latin-400.css";
+import "@fontsource/michroma/latin-ext-400.css";
 // the faces of the mixed titles (Latin and Latin Extended only: French accents and Māori macrons)
 import "@fontsource/poppins/latin-600.css";
 import "@fontsource/poppins/latin-ext-600.css";

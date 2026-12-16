@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { arrivals, parseMix } from "../src/render/mix";
-import { DEFAULT_STYLE, upgradeStyle } from "../src/style";
+import { CLASSIC_TEXT, DEFAULT_STYLE, MIX_TEXT, normalizeStyle, trekDay, upgradeStyle } from "../src/style";
 
 const roles = (t: string) => parseMix(t).map((l) => l.map((w) => `${w.text}:${w.role}${w.under ? "_" : ""}`).join(" "));
 
@@ -35,16 +35,32 @@ describe("mixed type markup", () => {
 });
 
 describe("style upgrade", () => {
-  it("a v1 style without the text field gets the mixed look as next version, keeping accent and label", () => {
-    const v1 = { version: 3, note: "x", colors: { accent: "#00AAFF" }, label: { template: "J{jour}", show: true } };
-    const up = upgradeStyle(v1, 3)!;
-    expect(up.version).toBe(4);
-    expect(up.text.mode).toBe("mix");
-    expect(up.colors.accent).toBe("#00AAFF");
+  it("a phone that never had the site's look gets it as next version, keeping pace and label", () => {
+    const v2 = normalizeStyle({ ...MIX_TEXT, version: 4, note: "x", label: { template: "J{jour}", show: true }, pacing: { hookLen: 2, minCut: 1, maxCut: 3, beatsPerCut: 4 } });
+    const up = upgradeStyle([{ ...normalizeStyle({ version: 3 }), text: CLASSIC_TEXT.text }, v2])!;
+    expect(up.version).toBe(5);
+    expect(up.text.mode).toBe("ecran");
+    expect(up.caption.anim).toBe("fade");
     expect(up.label.template).toBe("J{jour}");
+    expect(up.pacing.beatsPerCut).toBe(4);
   });
-  it("nothing to do for a style that has it", () => {
-    expect(upgradeStyle(DEFAULT_STYLE, 1)).toBeNull();
+  it("nothing to do once it has been offered (even if Ewan went back to an older look)", () => {
+    expect(upgradeStyle([DEFAULT_STYLE, normalizeStyle({ ...MIX_TEXT, version: 2 })])).toBeNull();
+  });
+  it("the mode survives a round trip through a file", () => {
+    expect(normalizeStyle(JSON.parse(JSON.stringify(DEFAULT_STYLE))).text.mode).toBe("ecran");
+  });
+  it("day 1 is the departure, 17 December", () => {
+    expect(trekDay(new Date(2026, 11, 17, 9))).toBe(1);
+    expect(trekDay(new Date(2026, 11, 16, 9))).toBeUndefined();
+  });
+});
+
+import { cleanMarks } from "../src/render/ecran";
+describe("the site's look", () => {
+  it("the other looks' marks are dropped, the accent star kept", () => {
+    expect(cleanMarks("le col est / encore **LOIN** ~vraiment~ _là_")).toBe("le col est / encore LOIN vraiment là");
+    expect(cleanMarks("on attaque le *col*")).toBe("on attaque le *col*");
   });
 });
 

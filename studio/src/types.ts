@@ -67,7 +67,7 @@ export interface Segment {
 }
 
 export type TextKind = "hook" | "caption" | "label" | "end";
-export type TextAnim = "none" | "pop" | "rise" | "type" | "words" | "punch" | "build" | "slide";
+export type TextAnim = "none" | "pop" | "rise" | "type" | "words" | "punch" | "build" | "slide" | "tube" | "fade";
 
 export interface TextLayer {
   id: string;
@@ -120,7 +120,8 @@ export interface Style {
    * highlight**, ~handwriting~, _underlined_ words, "/" for a new line. classic: one face (Archivo), as in v1.
    */
   text: {
-    mode: "mix" | "classic";
+    /** ecran: the site's look (v3), titles like its logo and one plain cinematic subtitle; see render/ecran.ts */
+    mode: "ecran" | "mix" | "classic";
     align: "left" | "center";
     /** strength of the glow around coloured words, 0..1 */
     glow: number;

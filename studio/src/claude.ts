@@ -48,7 +48,7 @@ export async function shareFile(file: File, title: string): Promise<"shared" | "
 }
 
 const KINDS: TextKind[] = ["hook", "caption", "label", "end"];
-const ANIMS: TextAnim[] = ["none", "pop", "rise", "type", "words", "punch"];
+const ANIMS: TextAnim[] = ["none", "pop", "rise", "type", "words", "punch", "build", "slide", "tube", "fade"];
 const TRANS: Transition[] = ["cut", "flash", "punch", "whip"];
 const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 
