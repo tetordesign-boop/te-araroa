@@ -3,7 +3,7 @@
 // relief lit like by the moon, glacier lakes glowing turquoise; the light version stays for the Carnet.
 // "satellite": aerial imagery with the same relief and the place names on top.
 import type { SkySpecification, StyleSpecification } from "maplibre-gl";
-import { DEM_FORCE, OFFLINE_MAP } from "../config";
+import { DEM_FORCE, LINZ_FROM_FORCE, OFFLINE_MAP } from "../config";
 import { demFor } from "./dem";
 
 export type BaseStyle = "explore" | "satellite";
@@ -31,7 +31,7 @@ export const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.p
 export const FONT = { regular: ["Noto Sans Regular"], bold: ["Noto Sans Bold"], italic: ["Noto Sans Italic"] };
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 /** from which zoom LINZ's aerial photos of New Zealand are drawn (the whole South Island fills a phone near 5.5) */
-const LINZ_FROM = 7;
+const LINZ_FROM = LINZ_FROM_FORCE ?? 7;
 const ESRI_ATTR = '<a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics';
 const TA_ATTR = 'Tracé <a href="https://www.teararoa.org.nz/trail-maps/" target="_blank" rel="noopener">Te Araroa Trust</a> CC BY 4.0';
 const OSM_ATTR = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
@@ -351,7 +351,7 @@ function islandLayers(logo: boolean, satellite = false) {
  * turquoise), and a little lighter up close, where the drawn coast and the photo's may differ by a few metres.
  */
 function waterTint(o: StyleOptions) {
-  const color = o.da === "ecran" ? "#01141B" : o.dark ? "#06142A" : "#0E3550";
+  const color = o.da === "ecran" ? "#02202D" : o.dark ? "#061A33" : "#0E3550";
   const k = o.dark ? 1 : 0.7;
   const sea = (a: number) => ["match", ["get", "class"], "ocean", a * k, a * k * 0.6];
   return {
@@ -359,7 +359,7 @@ function waterTint(o: StyleOptions) {
     filter: ["all", ["!=", ["get", "brunnel"], "tunnel"], ["match", ["get", "class"], ["ocean", "lake", "river", "bay", "sea", "strait", "lagoon", "reservoir"], true, false]],
     paint: {
       "fill-color": color,
-      "fill-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0, 7, sea(0.42), 9, sea(0.55), 13, sea(0.55), 16, sea(0.4)],
+      "fill-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0, 7, sea(0.45), 9, sea(0.62), 11, sea(0.65), 13, sea(0.55), 16, sea(0.4)],
       "fill-antialias": true,
     },
   };

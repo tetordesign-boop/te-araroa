@@ -465,6 +465,19 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
       { id: "v2-wk-nohs", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["hillshade", "water-tint"]), probe: "window.__qa" },
     ];
   })(),
+  // the open sea on the aerial view: LINZ's photos from zoom 7 (as now) or 10, near and off the coast
+  ...(() => {
+    const at = (c) => (p) => camera(p, { pitch: 0, bearing: 0, ...c });
+    const sat = prefs({ base: "satellite", contours: true, sun: false });
+    return [
+      { id: "x2-bight-8-from7", ctx: mobile(false), url: "", pre: sat, act: at({ center: [172.6, -43.9], zoom: 8.2 }) },
+      { id: "x2-bight-8-from10", ctx: mobile(false), url: "?linzfrom=10", pre: sat, act: at({ center: [172.6, -43.9], zoom: 8.2 }) },
+      { id: "x2-kaikoura-10.5-from10", ctx: mobile(false), url: "?linzfrom=10", pre: sat, act: at({ center: [173.75, -42.45], zoom: 10.5 }) },
+      { id: "x2-kaikoura-12-from10", ctx: mobile(false), url: "?linzfrom=10", pre: sat, act: at({ center: [173.71, -42.43], zoom: 12 }) },
+      { id: "x2-sounds-9.5-from7", ctx: mobile(false), url: "", pre: sat, act: at({ center: [174.1, -41.15], zoom: 9.5 }) },
+      { id: "x2-sounds-9.5-from10", ctx: mobile(false), url: "?linzfrom=10", pre: sat, act: at({ center: [174.1, -41.15], zoom: 9.5 }) },
+    ];
+  })(),
   { id: "z-splash", ctx: mobile(false), url: "?splash", plain: 12000, probe: "'intro gone: ' + !document.querySelector('.intro') + ' | ' + document.documentElement.dataset.da" },
   { id: "z-splash-hold-wk", engine: "webkit", ctx: mobile(false), url: "?splash=hold", plain: 9000 },
   { id: "z-first", ctx: mobile(false), url: "?intro", intro: true },

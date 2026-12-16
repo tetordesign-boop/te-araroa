@@ -22,3 +22,5 @@ export const MOCK = import.meta.env.DEV && qs.has("mock");
 export const OFFLINE_MAP = import.meta.env.DEV && qs.has("offline-map");
 /** Dev helper: `?dem=mapterhorn` draws the relief from Mapterhorn even with a LINZ key (to compare the two). */
 export const DEM_FORCE: string | null = import.meta.env.DEV ? qs.get("dem") : null;
+/** Dev helper: `?linzfrom=10` starts LINZ's aerial photos at another zoom (to compare). */
+export const LINZ_FROM_FORCE: number | null = import.meta.env.DEV && qs.has("linzfrom") ? Number(qs.get("linzfrom")) : null;
