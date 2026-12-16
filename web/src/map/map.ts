@@ -7,7 +7,7 @@ import type { Day, Media } from "../types";
 import { installIcons } from "./icons";
 import { fold, GROUP_OF, GROUPS, KIND_COLOR, PRIORITY, type Poi, type PoiGroup, type PoiKind } from "./pois";
 import { flyAlong } from "./replay";
-import { buildStyle, FONT, islandCoastOpacity, islandLineOpacity, logoVeilOpacity, OFFLINE_FONT, shadeColors, sky, SKY_DAY, SKY_ECRAN, SKY_NIGHT, sunLight, type BaseStyle } from "./style";
+import { buildStyle, FONT, islandCoastOpacity, islandLineOpacity, logoVeilOpacity, OFFLINE_FONT, openingLayers, shadeColors, sky, SKY_DAY, SKY_ECRAN, SKY_NIGHT, sunLight, type BaseStyle } from "./style";
 import { skyFor, sunPosition } from "./sun";
 
 export const ORANGE = "#FF6B12";
@@ -356,18 +356,20 @@ export class TrailMap {
     const was = this.logoLines;
     this.logoLines = on;
     const m = this.map;
-    if (!m.getLayer("island-lines")) return;
     const sat = this.base === "satellite";
-    // Layers that end up invisible are switched off once faded, not left at opacity 0: Safari (WebKit) draws nothing
-    // at all of the 3D map while the opening's black veil is in the style, even transparent (seen 16 Dec 2026).
-    const hideable = [...(m.getLayer("logo-veil") ? ["logo-veil"] : []), ...(sat ? ["island-lines", "island-coast"] : [])];
     clearTimeout(this.logoTimer);
-    if (on) for (const id of hideable) m.setLayoutProperty(id, "visibility", "visible");
-    m.setPaintProperty("island-lines", "line-opacity", islandLineOpacity(on, sat));
-    m.setPaintProperty("island-coast", "line-opacity", islandCoastOpacity(on, sat));
+    // on the aerial view the opening's layers exist only while it plays (see style.ts, openingLayers)
+    if (on && sat && this.da === "ecran" && !m.getLayer("logo-veil")) {
+      const before = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
+      for (const l of openingLayers(false)) m.addLayer(l as maplibregl.LayerSpecification, before); // (then faded in below)
+    }
+    if (m.getLayer("island-lines")) {
+      m.setPaintProperty("island-lines", "line-opacity", islandLineOpacity(on, sat));
+      m.setPaintProperty("island-coast", "line-opacity", islandCoastOpacity(on, sat));
+    }
     if (m.getLayer("logo-veil")) m.setPaintProperty("logo-veil", "background-opacity", logoVeilOpacity(on));
-    if (!on) {
-      const off = () => { if (this.logoLines) return; for (const id of hideable) if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "none"); };
+    if (!on && sat) {
+      const off = () => { if (this.logoLines) return; for (const id of ["logo-veil", "island-lines", "island-coast"]) if (m.getLayer(id)) m.removeLayer(id); };
       if (was) this.logoTimer = window.setTimeout(off, 1800); else off();
     }
   }
