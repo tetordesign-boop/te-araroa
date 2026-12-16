@@ -7,7 +7,8 @@ import { db, deleteFile, deleteProject, errText, loadFile, loadProjects, loadSty
 import { probeRush } from "./media/probe";
 import { readMusic } from "./media/music";
 import { CLASSIC_TEXT, DEFAULT_STYLE, normalizeStyle, trekDay, upgradeStyle } from "./style";
-import type { Edit, Music, Project, Rush, Style } from "./types";
+import type { Edit, Music, Project, Rush, RushRole, Style } from "./types";
+import { needsVoice } from "./brain/derush";
 
 export const projects = signal<Project[]>([]);
 export const styles = signal<Style[]>([DEFAULT_STYLE]);
@@ -147,6 +148,54 @@ export async function addRushes(id: string, files: File[]) {
   }
   if (onlyHeld) say("Le téléphone n'a pas voulu garder les rushs : monte et exporte avant de fermer l'app", 8000);
   if (errors.length) say(errors.join(" · "), 9000);
+}
+
+/** What a rush is for (parole / B-roll), as Ewan says; undefined gives the choice back to the brain. */
+export function setRole(id: string, rushId: string, role: RushRole | undefined) {
+  update(id, (p) => {
+    const r = p.rushes.find((x) => x.id === rushId);
+    if (!r) return;
+    if (role) r.roleSet = role; else delete r.roleSet;
+    p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts });
+  });
+}
+
+/** A phrase of the derush taken out, or put back. */
+export function togglePhrase(id: string, key: string) {
+  update(id, (p) => {
+    const d = new Set(p.dropped ?? []);
+    if (d.has(key)) d.delete(key); else d.add(key);
+    p.dropped = [...d];
+    p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts });
+  });
+}
+
+/** The rushs measured before the speech was looked for: measured again from their copy on the phone. */
+export async function findSpeech(id: string) {
+  const p0 = projects.value.find((x) => x.id === id);
+  if (!p0) return;
+  const todo = p0.rushes.filter(needsVoice);
+  const found = new Map<string, Rush["analysis"]>();
+  try {
+    for (let i = 0; i < todo.length; i++) {
+      const r = todo[i];
+      busy.value = { label: `Rush ${i + 1}/${todo.length} : je cherche la parole`, progress: i / todo.length };
+      try {
+        const info = await probeRush(await loadFile(r.fileKey), r.name, r.shotAt, (x) => { busy.value = { label: `Rush ${i + 1}/${todo.length} : je cherche la parole`, progress: (i + x) / todo.length }; });
+        found.set(r.id, info.analysis);
+      } catch (e) {
+        say(`${r.name} : ${errText(e, "illisible")}`, 6000);
+      }
+    }
+  } finally {
+    busy.value = null;
+  }
+  update(id, (p) => {
+    for (const r of p.rushes) if (found.has(r.id)) r.analysis = found.get(r.id);
+    p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts });
+  });
+  const talk = projects.value.find((x) => x.id === id)?.edit.voice?.length;
+  say(talk ? "Parole trouvée : montage refait autour de tes mots" : "Pas de parole trouvée dans ces rushs");
 }
 
 export async function removeRush(id: string, rushId: string) {

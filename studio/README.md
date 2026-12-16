@@ -19,6 +19,15 @@ WebAssembly prend le relais si le navigateur n'en a pas). Rien n'est envoyé nul
 - `beats.ts` trouve le tempo d'un morceau : énergie par bandes, autocorrélation, puis ajustement fin de la grille.
   Le départ du morceau est placé sur sa partie la plus forte, calé sur une mesure.
 
+## Le dérush (`src/brain/derush.ts`, `src/media/voice.ts`)
+
+Quand Ewan parle dans certains rushs, sa voix porte l'histoire et les autres rushs deviennent du B-roll par-dessus.
+
+- **Parole ou B-roll.** `voice.ts` écoute chaque rush sur le téléphone, sans transcription, et donne une note par dixième de seconde. Une voix proche du micro est nettement au-dessus du bruit de fond du rush, elle met une bonne part de son énergie entre 250 et 3 500 Hz (le vent et les pas en mettent peu), et elle varie au rythme des syllabes, alors qu'une rivière ou un réchaud restent réguliers. Un rush où Ewan parle pendant au moins un quart du temps est « Parole » ; sinon c'est du « B-roll ». Ewan peut corriger rush par rush, dans l'onglet Rushs.
+- **Les phrases.** Les blancs, les respirations et les hésitations entre les phrases sautent ; une pause de moins d'une demi-seconde ne coupe pas une phrase. Les phrases s'enchaînent dans l'ordre où elles ont été dites, jusqu'à 3 minutes. Ewan peut retirer une phrase (une prise ratée, une répétition) ou la remettre.
+- **L'image.** La voix est la bande-son (`Edit.voice`), et les plans ne sont que l'image. On voit d'abord Ewan face caméra : ses premiers mots font le hook. Ensuite, un B-roll couvre chaque coupe entre deux phrases (un peu avant, plus après), et il n'y a jamais plus de 4,5 s de visage sans plan de coupe. Chaque B-roll est le meilleur moment encore libre, jamais deux fois de suite le même rush. Sans B-roll, une phrase sur deux est un peu plus serrée, pour que la coupe se lise comme une coupe. Une musique reste basse sous la voix.
+- Les rushs ajoutés avant le dérush peuvent être réécoutés depuis leur copie sur le téléphone (« Chercher la parole »).
+
 ## Ma patte (`src/style.ts`)
 
 Le style commun à toutes les vidéos est versionné, et l'historique permet de revenir en arrière. Depuis la v3 de

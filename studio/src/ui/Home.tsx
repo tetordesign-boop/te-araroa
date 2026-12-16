@@ -1,7 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
 import { storageInfo } from "../db";
 import { editLength } from "../brain/montage";
-import { go, newProject, projects, removeProject, style } from "../store";
+import { addRushes, go, newProject, projects, removeProject, style } from "../store";
+import { videosOnly } from "./ProjectView";
 import { fmt, Icon, Mark } from "./bits";
 
 export function Home() {
@@ -9,9 +10,18 @@ export function Home() {
   const [space, setSpace] = useState<{ used: number; quota: number } | null>(null);
   useEffect(() => { void storageInfo().then(setSpace); }, [list.length]);
   const s = style.value;
+  const [dropping, setDropping] = useState(false);
+  // rushs dropped here (from a computer): a new montage with them
+  const drop = (files: File[]) => {
+    const v = videosOnly(files);
+    if (!v.length) return;
+    const p = newProject();
+    go({ name: "project", id: p.id });
+    void addRushes(p.id, v);
+  };
 
   return (
-    <div class="home">
+    <div class={`home${dropping ? " is-dropping" : ""}`} onDragOver={(e) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); setDropping(true); } }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDropping(false); }} onDrop={(e) => { e.preventDefault(); setDropping(false); drop([...(e.dataTransfer?.files ?? [])]); }}>
       <header class="home__head">
         <div class="brand"><Mark size={22} /><span>Rushs</span></div>
         <p class="home__tag">Tes rushs du sentier, montés en shorts. Tout reste sur ton téléphone.</p>

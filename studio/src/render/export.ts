@@ -6,6 +6,7 @@ import { decodeAudio } from "../media/music";
 import { mediabunny, openInput } from "../media/probe";
 import { loadFile } from "../db";
 import { editLength, timeline } from "../brain/montage";
+import { voiceTimeline } from "../brain/derush";
 import type { Project, Style } from "../types";
 import { drawPicture, drawTexts, fontsReady, OUT_H, OUT_W } from "./draw";
 
@@ -63,7 +64,11 @@ export async function mixSound(project: Project, signal?: AbortSignal): Promise<
     bus.gain.value = project.edit.clipVolume;
     bus.connect(ctx.destination);
     const byRush = new Map(project.rushes.map((r) => [r.id, r]));
-    for (const { seg, start, end } of timeline(project.edit)) {
+    // the derushed words when there are any (the shots on screen are then silent), else each shot's own sound
+    const pieces = project.edit.voice?.length
+      ? voiceTimeline(project.edit).map(({ clip, start, end }) => ({ seg: { rushId: clip.rushId, in: clip.in, out: clip.out }, start, end }))
+      : timeline(project.edit);
+    for (const { seg, start, end } of pieces) {
       if (signal?.aborted) throw new ExportCanceled();
       const rush = byRush.get(seg.rushId);
       if (!rush?.hasAudio) continue;

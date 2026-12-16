@@ -2,7 +2,7 @@
 // thumbnails) and the style travel as a small JSON file that Ewan shares in our conversation. What Claude sends
 // back (a reworked montage, a new version of the style) is checked here before it touches anything.
 
-import type { Edit, Project, Segment, Style, TextAnim, TextKind, TextLayer, Transition } from "./types";
+import type { Edit, Project, Segment, Style, TextAnim, TextKind, TextLayer, Transition, VoiceClip } from "./types";
 import { normalizeStyle } from "./style";
 import { uid } from "./brain/montage";
 
@@ -96,7 +96,19 @@ export function sanitizeEdit(raw: unknown, project: Project): Edit {
       anim: ANIMS.includes(o.anim as TextAnim) ? (o.anim as TextAnim) : "none",
     });
   }
-  return { segments: segs, texts, clipVolume: num(r.clipVolume, 0, 1, project.edit.clipVolume), musicVolume: num(r.musicVolume, 0, 1, project.edit.musicVolume) };
+  // the derushed words, if the file has them: kept only if they add up to the picture's length
+  const voice: VoiceClip[] = [];
+  for (const v of Array.isArray(r.voice) ? r.voice : []) {
+    if (!v || typeof v !== "object") continue;
+    const o = v as Record<string, unknown>;
+    const rush = rushes.get(String(o.rushId));
+    if (!rush) continue;
+    const a = num(o.in, 0, rush.duration - 0.1, 0);
+    voice.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), rushId: rush.id, in: a, out: num(o.out, a + 0.1, rush.duration, Math.min(rush.duration, a + 1)) });
+  }
+  const said = voice.reduce((s, x) => s + (x.out - x.in), 0);
+  const withVoice = voice.length && Math.abs(said - length) < 0.05 ? { voice } : {};
+  return { segments: segs, ...withVoice, texts, clipVolume: num(r.clipVolume, 0, 1, project.edit.clipVolume), musicVolume: num(r.musicVolume, 0, 1, project.edit.musicVolume) };
 }
 
 export type Imported = { type: "style"; style: Style; note: string } | { type: "edit"; edit: Edit; note: string };

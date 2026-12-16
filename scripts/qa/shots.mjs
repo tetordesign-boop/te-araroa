@@ -248,15 +248,16 @@ const probe = async (p, s) => {
 };
 
 
-const studioExport = (id) => async (p) => {
+const studioExport = (id, files = ["rush-a.mp4", "rush-b.mp4"]) => async (p) => {
     p.on("dialog", (d) => d.accept());
     await p.getByRole("button", { name: "Nouveau montage" }).click();
     const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname;
-    await p.locator(".stage__empty input[type=file]").setInputFiles([fx("rush-a.mp4"), fx("rush-b.mp4")]);
+    await p.locator(".stage__empty input[type=file]").setInputFiles(files.map(fx));
     // (a failed import says why in the toast)
     const seg = await p.waitForSelector(".strip__seg", { timeout: 120000 }).catch(() => null);
     if (!seg) { console.log(`  ${id} SAYS import failed: ${await p.locator(".toast").allInnerTexts().then((l) => l.join(" | ")).catch(() => "?")} | ${await p.locator(".busy").innerText().catch(() => "")}`); return; }
     await p.waitForSelector(".busy", { state: "detached", timeout: 120000 });
+    console.log(`  ${id} SAYS montage: ${await p.locator(".panel .muted.small").first().innerText().catch(() => "?")}`);
     await p.getByRole("button", { name: "Exporter" }).click();
     await p.getByText("C'est prêt").or(p.getByText("L'export n'a pas marché")).waitFor({ timeout: 300000 });
     await p.waitForTimeout(800);
@@ -336,6 +337,9 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "r-studio-style", ctx: mobile(true), url: "studio/#style", plain: 5000, act: async (p) => { console.log("  r-studio-style SAYS", await p.locator(".bar-top__title").innerText().catch(() => "no title"), "|", await p.locator(".history li").allInnerTexts().then((l) => l.join(" ; ")).catch(() => "")); } },
   { id: "r-studio-export", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-export") },
   { id: "r-studio-export-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-export-wk") },
+  // a rush where someone speaks and a B-roll: the derush (the words as the sound, B-roll over them)
+  { id: "r-studio-talk", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-talk", ["rush-talk.mp4", "rush-broll.mp4"]) },
+  { id: "r-studio-talk-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-talk-wk", ["rush-talk.mp4", "rush-broll.mp4"]) },
   // the map's loading settings (December 2026): the card, the light map, the relief up close, the diagnostic panel
   { id: "q-m-modes", ctx: mobile(false), url: "?mock", act: seq(ui("u.modesOpen.value = true"), wait(900)), noSettle: true },
   { id: "q-m-modes-light", ctx: mobile(false), url: "?mock", pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "light" }), act: seq(ui("u.modesOpen.value = true"), wait(900)), noSettle: true },

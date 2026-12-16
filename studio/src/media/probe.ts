@@ -3,6 +3,7 @@
 
 import type { Analysis, Rush } from "../types";
 import { uid } from "../brain/montage";
+import { VoiceMeter, VSTEP } from "./voice";
 
 export const STEP = 0.5;
 
@@ -76,15 +77,23 @@ export async function probeRush(file: Blob, name: string, shotAt: number, onProg
 
     // the sound: loudness every STEP seconds
     const loud: number[] = new Array(times.length).fill(0);
+    let voice: number[] | undefined;
     if (hasAudio && audio) {
       try {
         const asink = new mb.AudioBufferSink(audio);
         const sums = new Float64Array(times.length);
         const counts = new Float64Array(times.length);
+        let meter: VoiceMeter | null = null;
+        let mono = new Float32Array(0);
         for await (const { buffer, timestamp } of asink.buffers(0, duration)) {
           const sr = buffer.sampleRate;
           const ch = buffer.getChannelData(0);
           const ch2 = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : ch;
+          // (where someone speaks: every sample, both channels together)
+          meter ??= new VoiceMeter(sr);
+          if (mono.length < ch.length) mono = new Float32Array(ch.length);
+          for (let k = 0; k < ch.length; k++) mono[k] = 0.5 * (ch[k] + ch2[k]);
+          meter.push(mono.subarray(0, ch.length), timestamp);
           for (let k = 0; k < ch.length; k += 4) {
             const slot = Math.floor((timestamp + k / sr) / STEP);
             if (slot < 0 || slot >= sums.length) continue;
@@ -94,12 +103,13 @@ export async function probeRush(file: Blob, name: string, shotAt: number, onProg
           }
         }
         for (let s = 0; s < loud.length; s++) loud[s] = counts[s] ? Math.sqrt(sums[s] / counts[s]) : 0;
+        voice = meter?.result(duration);
       } catch {
         /* a rush whose sound can't be read still has its picture */
       }
     }
     onProgress?.(1);
-    const analysis: Analysis = { step: STEP, motion: round(motion), sharp: round(sharp), bright: round(bright), loud: round(loud) };
+    const analysis: Analysis = { step: STEP, motion: round(motion), sharp: round(sharp), bright: round(bright), loud: round(loud), ...(voice ? { vstep: VSTEP, voice } : { vstep: VSTEP, voice: [] }) };
     return { id: uid(), name, size: file.size, shotAt, duration, width, height, hasAudio, thumbs, analysis };
   } finally {
     input.dispose();
