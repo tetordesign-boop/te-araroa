@@ -317,6 +317,7 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   // device (H.264 + AAC through WebCodecs, the AAC encoder's WebAssembly worker under the page's security policy)
   // (no probes here: the editor's security policy forbids the eval they use; what it says is read with locators)
   { id: "r-studio-home", ctx: mobile(true), url: "studio/", plain: 4000, act: async (p) => { console.log("  r-studio-home SAYS", await p.locator(".brand").innerText().catch(() => "no brand")); } },
+  { id: "r-studio-style", ctx: mobile(true), url: "studio/#style", plain: 5000, act: async (p) => { console.log("  r-studio-style SAYS", await p.locator(".bar-top__title").innerText().catch(() => "no title"), "|", await p.locator(".history li").allInnerTexts().then((l) => l.join(" ; ")).catch(() => "")); } },
   { id: "r-studio-export", ctx: mobile(true), url: "studio/", plain: 3000, act: async (p) => {
     p.on("dialog", (d) => d.accept());
     await p.getByRole("button", { name: "Nouveau montage" }).click();
@@ -463,6 +464,13 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
       { id: "v2-wk-plan", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", pre: prefs({ base: "explore", contours: true, sun: false }), plain: 25000, act: diag, probe: "window.__qa" },
       { id: "v2-wk-noveil", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["logo-veil", "island-lines", "island-coast"]), probe: "window.__qa" },
       // (after the fix: the opening's layers switched off once faded, and absent from the start on a deep link)
+      // (what brings the 3D map back in WebKit: a resize, repaints alone, a small change to the style, more time)
+      { id: "v6-wk-resize", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 24000, act: async (p) => { await p.evaluate(() => window.__tm.map.resize()); await p.waitForTimeout(8000); } },
+      { id: "v6-wk-repaint", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 24000, act: async (p) => { await p.evaluate(() => { const m = window.__tm.map; let n = 0; const t = setInterval(() => { m.triggerRepaint(); if (++n > 40) clearInterval(t); }, 150); }); await p.waitForTimeout(8000); } },
+      { id: "v6-wk-nudge", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 24000, act: async (p) => { await p.evaluate(() => { const m = window.__tm.map; const v = m.getPaintProperty("hillshade", "hillshade-exaggeration"); m.setPaintProperty("hillshade", "hillshade-exaggeration", (typeof v === "number" ? v : 0.3) + 0.001); }); await p.waitForTimeout(8000); } },
+      { id: "v6-wk-long", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 60000 },
+      { id: "v6-wk-terrain-again", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 24000, act: async (p) => { await p.evaluate(() => { const m = window.__tm.map; const t = m.getTerrain(); m.setTerrain(null); m.setTerrain(t); }); await p.waitForTimeout(8000); } },
+      { id: "v6-wk-sky", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 24000, act: async (p) => { await p.evaluate(() => { const m = window.__tm.map; m.setSky({ "sky-color": "#040A17", "horizon-color": "#1B3560", "fog-color": "#0C1829" }); }); await p.waitForTimeout(8000); } },
       { id: "v5-wk-place", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 25000, act: diag, probe: "window.__qa" },
       { id: "v5-wk-splash-place", engine: "webkit", ctx: mobile(false), url: "?splash", plain: 14000, act: async (p) => { await p.evaluate(() => { location.hash = "#/lieu/s2"; }); await p.waitForTimeout(16000); }, probe: "window.__tm.map.getStyle().layers.filter((l) => ['logo-veil','island-lines','island-coast'].includes(l.id)).map((l) => l.id).join(' ') || 'opening layers gone'" },
       { id: "v5-wk-3d-home", engine: "webkit", ctx: mobile(false), url: "", pre: prefs({ base: "satellite", contours: true, sun: false, terrain: true }), plain: 16000, act: async (p) => { await p.evaluate(() => { window.__tm.claimCamera(); window.__tm.map.jumpTo({ center: [171.6, -42.95], zoom: 12, pitch: 65, bearing: 20 }); }); await p.waitForTimeout(12000); } },
