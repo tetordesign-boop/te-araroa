@@ -334,6 +334,8 @@ function islandLayers(logo: boolean, satellite = false) {
   return [
     {
       id: "island-lines", type: "line", source: "island", maxzoom: 6.9, filter: ["has", "k"],
+      // (on the aerial view, only during the opening: see map.ts, setLogoLines)
+      layout: { visibility: satellite && !logo ? "none" : "visible" },
       paint: {
         "line-color": ["interpolate", ["linear"], ["get", "k"], 0, "#5BFF8A", 0.45, "#22EFC8", 1, "#2AA8FF"],
         "line-width": z([[4, 1.2], [5.5, 1.9], [7, 2.6]]), "line-opacity": islandLineOpacity(logo, satellite),
@@ -342,7 +344,7 @@ function islandLayers(logo: boolean, satellite = false) {
     },
     {
       id: "island-coast", type: "line", source: "island", maxzoom: 8.4, filter: ["has", "coast"],
-      layout: { "line-join": "round" },
+      layout: { "line-join": "round", visibility: satellite && !logo ? "none" : "visible" },
       paint: { "line-color": "#3CF5D2", "line-width": z([[4, 1.3], [7, 1.8]]), "line-opacity": islandCoastOpacity(logo, satellite), "line-opacity-transition": { duration: 1200, delay: 0 }, "line-blur": 0.4 },
     },
   ];
@@ -380,7 +382,7 @@ function satelliteLayers(o: StyleOptions) {
     hillshade(LIGHT, o, true),
     // (screen look: the opening's black over the planet, and the island's lines on it, see logoVeilOpacity)
     ...(o.da === "ecran" ? [
-      { id: "logo-veil", type: "background", paint: { "background-color": "#030607", "background-opacity": logoVeilOpacity(!!o.logo), "background-opacity-transition": { duration: 1600, delay: 0 } } },
+      { id: "logo-veil", type: "background", layout: { visibility: o.logo ? "visible" : "none" }, paint: { "background-color": "#030607", "background-opacity": logoVeilOpacity(!!o.logo), "background-opacity-transition": { duration: 1600, delay: 0 } } },
       ...islandLayers(!!o.logo, true),
     ] : []),
     ...labelLayers(o.dark ? DARK : LIGHT, true),

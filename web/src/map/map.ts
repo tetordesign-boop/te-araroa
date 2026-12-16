@@ -353,14 +353,25 @@ export class TrailMap {
    */
   private logoLines = false;
   private setLogoLines(on: boolean) {
+    const was = this.logoLines;
     this.logoLines = on;
     const m = this.map;
     if (!m.getLayer("island-lines")) return;
     const sat = this.base === "satellite";
+    // Layers that end up invisible are switched off once faded, not left at opacity 0: Safari (WebKit) draws nothing
+    // at all of the 3D map while the opening's black veil is in the style, even transparent (seen 16 Dec 2026).
+    const hideable = [...(m.getLayer("logo-veil") ? ["logo-veil"] : []), ...(sat ? ["island-lines", "island-coast"] : [])];
+    clearTimeout(this.logoTimer);
+    if (on) for (const id of hideable) m.setLayoutProperty(id, "visibility", "visible");
     m.setPaintProperty("island-lines", "line-opacity", islandLineOpacity(on, sat));
     m.setPaintProperty("island-coast", "line-opacity", islandCoastOpacity(on, sat));
     if (m.getLayer("logo-veil")) m.setPaintProperty("logo-veil", "background-opacity", logoVeilOpacity(on));
+    if (!on) {
+      const off = () => { if (this.logoLines) return; for (const id of hideable) if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "none"); };
+      if (was) this.logoTimer = window.setTimeout(off, 1800); else off();
+    }
   }
+  private logoTimer = 0;
 
   /** the site's look changed: the whole map is drawn again in it */
   setDa(v: "classique" | "ecran") {
