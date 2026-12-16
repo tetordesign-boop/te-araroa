@@ -1,5 +1,3 @@
-v7-wk-place
-v7-wk-splash
-k2-
-x3-kaikoura-12
-x3-havelock
+r-studio
+k-place
+load2-
