@@ -37,7 +37,8 @@ function tx<T>(store: StoreName, mode: IDBTransactionMode, run: (s: IDBObjectSto
     const r = run(s);
     if (r) r.onsuccess = () => { result = r.result; };
     t.oncomplete = () => resolve(result);
-    t.onerror = () => reject(t.error);
+    // (Safari can report an error with nothing in it: a message all the same)
+    t.onerror = () => reject(t.error ?? (r as IDBRequest | undefined)?.error ?? new Error("La base du téléphone a refusé l'écriture"));
     t.onabort = () => reject(t.error ?? new Error("Écriture annulée (plus de place sur le téléphone ?)"));
   }));
 }
@@ -55,24 +56,81 @@ export const db = {
  * The browser's file area (OPFS) first: the file is streamed in, never held whole in memory (a 4K rush can weigh
  * gigabytes). The database as a fallback.
  */
-export async function saveFile(key: string, file: Blob): Promise<void> {
+export async function saveFile(key: string, file: Blob): Promise<Where> {
   const dir = await opfs();
   if (dir) {
-    try {
-      const h = await dir.getFileHandle(key, { create: true });
-      const w = await (h as FileSystemFileHandle & { createWritable?: () => Promise<FileSystemWritableFileStream> }).createWritable?.();
-      if (w) {
-        await file.stream().pipeTo(w as unknown as WritableStream<Uint8Array>);
-        await db.put("meta", `where:${key}`, "opfs");
-        return;
-      }
-    } catch (e) {
-      await dir.removeEntry(key).catch(() => {});
-      if (isQuota(e)) throw new Error("Plus assez de place sur le téléphone pour ce rush");
+    // the file area: written from the page (Chrome), else by a small worker (Safari)
+    if ((await opfsFromPage(dir, key, file)) || (await opfsFromWorker(key, file))) {
+      await db.put("meta", `where:${key}`, "opfs");
+      return "opfs";
     }
   }
-  await db.put("files", key, file);
-  await db.put("meta", `where:${key}`, "idb");
+  // the database
+  try {
+    await db.put("files", key, file);
+    await db.put("meta", `where:${key}`, "idb");
+    return "idb";
+  } catch (e) {
+    if (isQuota(e)) throw new Error("Plus assez de place sur le téléphone pour ce rush");
+  }
+  // nothing on the phone would take it: kept while the app stays open, rather than not at all
+  memory.set(key, file);
+  await db.put("meta", `where:${key}`, "mem").catch(() => {});
+  return "mem";
+}
+export type Where = "opfs" | "idb" | "mem";
+const memory = new Map<string, Blob>();
+
+const QUOTA = "Plus assez de place sur le téléphone pour ce rush";
+
+function within<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("timeout")), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
+
+async function opfsFromPage(dir: FileSystemDirectoryHandle, key: string, file: Blob): Promise<boolean> {
+  let h: FileSystemFileHandle;
+  try { h = await dir.getFileHandle(key, { create: true }); } catch { return false; }
+  const create = (h as FileSystemFileHandle & { createWritable?: () => Promise<FileSystemWritableFileStream> }).createWritable;
+  if (typeof create !== "function") return false;
+  let w: FileSystemWritableFileStream | null = null;
+  try {
+    w = await within(create.call(h), 10_000);
+    const CH = 8 << 20;
+    for (let at = 0; at < file.size; at += CH) await within(w.write(new Uint8Array(await file.slice(at, at + CH).arrayBuffer())), 60_000);
+    await within(w.close(), 60_000);
+    // (all of it: a short file would only fail later, in the middle of a montage)
+    if ((await h.getFile()).size !== file.size) throw new Error("short");
+    return true;
+  } catch (e) {
+    try { await w?.abort(); } catch { /* closed */ }
+    await dir.removeEntry(key).catch(() => {});
+    if (isQuota(e)) throw new Error(QUOTA);
+    return false;
+  }
+}
+
+async function opfsFromWorker(key: string, file: Blob): Promise<boolean> {
+  let worker: Worker;
+  try { worker = new Worker(new URL("./opfs-worker.ts", import.meta.url), { type: "module" }); } catch { return false; }
+  try {
+    const r = await within(new Promise<{ ok: boolean; size?: number; quota?: boolean }>((resolve) => {
+      worker.onmessage = (e) => resolve(e.data);
+      worker.onerror = () => resolve({ ok: false });
+      worker.postMessage({ key, file });
+    }), 15 * 60_000);
+    if (r.quota) throw new Error(QUOTA);
+    if (r.ok && r.size === file.size) return true;
+  } catch (e) {
+    if ((e as Error)?.message === QUOTA) throw e;
+  } finally {
+    worker.terminate();
+  }
+  const dir = await opfs();
+  await dir?.removeEntry(key).catch(() => {});
+  return false;
 }
 
 export async function loadFile(key: string): Promise<Blob> {
@@ -83,14 +141,17 @@ export async function loadFile(key: string): Promise<Blob> {
       try { return await (await dir.getFileHandle(key)).getFile(); } catch { /* below */ }
     }
   }
-  const b = await db.get<Blob>("files", key);
-  if (!b) throw new Error("Ce fichier n'est plus sur le téléphone");
+  const kept = memory.get(key);
+  if (kept) return kept;
+  const b = await db.get<Blob>("files", key).catch(() => undefined);
+  if (!b) throw new Error(where === "mem" ? "Ce rush n'était gardé que le temps d'ouvrir l'app : ajoute-le à nouveau" : "Ce fichier n'est plus sur le téléphone");
   return b;
 }
 
 export async function deleteFile(key: string): Promise<void> {
   const dir = await opfs();
   if (dir) await dir.removeEntry(key).catch(() => {});
+  memory.delete(key);
   await db.del("files", key).catch(() => {});
   await db.del("meta", `where:${key}`).catch(() => {});
 }
@@ -103,7 +164,10 @@ function opfs(): Promise<FileSystemDirectoryHandle | null> {
   return opfsDir;
 }
 
-const isQuota = (e: unknown) => e instanceof DOMException && (e.name === "QuotaExceededError" || e.code === 22);
+const isQuota = (e: unknown) => (e instanceof DOMException && (e.name === "QuotaExceededError" || e.code === 22)) || (e as Error)?.message === QUOTA;
+
+/** What went wrong, in words, whatever was thrown (Safari sometimes throws nothing at all). */
+export const errText = (e: unknown, fallback = "erreur inconnue") => (e instanceof Error ? e.message : e == null ? "" : String(e)) || fallback;
 
 export const saveProject = (p: Project) => db.put("projects", p.id, JSON.parse(JSON.stringify(p)));
 export const loadProjects = () => db.all<Project>("projects");
