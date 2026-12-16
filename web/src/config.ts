@@ -20,3 +20,5 @@ export const LIVE_THRESHOLD_MIN = 180;
 const qs = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
 export const MOCK = import.meta.env.DEV && qs.has("mock");
 export const OFFLINE_MAP = import.meta.env.DEV && qs.has("offline-map");
+/** Dev helper: `?dem=mapterhorn` draws the relief from Mapterhorn even with a LINZ key (to compare the two). */
+export const DEM_FORCE: string | null = import.meta.env.DEV ? qs.get("dem") : null;

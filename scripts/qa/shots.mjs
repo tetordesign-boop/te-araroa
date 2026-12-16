@@ -201,6 +201,8 @@ const DIAG = async () => {
   const caches = m.style.sourceCaches || m.style.tileManagers || {};
   out.push("sources " + Object.entries(caches).map(([id, sc]) => { const by = {}; Object.values(sc._tiles || {}).forEach((t) => { by[t.state] = (by[t.state] || 0) + 1; }); return `${id}:${JSON.stringify(by)}`; }).join(" "));
   out.push(`layers ${m.getStyle().layers.length} ${m.getLayer("imagery-linz") ? "linz" : m.getLayer("imagery") ? "esri" : "plan"}`);
+  out.push(`gl lost ${safe(() => m.painter.context.gl.isContextLost())} canvas ${m.getCanvas().width}x${m.getCanvas().height} dem ${m.getStyle().sources.dem?.tiles?.[0]?.split("/")[2] ?? "?"}`);
+  try { const perf = await import(new URL("src/lib/perf.ts", document.baseURI).href); out.push(`mapLog ${JSON.stringify(perf.mapLog)}`); } catch (e) { out.push(`mapLog ? ${e.message}`); }
   const tpl = m.getStyle().sources["imagery-linz"]?.tiles?.[0];
   const key = tpl ? new URL(tpl.replace("{z}/{x}/{y}", "0/0/0")).searchParams.get("api") : null;
   if (!key) return out.join(" / ") + " / no key";
@@ -242,7 +244,7 @@ const DIAG = async () => {
 const probe = async (p, s) => {
   if (!s.probe) return "";
   const v = await p.evaluate((x) => { try { return String(new Function(`return (${x})`)() ?? ""); } catch (e) { return `probe failed: ${e}`; } }, s.probe).catch((e) => `probe failed: ${e}`);
-  return `\n  SAYS ${v.replace(/\s*\n\s*/g, " / ").slice(0, (s.id.startsWith("perf") || s.id.startsWith("load") || s.id.includes("diag") || s.id.includes("wk-")) ? 6000 : 1500)}`;
+  return `\n  SAYS ${v.replace(/\s*\n\s*/g, " / ").slice(0, (s.id.startsWith("perf") || s.id.startsWith("load") || s.id.includes("diag") || s.id.includes("wk-") || s.id.startsWith("v-")) ? 6000 : 1500)}`;
 };
 
 
@@ -444,6 +446,17 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
       { id: "w-diag-cr", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: diag, probe: "window.__qa" },
       { id: "w-diag-wk", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 25000, act: diag, probe: "window.__qa" },
       { id: "w-wk-sounds", engine: "webkit", ctx: mobile(false), url: "", pre: sat, plain: 14000, act: seq(at({ center: [174.0, -41.2], zoom: 10.8 }), wait(15000), diag), probe: "window.__qa" },
+    ];
+  })(),
+  // the same place in WebKit, three ways: as it is (LINZ relief), with Mapterhorn's relief, and without the 3D terrain
+  ...(() => {
+    const diag = async (p) => { const r = await p.evaluate(DIAG).catch((e) => `diag failed ${e.message}`); await p.evaluate((r) => { window.__qa = r; }, r); };
+    const noTerrain = async (p) => { await p.evaluate(() => window.__tm.map.setTerrain(null)); await p.waitForTimeout(9000); await diag(p); };
+    return [
+      { id: "v-wk-linz", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 25000, act: diag, probe: "window.__qa" },
+      { id: "v-wk-mt", engine: "webkit", ctx: mobile(false), url: "?dem=mapterhorn#/lieu/s2", plain: 25000, act: diag, probe: "window.__qa" },
+      { id: "v-wk-noterrain", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: noTerrain, probe: "window.__qa" },
+      { id: "v-cr-mt", ctx: mobile(false), url: "?dem=mapterhorn#/lieu/s2", plain: 20000, act: diag, probe: "window.__qa" },
     ];
   })(),
   { id: "z-splash", ctx: mobile(false), url: "?splash", plain: 12000, probe: "'intro gone: ' + !document.querySelector('.intro') + ' | ' + document.documentElement.dataset.da" },
