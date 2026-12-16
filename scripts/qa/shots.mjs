@@ -478,6 +478,19 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
       { id: "x2-sounds-9.5-from10", ctx: mobile(false), url: "?linzfrom=10", pre: sat, act: at({ center: [174.1, -41.15], zoom: 9.5 }) },
     ];
   })(),
+  // the water once more, LINZ from zoom 10 and the deeper veil: off Kaikōura, Canterbury, Havelock, the Pelorus
+  ...(() => {
+    const at = (c) => (p) => camera(p, { pitch: 0, bearing: 0, ...c });
+    const sat = prefs({ base: "satellite", contours: true, sun: false });
+    return [
+      { id: "x3-bight-8", ctx: mobile(false), url: "", pre: sat, act: at({ center: [172.6, -43.9], zoom: 8.2 }) },
+      { id: "x3-kaikoura-10.5", ctx: mobile(false), url: "", pre: sat, act: at({ center: [173.75, -42.45], zoom: 10.5 }) },
+      { id: "x3-kaikoura-12", ctx: mobile(false), url: "", pre: sat, act: at({ center: [173.71, -42.43], zoom: 12 }) },
+      { id: "x3-pelorus-11", ctx: mobile(false), url: "", pre: sat, act: at({ center: [173.85, -41.2], zoom: 11 }) },
+      { id: "x3-havelock-13", ctx: mobile(false), url: "", pre: sat, act: at({ center: [173.77, -41.265], zoom: 13.2 }) },
+      { id: "x3-beach-16", ctx: mobile(false), url: "", pre: sat, act: at({ center: [173.684, -42.405], zoom: 16 }) },
+    ];
+  })(),
   { id: "z-splash", ctx: mobile(false), url: "?splash", plain: 12000, probe: "'intro gone: ' + !document.querySelector('.intro') + ' | ' + document.documentElement.dataset.da" },
   { id: "z-splash-hold-wk", engine: "webkit", ctx: mobile(false), url: "?splash=hold", plain: 9000 },
   { id: "z-first", ctx: mobile(false), url: "?intro", intro: true },
