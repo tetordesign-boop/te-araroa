@@ -188,11 +188,19 @@ export class TrailMap {
     // In 3D, Safari's engine (WebKit) can leave the map black once it has loaded: its last frame was drawn before
     // the draped photos were ready, and nothing asks for another (seen 16 Dec 2026; one more frame brings it all
     // back). So two more frames, a moment after the map settles. (Their own "idle" is let pass: no loop.)
+    // The same after tiles arrive (the map may never be idle while the relief's contours keep loading).
     let kicked = 0;
+    let kickTimer = 0;
+    const kick = () => { for (const ms of [250, 1000]) window.setTimeout(() => this.map.triggerRepaint(), ms); };
     this.map.on("idle", () => {
       if (!this.map.getTerrain() || performance.now() - kicked < 2500) return;
       kicked = performance.now();
-      for (const ms of [250, 1000]) window.setTimeout(() => this.map.triggerRepaint(), ms);
+      kick();
+    });
+    this.map.on("data", (e: { tile?: unknown; dataType?: string }) => {
+      if (!e.tile || e.dataType !== "source" || !this.map.getTerrain()) return;
+      clearTimeout(kickTimer);
+      kickTimer = window.setTimeout(kick, 150);
     });
     this.map.on("error", (e: { sourceId?: string; tile?: unknown; error?: { message?: string } }) => this.demTrouble(e));
     this.map.on("data", (e: { sourceId?: string; tile?: unknown; dataType?: string }) => {
