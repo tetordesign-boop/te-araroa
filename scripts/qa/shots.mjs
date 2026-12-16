@@ -465,6 +465,8 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
       { id: "v2-wk-noveil", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["logo-veil", "island-lines", "island-coast"]), probe: "window.__qa" },
       // (after the fix: the opening's layers switched off once faded, and absent from the start on a deep link)
       // (what brings the 3D map back in WebKit: a resize, repaints alone, a small change to the style, more time)
+      { id: "k2-cr-arrive", ctx: mobile(false), url: "#/lieu/s2", plain: 20000 },
+      { id: "k2-cr-arrive-light", ctx: mobile(false), url: "#/lieu/s2", pre: prefs({ base: "satellite", contours: true, sun: false, relief3d: true, quality: "light" }), plain: 20000 },
       { id: "v7-wk-place", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 30000 },
       { id: "v7-wk-place-long", engine: "webkit", ctx: mobile(false), url: "#/lieu/s3", plain: 45000 },
       { id: "v7-wk-splash-place", engine: "webkit", ctx: mobile(false), url: "?splash", plain: 14000, act: async (p) => { await p.evaluate(() => { location.hash = "#/lieu/s2"; }); await p.waitForTimeout(18000); } },
