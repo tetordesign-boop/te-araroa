@@ -1,23 +1,38 @@
 import type { Pace, Style } from "./types";
 
 /**
- * "Ma patte" as it starts: the mixed-type look of the three shorts Ewan picked (December 2026). Small white Poppins for
- * the little words, heavy Poppins for the big ones, a serif italic in the trail's orange with a glow for the word that
- * carries the feeling, words that arrive one by one out of a blur. Warm, slightly soft picture.
+ * "Ma patte" as it starts (v3, December 2026): the look of the site's new art direction. Titles set like the site's
+ * logo (italic capitals as wide as they go, their foot broken into slices, a red and a blue ghost), a small spaced-out
+ * line under them, the phosphor green-blue and the trail's orange dot; one kind of subtitle, plain and cinematic.
+ * Clean cuts, a slightly cool and contrasted picture.
  */
 export const DEFAULT_STYLE: Style = {
   version: 1,
   note: "Première version",
   updatedAt: 0,
+  text: { mode: "ecran", align: "center", glow: 0.6, gradient: false },
+  font: { titleWidth: 125, titleWeight: 900, textWidth: 100, textWeight: 500, uppercaseTitles: true },
+  colors: { text: "#F4FBF9", accent: "#22EFC8", box: "#030607", stroke: "#000000", highlight: "#FF5A0A" },
+  caption: { box: "none", y: 0.74, size: 0.044, anim: "fade", maxChars: 42 },
+  hook: { y: 0.36, size: 0.14, anim: "tube", hold: 2.8 },
+  label: { template: "Jour {jour} · Te Araroa", show: true },
+  pacing: { hookLen: 1.6, minCut: 0.9, maxCut: 2.6, beatsPerCut: 2 },
+  motion: { zoom: 0.05, transition: "cut", flashOnDrop: false },
+  grade: { contrast: 1.06, saturation: 0.92, warmth: -0.06 },
+};
+
+/** The v2 look (mixed type, from Ewan's three TikToks), kept to go back to it from the style page. */
+export const MIX_TEXT: Pick<Style, "text" | "font" | "caption" | "hook" | "colors"> = {
   text: { mode: "mix", align: "center", glow: 0.8, gradient: true },
   font: { titleWidth: 72, titleWeight: 860, textWidth: 100, textWeight: 700, uppercaseTitles: false },
   colors: { text: "#FFFFFF", accent: "#FF8A3D", box: "#0D1F24", stroke: "#000000", highlight: "#FFC63D" },
   caption: { box: "none", y: 0.64, size: 0.1, anim: "build", maxChars: 32 },
   hook: { y: 0.26, size: 0.14, anim: "build", hold: 2.6 },
-  label: { template: "Jour {jour} · Te Araroa", show: true },
-  pacing: { hookLen: 1.6, minCut: 0.9, maxCut: 2.6, beatsPerCut: 2 },
-  motion: { zoom: 0.06, transition: "cut", flashOnDrop: true },
-  grade: { contrast: 1.04, saturation: 0.96, warmth: 0.25 },
+};
+
+/** The text part of the new look, to switch to it from the style page. */
+export const ECRAN_TEXT: Pick<Style, "text" | "font" | "caption" | "hook" | "colors"> = {
+  text: DEFAULT_STYLE.text, font: DEFAULT_STYLE.font, colors: DEFAULT_STYLE.colors, caption: DEFAULT_STYLE.caption, hook: DEFAULT_STYLE.hook,
 };
 
 /** The look of v1 (one face, outlined captions), kept for whoever prefers it. */
@@ -29,20 +44,20 @@ export const CLASSIC_TEXT: Pick<Style, "text" | "font" | "caption" | "hook"> = {
 };
 
 /**
- * A style saved before the mixed type existed (no "text" field): the new look is offered as the next version, with
- * Ewan's own colour and label kept. Returns null when there is nothing to do.
+ * The styles saved on the phone, and the version to add: the site's look (v3) once, for whoever never had it, with
+ * Ewan's own pace and label kept. (Going back to an older version from the history is then his choice, and stays.)
+ * Returns null when there is nothing to add.
  */
-export function upgradeStyle(raw: unknown, latestVersion: number): Style | null {
-  if (!raw || typeof raw !== "object" || "text" in (raw as object)) return null;
-  const old = normalizeStyle(raw);
+export function upgradeStyle(saved: Style[]): Style | null {
+  if (!saved.length || saved.some((s) => s.text.mode === "ecran")) return null;
+  const latest = saved.reduce((a, b) => (b.version > a.version ? b : a));
   return {
     ...DEFAULT_STYLE,
-    version: latestVersion + 1,
-    note: "Texte mixte, inspiré de tes 3 TikToks",
+    version: latest.version + 1,
+    note: "La DA du site : titres comme le logo, sous-titres sobres",
     updatedAt: Date.now(),
-    colors: { ...DEFAULT_STYLE.colors, accent: old.colors.accent },
-    label: old.label,
-    pacing: old.pacing,
+    label: latest.label,
+    pacing: latest.pacing,
   };
 }
 
@@ -80,7 +95,7 @@ export function normalizeStyle(raw: unknown): Style {
     updatedAt: typeof r.updatedAt === "number" ? r.updatedAt : Date.now(),
     text: (() => {
       const t = merge(DEFAULT_STYLE.text, r.text);
-      return { ...t, mode: t.mode === "classic" ? "classic" : "mix", align: t.align === "left" ? "left" : "center" } as Style["text"];
+      return { ...t, mode: t.mode === "classic" || t.mode === "ecran" ? t.mode : "mix", align: t.align === "left" ? "left" : "center" } as Style["text"];
     })(),
     font: merge(DEFAULT_STYLE.font, r.font),
     colors: merge(DEFAULT_STYLE.colors, r.colors),
@@ -98,9 +113,9 @@ export function labelText(style: Style, day?: number): string {
   return style.label.template.replace("{jour}", String(day));
 }
 
-/** Day of the trek for a date (the walk starts at Ship Cove on 20 December 2026). */
+/** Day of the trek for a date (the walk starts at Ship Cove on 17 December 2026). */
 export function trekDay(date = new Date()): number | undefined {
-  const start = Date.UTC(2026, 11, 20);
+  const start = Date.UTC(2026, 11, 17);
   const d = Math.floor((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - start) / 86400000) + 1;
   return d >= 1 && d <= 200 ? d : undefined;
 }

@@ -30,8 +30,12 @@ const OFM = "https://tiles.openfreemap.org/planet";
 export const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
 export const FONT = { regular: ["Noto Sans Regular"], bold: ["Noto Sans Bold"], italic: ["Noto Sans Italic"] };
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
-/** from which zoom LINZ's aerial photos of New Zealand are drawn (the whole South Island fills a phone near 5.5) */
-const LINZ_FROM = LINZ_FROM_FORCE ?? 7;
+/**
+ * from which zoom LINZ's aerial photos of New Zealand are drawn (the whole South Island fills a phone near 5.5).
+ * Not sooner: further out, LINZ shows the sea from its satellite mosaic, a pale grey-blue, far lighter than the
+ * planet's deep ocean (Esri's), and Esri's land is as good at those scales.
+ */
+const LINZ_FROM = LINZ_FROM_FORCE ?? 10;
 const ESRI_ATTR = '<a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics';
 const TA_ATTR = 'Tracé <a href="https://www.teararoa.org.nz/trail-maps/" target="_blank" rel="noopener">Te Araroa Trust</a> CC BY 4.0';
 const OSM_ATTR = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
@@ -347,8 +351,9 @@ function islandLayers(logo: boolean, satellite = false) {
 /**
  * The aerial view's water, darkened. From afar the planet's ocean is a deep blue; closer, the photos of the coast
  * show the sea as it was on the day (milky jade in the Sounds, pale turquoise off Canterbury), much lighter: a dark
- * veil over the sea and the lakes keeps the water deep as one zooms in. Lighter on the lakes (Tekapo stays
- * turquoise), and a little lighter up close, where the drawn coast and the photo's may differ by a few metres.
+ * veil over the sea and the lakes keeps the water deep as one zooms in: almost opaque where LINZ's photos start (its
+ * open sea is very pale), lighter on the lakes (Tekapo stays turquoise), and lighter again up close, where the
+ * photos show the water as it is and the drawn coast may differ from the photo's by a few metres.
  */
 function waterTint(o: StyleOptions) {
   const color = o.da === "ecran" ? "#02202D" : o.dark ? "#061A33" : "#0E3550";
@@ -359,7 +364,7 @@ function waterTint(o: StyleOptions) {
     filter: ["all", ["!=", ["get", "brunnel"], "tunnel"], ["match", ["get", "class"], ["ocean", "lake", "river", "bay", "sea", "strait", "lagoon", "reservoir"], true, false]],
     paint: {
       "fill-color": color,
-      "fill-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0, 7, sea(0.45), 9, sea(0.62), 11, sea(0.65), 13, sea(0.55), 16, sea(0.4)],
+      "fill-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0, 7, sea(0.5), 9, sea(0.72), 10, sea(0.86), 13, sea(0.86), 15, sea(0.6), 17, sea(0.45)],
       "fill-antialias": true,
     },
   };
@@ -369,7 +374,7 @@ function satelliteLayers(o: StyleOptions) {
   return [
     { id: "background", type: "background", paint: { "background-color": o.da === "ecran" ? "#030607" : o.dark ? "#0C1526" : "#dfe7ec" } },
     // (with LINZ over it, Esri is only needed until LINZ's photos are there: it stops a little after they start)
-    { id: "imagery", type: "raster", source: "imagery", ...(o.linzKey?.trim() ? { maxzoom: LINZ_FROM + 3 } : {}), paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } },
+    { id: "imagery", type: "raster", source: "imagery", ...(o.linzKey?.trim() ? { maxzoom: LINZ_FROM + 2 } : {}), paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } },
     ...(o.linzKey?.trim() ? [{ id: "imagery-linz", type: "raster", source: "imagery-linz", minzoom: LINZ_FROM, paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } }] : []),
     waterTint(o),
     hillshade(LIGHT, o, true),

@@ -65,7 +65,7 @@ describe("montage", () => {
     expect(Math.abs(editLength(e) - plannedLength(p))).toBeLessThan(0.05);
     expect(e.segments[0].rushId).toBe("b"); // the rush with the motion + sound peak
     expect(e.segments[0].in).toBeGreaterThan(8);
-    expect(e.texts.find((t) => t.kind === "hook")?.text).toBe("Jour 3 sur le *Te Araroa*");
+    expect(e.texts.find((t) => t.kind === "hook")?.text).toBe("Jour 3 / sur le Te Araroa");
     expect(e.texts.find((t) => t.kind === "label")?.text).toBe("Jour 3 · Te Araroa");
     for (const s of e.segments) {
       const r = p.rushes.find((x) => x.id === s.rushId)!;
@@ -93,7 +93,9 @@ describe("montage", () => {
     const p = project({ music });
     const e = buildMontage(p, DEFAULT_STYLE);
     for (const { end } of timeline(e)) expect(Math.abs(end / 0.5 - Math.round(end / 0.5))).toBeLessThan(1e-3);
-    expect(e.segments[1].enter).toBe("flash");
+    // (the site's look cuts clean; the flash on the drop is still there for a style that asks for it)
+    expect(e.segments[1].enter).toBe("cut");
+    expect(buildMontage(p, { ...DEFAULT_STYLE, motion: { ...DEFAULT_STYLE.motion, flashOnDrop: true } }).segments[1].enter).toBe("flash");
     expect(e.clipVolume).toBeLessThan(1);
   });
   it("short material gives a short video, not a broken one", () => {
@@ -139,8 +141,8 @@ describe("style", () => {
     expect(s.hook).toEqual(DEFAULT_STYLE.hook);
   });
   it("trek day", () => {
-    expect(trekDay(new Date(2026, 11, 20))).toBe(1);
-    expect(trekDay(new Date(2026, 11, 31))).toBe(12);
+    expect(trekDay(new Date(2026, 11, 17))).toBe(1);
+    expect(trekDay(new Date(2026, 11, 31))).toBe(15);
     expect(trekDay(new Date(2026, 11, 5))).toBeUndefined();
   });
 });

@@ -215,10 +215,12 @@ export function ProjectView({ project }: { project: Project }) {
         {tab === "textes" && (
           <div class="stack">
             <div class="row">
-              <button type="button" class="btn btn--primary" disabled={!length} onClick={() => { const id = uid(); const start = Math.min(t, Math.max(0, length - 0.5)); setEdit(project.id, (ed) => { ed.texts.push({ id, kind: "caption", text: "On attaque le *col*", start, end: Math.min(length, start + 2), x: 0.5, y: st.caption.y, size: st.caption.size, anim: st.caption.anim }); }); setSelText(id); }}><Icon name="plus" size={18} />Sous-titre ici</button>
-              <button type="button" class="btn" disabled={!length} onClick={() => { const id = uid(); const start = Math.min(t, Math.max(0, length - 0.5)); setEdit(project.id, (ed) => { ed.texts.push({ id, kind: "end", text: "La suite *demain*", start, end: Math.min(length, start + 2.5), x: 0.5, y: 0.45, size: st.hook.size * 0.85, anim: st.hook.anim }); }); setSelText(id); }}><Icon name="plus" size={18} />Titre</button>
+              <button type="button" class="btn btn--primary" disabled={!length} onClick={() => { const id = uid(); const start = Math.min(t, Math.max(0, length - 0.5)); setEdit(project.id, (ed) => { ed.texts.push({ id, kind: "caption", text: st.text.mode === "ecran" ? "On attaque le col." : "On attaque le *col*", start, end: Math.min(length, start + 2), x: 0.5, y: st.caption.y, size: st.caption.size, anim: st.caption.anim }); }); setSelText(id); }}><Icon name="plus" size={18} />Sous-titre ici</button>
+              <button type="button" class="btn" disabled={!length} onClick={() => { const id = uid(); const start = Math.min(t, Math.max(0, length - 0.5)); setEdit(project.id, (ed) => { ed.texts.push({ id, kind: "end", text: st.text.mode === "ecran" ? "À demain / sur le Te Araroa" : "La suite *demain*", start, end: Math.min(length, start + 2.5), x: 0.5, y: 0.45, size: st.hook.size * 0.85, anim: st.hook.anim }); }); setSelText(id); }}><Icon name="plus" size={18} />Titre</button>
             </div>
-            <p class="hint">Glisse un texte sur l'aperçu pour le placer. Pour mélanger les styles, sélectionne un mot et touche Gros, Serif, Étroit, Main ou Souligné ; « À la ligne » coupe la phrase.</p>
+            <p class="hint">{st.text.mode === "ecran"
+              ? "Glisse un texte sur l'aperçu pour le placer. Titres : ce qui suit « / » fait la petite ligne dessous, *mot* le met en couleur. Sous-titres : un seul style, sobre ; « / » coupe la ligne."
+              : "Glisse un texte sur l'aperçu pour le placer. Pour mélanger les styles, sélectionne un mot et touche Gros, Serif, Étroit, Main ou Souligné ; « À la ligne » coupe la phrase."}</p>
             <div class="chips">
               {[...project.edit.texts].sort((a, b) => a.start - b.start).map((l) => (
                 <button type="button" class={`chip${l.id === selText ? " is-on" : ""}`} onClick={() => { setSelText(l.id); seek(l.start + 0.05); }}>
@@ -238,9 +240,14 @@ export function ProjectView({ project }: { project: Project }) {
                     ))}
                   </div>
                 )}
-                <Field label="Animation">
+                {st.text.mode === "ecran" && text.kind !== "caption" && text.kind !== "label" && (
+                  <Field label="Entrée">
+                    <Seg<TextAnim> value={text.anim === "fade" || text.anim === "none" ? text.anim : "tube"} options={[{ v: "tube", label: "Écran" }, { v: "fade", label: "Fondu" }, { v: "none", label: "Aucune" }]} onChange={(v) => editText((l) => { l.anim = v; })} />
+                  </Field>
+                )}
+                {st.text.mode !== "ecran" && <Field label="Animation">
                   <Seg<TextAnim> value={text.anim === "words" && st.text.mode === "mix" ? "build" : text.anim} options={[...(st.text.mode === "mix" ? [{ v: "build" as TextAnim, label: "Mot à mot" }, { v: "slide" as TextAnim, label: "Glisse" }] : [{ v: "words" as TextAnim, label: "Mot à mot" }]), { v: "pop", label: "Pop" }, { v: "punch", label: "Punch" }, { v: "rise", label: "Monte" }, { v: "type", label: "Machine" }, { v: "none", label: "Aucune" }]} onChange={(v) => editText((l) => { l.anim = v; })} />
-                </Field>
+                </Field>}
                 <Slider label="Taille" value={text.size} min={0.025} max={0.2} step={0.002} format={(v) => `${Math.round(v * 1000) / 10} %`} onInput={(v) => editText((l) => { l.size = v; })} />
                 <div class="nudges">
                   <span>{fmt1(text.start)} → {fmt1(text.end)}</span>

@@ -35,8 +35,7 @@ export async function boot() {
     if (ss.length) {
       // styles saved before the mixed type kept their one-face look
       const list = ss.map((raw) => ("text" in (raw as object) ? normalizeStyle(raw) : { ...normalizeStyle(raw), text: CLASSIC_TEXT.text })).sort((a, b) => a.version - b.version);
-      const latestRaw = ss.reduce((a, b) => ((b as Style).version > (a as Style).version ? b : a));
-      const next = upgradeStyle(latestRaw, list[list.length - 1].version);
+      const next = upgradeStyle(list);
       if (next) { await saveStyle(next); list.push(next); }
       styles.value = list;
     } else await saveStyle({ ...DEFAULT_STYLE, updatedAt: Date.now() });

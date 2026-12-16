@@ -2,6 +2,7 @@
 // editing is exactly what he gets.
 
 import type { Segment, Style, TextLayer } from "../types";
+import { drawEcran } from "./ecran";
 import { drawMix } from "./mix";
 
 export const OUT_W = 1080;
@@ -120,9 +121,11 @@ export function drawTexts(ctx: CanvasRenderingContext2D, W: number, H: number, t
   for (const layer of texts) {
     if (t < layer.start || t >= layer.end || !layer.text.trim()) continue;
     // the day label keeps its small trail-marker look in both modes
-    const b = style.text.mode === "mix" && layer.kind !== "label"
-      ? drawMix(ctx, W, H, layer, t - layer.start, layer.end - layer.start, style, beat)
-      : drawText(ctx, W, H, layer, t - layer.start, layer.end - layer.start, style);
+    const b = style.text.mode === "ecran"
+      ? drawEcran(ctx, W, H, layer, t - layer.start, layer.end - layer.start, style)
+      : style.text.mode === "mix" && layer.kind !== "label"
+        ? drawMix(ctx, W, H, layer, t - layer.start, layer.end - layer.start, style, beat)
+        : drawText(ctx, W, H, layer, t - layer.start, layer.end - layer.start, style);
     if (b) boxes.push(b);
   }
   return boxes;
@@ -255,6 +258,7 @@ export async function fontsReady(style: Style): Promise<void> {
     `${stretchKeyword(style.font.titleWidth)} ${style.font.titleWeight} 64px ${FONT}`,
     `${stretchKeyword(style.font.textWidth)} ${style.font.textWeight} 40px ${FONT}`,
     `640 30px ${FONT}`,
+    `italic expanded 900 64px ${FONT}`, `500 40px ${FONT}`, `400 30px "Michroma"`,
   ];
   try { await Promise.all(tries.map((f) => document.fonts.load(f.replace(/^normal /, ""), "AÉ jour"))); } catch { /* the fallback face then */ }
 }

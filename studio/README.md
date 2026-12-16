@@ -21,25 +21,25 @@ WebAssembly prend le relais si le navigateur n'en a pas). Rien n'est envoyé nul
 
 ## Ma patte (`src/style.ts`)
 
-Le style commun à toutes les vidéos est versionné, et l'historique permet de revenir en arrière. Depuis la v2 de
-décembre 2026, le texte est **mixte**, inspiré de trois shorts qu'Ewan a choisis. Le rendu se fait dans
-`src/render/mix.ts`, et on tape le texte ainsi :
+Le style commun à toutes les vidéos est versionné, et l'historique permet de revenir en arrière. Depuis la v3 de
+décembre 2026, c'est **la DA du site** (« Écran », rendu dans `src/render/ecran.ts`) :
 
-| Saisie | Rendu |
+| Texte | Rendu |
 | --- | --- |
-| petits mots | Poppins 600 en petit (ou en taille normale si la phrase n'a rien d'autre) |
-| MAJUSCULES, 3000 | Poppins 800 en gros, avec un dégradé blanc → cuivre |
-| `*mot*` | Instrument Serif italique, en couleur d'accent, avec un halo |
-| `**mot**` | Archivo très étroit en capitales, en couleur de surlignage, avec un halo |
-| `~mot~` | Caveat, en manuscrit |
-| `_mot_` | souligné, le trait se dessine quand le mot arrive |
-| `/` | retour à la ligne |
+| Hook, titre de fin | Comme le logo : Archivo italique, très gras et aussi large que possible, en capitales. Le pied de chaque ligne est coupé en tranches, avec un fantôme rouge et un bleu de part et d'autre. |
+| … `/` petite ligne | Ce qui suit « / » dans un titre : Michroma espacé, avec un halo phosphore (comme « AVEC MOI » sur le site). |
+| `*mot*` dans un titre | En couleur phosphore. |
+| Titre de fin | Le point orange du logo à la fin. |
+| Sous-titre | Un seul type, sobre et cinématique : Archivo medium tel que tapé, blanc, une ombre douce, un fondu. « / » coupe la ligne, les autres marques sont ignorées. |
+| Étiquette du jour | Michroma espacé, le point orange devant. |
 
-À l'écran, les mots arrivent un par un en sortant d'un flou (« Mot à mot »), ou ligne par ligne avec une traînée
-(« Glisse »). Les petits mots de liaison d'une même ligne arrivent ensemble. La première ligne d'un titre est là dès
-la première image, puisque c'est la couverture.
+Les titres entrent comme un tube qui s'allume : une ligne claire qui s'ouvre, puis un scintillement. Ils s'éteignent
+de la même façon. Un titre présent dès la première image y est entier, puisque c'est la couverture ; une lumière le
+parcourt. Le choix « Fondu » ou « Aucune » reste possible. Les coupes sont franches, sans flash, et l'image un peu plus
+contrastée et froide.
 
-Le mode « Classique » garde le style de la v1 : une seule police (Archivo) et un contour noir.
+Les anciens looks restent dans l'historique et dans la page Ma patte : « Mixte » (la v2, inspirée de trois shorts
+qu'Ewan a choisis, rendue dans `src/render/mix.ts`) et « Classique » (la v1, une seule police et un contour noir).
 
 ## Échanges avec Claude (`src/claude.ts`)
 
@@ -56,7 +56,7 @@ tout avant de l'appliquer :
   à 1), `enter` (`cut` | `flash` | `punch` | `whip`).
 - Un texte : `kind` (`hook` | `caption` | `label` | `end`), `text` (avec le balisage du tableau ci-dessus),
   `start`, `end` (temps du montage), `x`, `y` (de 0 à 1), `size` (part de la largeur), `anim` (`none` | `pop` |
-  `rise` | `type` | `words` | `punch` | `build` | `slide`).
+  `rise` | `type` | `words` | `punch` | `build` | `slide` | `tube` | `fade`).
 
 ## Développement
 

@@ -288,7 +288,7 @@ export function buildMontage(project: Project, style: Style, opts: BuildOptions 
   const texts: TextLayer[] = [];
   const kept = opts.keepTexts ?? [];
   const oldHook = kept.find((t) => t.kind === "hook");
-  const hookText = oldHook?.text || defaultHook(project);
+  const hookText = oldHook?.text || defaultHook(project, style);
   const fresh = opts.restyle || !oldHook;
   texts.push({ id: oldHook?.id ?? uid(), kind: "hook", text: hookText, start: 0, end: Math.min(style.hook.hold, length), x: fresh ? 0.5 : oldHook!.x, y: fresh ? style.hook.y : oldHook!.y, size: fresh ? style.hook.size : oldHook!.size, anim: fresh ? style.hook.anim : oldHook!.anim });
   const label = labelText(style, project.day);
@@ -321,8 +321,10 @@ function seg(rushId: string, a: number, b: number, enter: Segment["enter"], why:
 }
 const round = (v: number) => Math.round(v * 1000) / 1000;
 
-function defaultHook(project: Project): string {
+function defaultHook(project: Project, style: Style): string {
   if (project.name && !/^Montage\b/.test(project.name)) return project.name;
+  // the site's look: the big italic line, then after "/" the small spaced-out one (Ma patte v3)
+  if (style.text.mode === "ecran") return project.day ? `Jour ${project.day} / sur le Te Araroa` : "Ce que personne / ne te montre";
   // the words between stars come out in the serif italic, orange and glowing (Ma patte v2)
   return project.day ? `Jour ${project.day} sur le *Te Araroa*` : "Ce que *personne* ne te montre";
 }
