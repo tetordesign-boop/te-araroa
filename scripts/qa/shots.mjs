@@ -317,6 +317,7 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   // device (H.264 + AAC through WebCodecs, the AAC encoder's WebAssembly worker under the page's security policy)
   // (no probes here: the editor's security policy forbids the eval they use; what it says is read with locators)
   { id: "r-studio-home", ctx: mobile(true), url: "studio/", plain: 4000, act: async (p) => { console.log("  r-studio-home SAYS", await p.locator(".brand").innerText().catch(() => "no brand")); } },
+  { id: "r-studio-style", ctx: mobile(true), url: "studio/#style", plain: 5000, act: async (p) => { console.log("  r-studio-style SAYS", await p.locator(".bar-top__title").innerText().catch(() => "no title"), "|", await p.locator(".history li").allInnerTexts().then((l) => l.join(" ; ")).catch(() => "")); } },
   { id: "r-studio-export", ctx: mobile(true), url: "studio/", plain: 3000, act: async (p) => {
     p.on("dialog", (d) => d.accept());
     await p.getByRole("button", { name: "Nouveau montage" }).click();
