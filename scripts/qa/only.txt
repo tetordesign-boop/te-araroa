@@ -1,1 +1,5 @@
-v5-
+r-studio
+k-place
+k-zoom-cr
+k-plan-place
+z-splash
