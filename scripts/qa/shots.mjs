@@ -465,6 +465,10 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
       { id: "v2-wk-noveil", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["logo-veil", "island-lines", "island-coast"]), probe: "window.__qa" },
       // (after the fix: the opening's layers switched off once faded, and absent from the start on a deep link)
       // (what brings the 3D map back in WebKit: a resize, repaints alone, a small change to the style, more time)
+      { id: "v7-wk-place", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 30000 },
+      { id: "v7-wk-place-long", engine: "webkit", ctx: mobile(false), url: "#/lieu/s3", plain: 45000 },
+      { id: "v7-wk-splash-place", engine: "webkit", ctx: mobile(false), url: "?splash", plain: 14000, act: async (p) => { await p.evaluate(() => { location.hash = "#/lieu/s2"; }); await p.waitForTimeout(18000); } },
+      { id: "v7-cr-place", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: async (p) => { await p.evaluate(() => { window.__idles = 0; window.__tm.map.on("idle", () => window.__idles++); }); await p.waitForTimeout(8000); }, probe: "'idles in 8 s once settled: ' + window.__idles" },
       { id: "v6-wk-resize", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 24000, act: async (p) => { await p.evaluate(() => window.__tm.map.resize()); await p.waitForTimeout(8000); } },
       { id: "v6-wk-repaint", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 24000, act: async (p) => { await p.evaluate(() => { const m = window.__tm.map; let n = 0; const t = setInterval(() => { m.triggerRepaint(); if (++n > 40) clearInterval(t); }, 150); }); await p.waitForTimeout(8000); } },
       { id: "v6-wk-nudge", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 24000, act: async (p) => { await p.evaluate(() => { const m = window.__tm.map; const v = m.getPaintProperty("hillshade", "hillshade-exaggeration"); m.setPaintProperty("hillshade", "hillshade-exaggeration", (typeof v === "number" ? v : 0.3) + 0.001); }); await p.waitForTimeout(8000); } },
