@@ -462,6 +462,9 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
       { id: "v2-wk-classique", engine: "webkit", ctx: mobile(false), url: "?da=classique#/lieu/s2", plain: 25000, act: diag, probe: "window.__qa" },
       { id: "v2-wk-plan", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", pre: prefs({ base: "explore", contours: true, sun: false }), plain: 25000, act: diag, probe: "window.__qa" },
       { id: "v2-wk-noveil", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["logo-veil", "island-lines", "island-coast"]), probe: "window.__qa" },
+      { id: "v3-wk-noveilonly", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["logo-veil"]), probe: "window.__qa" },
+      { id: "v3-wk-noislands", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["island-lines", "island-coast"]), probe: "window.__qa" },
+      { id: "v3-wk-veilhidden", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: async (p) => { await p.evaluate(() => { const m = window.__tm.map; m.setLayoutProperty("logo-veil", "visibility", "none"); m.triggerRepaint(); }); await p.waitForTimeout(9000); await diag(p); }, probe: "window.__qa" },
       { id: "v2-wk-nohs", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["hillshade", "water-tint"]), probe: "window.__qa" },
     ];
   })(),
@@ -489,6 +492,25 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
       { id: "x3-pelorus-11", ctx: mobile(false), url: "", pre: sat, act: at({ center: [173.85, -41.2], zoom: 11 }) },
       { id: "x3-havelock-13", ctx: mobile(false), url: "", pre: sat, act: at({ center: [173.77, -41.265], zoom: 13.2 }) },
       { id: "x3-beach-16", ctx: mobile(false), url: "", pre: sat, act: at({ center: [173.684, -42.405], zoom: 16 }) },
+    ];
+  })(),
+  // clean 3D aerial views (no interface, no labels, no trail), 1080×1920: backgrounds to try Rushs' look on
+  ...(() => {
+    const tall = () => ({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2, locale: "fr-FR", timezoneId: "Pacific/Auckland" });
+    const clean = (c) => async (p) => {
+      await p.addStyleTag({ content: "body * { visibility: hidden !important; } .maplibregl-canvas-container, .maplibregl-canvas-container * { visibility: visible !important; }" });
+      await p.evaluate((c) => {
+        const m = window.__tm.map;
+        window.__tm.claimCamera();
+        for (const l of m.getStyle().layers) if (l.type === "symbol" || l.type === "line" || l.type === "circle" || (l.source && !["imagery", "imagery-linz", "dem-hs", "ofm"].includes(l.source))) m.setLayoutProperty(l.id, "visibility", "none");
+        m.jumpTo(c);
+      }, c);
+    };
+    const sat = prefs({ base: "satellite", contours: false, sun: false });
+    return [
+      { id: "bg-arthurs", ctx: tall(), url: "", pre: sat, act: clean({ center: [171.6, -42.95], zoom: 12.6, pitch: 72, bearing: 25 }) },
+      { id: "bg-sounds", ctx: tall(), url: "", pre: sat, act: clean({ center: [174.12, -41.2], zoom: 12, pitch: 70, bearing: -30 }) },
+      { id: "bg-tekapo", ctx: tall(), url: "", pre: sat, act: clean({ center: [170.48, -43.92], zoom: 11.4, pitch: 74, bearing: -35 }) },
     ];
   })(),
   { id: "z-splash", ctx: mobile(false), url: "?splash", plain: 12000, probe: "'intro gone: ' + !document.querySelector('.intro') + ' | ' + document.documentElement.dataset.da" },
