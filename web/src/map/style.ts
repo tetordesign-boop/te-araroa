@@ -30,6 +30,8 @@ const OFM = "https://tiles.openfreemap.org/planet";
 export const GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
 export const FONT = { regular: ["Noto Sans Regular"], bold: ["Noto Sans Bold"], italic: ["Noto Sans Italic"] };
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
+/** from which zoom LINZ's aerial photos of New Zealand are drawn (the whole South Island fills a phone near 5.5) */
+const LINZ_FROM = 7;
 const ESRI_ATTR = '<a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics';
 const TA_ATTR = 'Tracé <a href="https://www.teararoa.org.nz/trail-maps/" target="_blank" rel="noopener">Te Araroa Trust</a> CC BY 4.0';
 const OSM_ATTR = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
@@ -345,7 +347,9 @@ function islandLayers(logo: boolean, satellite = false) {
 function satelliteLayers(o: StyleOptions) {
   return [
     { id: "background", type: "background", paint: { "background-color": o.da === "ecran" ? "#030607" : o.dark ? "#0C1526" : "#dfe7ec" } },
-    { id: "imagery", type: "raster", source: "imagery", paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } },
+    // (with LINZ over it, Esri is only needed until LINZ's photos are there: it stops a little after they start)
+    { id: "imagery", type: "raster", source: "imagery", ...(o.linzKey?.trim() ? { maxzoom: LINZ_FROM + 3 } : {}), paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } },
+    ...(o.linzKey?.trim() ? [{ id: "imagery-linz", type: "raster", source: "imagery-linz", minzoom: LINZ_FROM, paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } }] : []),
     hillshade(LIGHT, o, true),
     // (screen look: the opening's black over the planet, and the island's lines on it, see logoVeilOpacity)
     ...(o.da === "ecran" ? [
@@ -361,9 +365,11 @@ export function buildStyle(base: BaseStyle, opts: StyleOptions): StyleSpecificat
   const dem = demFor({ linzKey: opts.linzKey, light: opts.light, fallback: opts.demFallback });
   const linz = opts.linzKey?.trim();
   const p = opts.dark ? (opts.da === "ecran" ? ECRAN : DARK) : LIGHT;
-  const imagery = linz
-    ? { tiles: [`https://basemaps.linz.govt.nz/v1/tiles/aerial/WebMercatorQuad/{z}/{x}/{y}.webp?api=${linz}`], maxzoom: 19, attribution: LINZ_ATTR }
-    : { tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`], maxzoom: 18, attribution: ESRI_ATTR };
+  // The aerial view: Esri's world imagery, the planet seen from afar; with a LINZ key, LINZ's own aerial photos of New
+  // Zealand (sharper, more recent) over it from the regional views down, outside its cover the tiles are empty and
+  // Esri's show through
+  const imagery = { tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`], maxzoom: 18, attribution: ESRI_ATTR };
+  const imageryLinz = linz ? { tiles: [`https://basemaps.linz.govt.nz/v1/tiles/aerial/WebMercatorQuad/{z}/{x}/{y}.webp?api=${linz}`], minzoom: LINZ_FROM, maxzoom: 19, attribution: LINZ_ATTR } : null;
   // The relief is drawn as 512 px tiles. Mapterhorn's are 512 px; Terrain Tiles' and LINZ's are 256 px, taken as 512
   // all the same: MapLibre then asks one zoom level lower, about four times fewer tiles for a view, a little softer.
   const demSource = { type: "raster-dem", tiles: [dem.tiles], tileSize: 512, maxzoom: dem.maxzoom, encoding: dem.encoding };
@@ -381,6 +387,7 @@ export function buildStyle(base: BaseStyle, opts: StyleOptions): StyleSpecificat
       contours: { type: "vector", tiles: [dem.contours], maxzoom: 15 },
       // (the light map takes the aerial tiles as 512 px: four times fewer of them, a little softer)
       ...(base === "satellite" ? { imagery: { type: "raster", tileSize: opts.light ? 512 : 256, ...imagery } } : {}),
+      ...(base === "satellite" && imageryLinz ? { "imagery-linz": { type: "raster", tileSize: opts.light ? 512 : 256, ...imageryLinz } } : {}),
       // (the sea floor, on the map but not the aerial view, nor the light map)
       ...(base === "explore" && !opts.light ? { seabed: { type: "raster-dem", tiles: [SEABED_TILES], tileSize: 256, maxzoom: 8, encoding: "terrarium", attribution: "Terrain Tiles" } } : {}),
       // (only the screen look draws the island in lines: only it fetches them)
