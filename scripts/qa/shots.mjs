@@ -451,12 +451,18 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   // the same place in WebKit, three ways: as it is (LINZ relief), with Mapterhorn's relief, and without the 3D terrain
   ...(() => {
     const diag = async (p) => { const r = await p.evaluate(DIAG).catch((e) => `diag failed ${e.message}`); await p.evaluate((r) => { window.__qa = r; }, r); };
+    const drop = (ids) => async (p) => { await p.evaluate((ids) => { const m = window.__tm.map; for (const id of ids) if (m.getLayer(id)) m.removeLayer(id); m.triggerRepaint(); }, ids); await p.waitForTimeout(9000); await diag(p); };
     const noTerrain = async (p) => { await p.evaluate(() => window.__tm.map.setTerrain(null)); await p.waitForTimeout(9000); await diag(p); };
     return [
       { id: "v-wk-linz", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 25000, act: diag, probe: "window.__qa" },
       { id: "v-wk-mt", engine: "webkit", ctx: mobile(false), url: "?dem=mapterhorn#/lieu/s2", plain: 25000, act: diag, probe: "window.__qa" },
       { id: "v-wk-noterrain", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: noTerrain, probe: "window.__qa" },
       { id: "v-cr-mt", ctx: mobile(false), url: "?dem=mapterhorn#/lieu/s2", plain: 20000, act: diag, probe: "window.__qa" },
+      // (which part of the 3D map WebKit can't draw: the old look, the Plan map, without the opening's layers, without the shading)
+      { id: "v2-wk-classique", engine: "webkit", ctx: mobile(false), url: "?da=classique#/lieu/s2", plain: 25000, act: diag, probe: "window.__qa" },
+      { id: "v2-wk-plan", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", pre: prefs({ base: "explore", contours: true, sun: false }), plain: 25000, act: diag, probe: "window.__qa" },
+      { id: "v2-wk-noveil", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["logo-veil", "island-lines", "island-coast"]), probe: "window.__qa" },
+      { id: "v2-wk-nohs", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["hillshade", "water-tint"]), probe: "window.__qa" },
     ];
   })(),
   { id: "z-splash", ctx: mobile(false), url: "?splash", plain: 12000, probe: "'intro gone: ' + !document.querySelector('.intro') + ' | ' + document.documentElement.dataset.da" },
