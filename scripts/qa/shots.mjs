@@ -248,6 +248,22 @@ const probe = async (p, s) => {
 };
 
 
+const studioExport = (id) => async (p) => {
+    p.on("dialog", (d) => d.accept());
+    await p.getByRole("button", { name: "Nouveau montage" }).click();
+    const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname;
+    await p.locator(".stage__empty input[type=file]").setInputFiles([fx("rush-a.mp4"), fx("rush-b.mp4")]);
+    // (a failed import says why in the toast)
+    const seg = await p.waitForSelector(".strip__seg", { timeout: 120000 }).catch(() => null);
+    if (!seg) { console.log(`  ${id} SAYS import failed: ${await p.locator(".toast").allInnerTexts().then((l) => l.join(" | ")).catch(() => "?")} | ${await p.locator(".busy").innerText().catch(() => "")}`); return; }
+    await p.waitForSelector(".busy", { state: "detached", timeout: 120000 });
+    await p.getByRole("button", { name: "Exporter" }).click();
+    await p.getByText("C'est prêt").or(p.getByText("L'export n'a pas marché")).waitFor({ timeout: 300000 });
+    await p.waitForTimeout(800);
+    const said = await p.locator(".sheet__card .muted.small, .sheet__card .error").first().innerText().catch(() => "no result");
+    console.log(`  ${id} SAYS`, said, "|", await p.locator(".strip__seg").count(), "shots");
+};
+
 const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "m-intro", ctx: mobile(false), url: "?mock&intro", intro: true },
   { id: "d-intro", ctx: desktop(false), url: "?mock&intro", intro: true },
@@ -318,19 +334,8 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   // (no probes here: the editor's security policy forbids the eval they use; what it says is read with locators)
   { id: "r-studio-home", ctx: mobile(true), url: "studio/", plain: 4000, act: async (p) => { console.log("  r-studio-home SAYS", await p.locator(".brand").innerText().catch(() => "no brand")); } },
   { id: "r-studio-style", ctx: mobile(true), url: "studio/#style", plain: 5000, act: async (p) => { console.log("  r-studio-style SAYS", await p.locator(".bar-top__title").innerText().catch(() => "no title"), "|", await p.locator(".history li").allInnerTexts().then((l) => l.join(" ; ")).catch(() => "")); } },
-  { id: "r-studio-export", ctx: mobile(true), url: "studio/", plain: 3000, act: async (p) => {
-    p.on("dialog", (d) => d.accept());
-    await p.getByRole("button", { name: "Nouveau montage" }).click();
-    const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname;
-    await p.locator(".stage__empty input[type=file]").setInputFiles([fx("rush-a.mp4"), fx("rush-b.mp4")]);
-    await p.waitForSelector(".strip__seg", { timeout: 120000 });
-    await p.waitForSelector(".busy", { state: "detached", timeout: 120000 });
-    await p.getByRole("button", { name: "Exporter" }).click();
-    await p.getByText("C'est prêt").or(p.getByText("L'export n'a pas marché")).waitFor({ timeout: 300000 });
-    await p.waitForTimeout(800);
-    const said = await p.locator(".sheet__card .muted.small, .sheet__card .error").first().innerText().catch(() => "no result");
-    console.log("  r-studio-export SAYS", said, "|", await p.locator(".strip__seg").count(), "shots");
-  } },
+  { id: "r-studio-export", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-export") },
+  { id: "r-studio-export-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-export-wk") },
   // the map's loading settings (December 2026): the card, the light map, the relief up close, the diagnostic panel
   { id: "q-m-modes", ctx: mobile(false), url: "?mock", act: seq(ui("u.modesOpen.value = true"), wait(900)), noSettle: true },
   { id: "q-m-modes-light", ctx: mobile(false), url: "?mock", pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "light" }), act: seq(ui("u.modesOpen.value = true"), wait(900)), noSettle: true },
@@ -615,7 +620,8 @@ for (const s of shots) {
   page.on("response", (r) => { if (r.status() >= 400) errs.push(`HTTP ${r.status()} ${short(r.url())}`); });
   page.on("requestfailed", (r) => { const f = r.failure()?.errorText || "failed"; if (!/ERR_ABORTED|cancelled|NS_BINDING_ABORTED/i.test(f)) errs.push(`FAILED ${f} ${short(r.url())}`); });
   // (a wedged engine must not eat the whole run: past this, the scene's context is closed and the run goes on)
-  const dog = setTimeout(() => { errs.push("watchdog: scene stopped after " + (s.engine === "webkit" ? 150 : 240) + " s"); ctx.close().catch(() => {}); }, s.engine === "webkit" ? 150000 : 240000);
+  const limit = s.id.startsWith("r-studio") ? 420 : s.engine === "webkit" ? 150 : 240;
+  const dog = setTimeout(() => { errs.push(`watchdog: scene stopped after ${limit} s`); ctx.close().catch(() => {}); }, limit * 1000);
   const t0 = Date.now();
   let status = "ok";
   let info = "";
