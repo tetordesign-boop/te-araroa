@@ -12,6 +12,9 @@ export interface Analysis {
   bright: number[];
   /** loudness of the sound (RMS), one value per step */
   loud: number[];
+  /** how much it sounds like someone speaking, one value per vstep (0.1 s); missing on rushs measured before */
+  vstep?: number;
+  voice?: number[];
 }
 
 export interface Rush {
@@ -30,6 +33,20 @@ export interface Rush {
   /** small JPEG data URLs, evenly spread over the rush */
   thumbs: string[];
   analysis?: Analysis;
+  /** Ewan's own say on what the rush is for (else the brain decides from the speech it finds) */
+  roleSet?: RushRole;
+}
+
+/** parole: someone speaks, the sound carries the story; broll: pictures to put over it */
+export type RushRole = "parole" | "broll";
+
+/** A piece of what is said, on the montage's sound track (Edit.voice), one after the other. */
+export interface VoiceClip {
+  id: string;
+  rushId: string;
+  /** in / out points in the rush, s */
+  in: number;
+  out: number;
 }
 
 export interface Music {
@@ -86,6 +103,11 @@ export interface TextLayer {
 
 export interface Edit {
   segments: Segment[];
+  /**
+   * The words (derushed speech), back to back: when there are any, they are the sound of the montage and the
+   * segments are only its picture (the speaker, or B-roll over the words). Their lengths add up to the segments'.
+   */
+  voice?: VoiceClip[];
   texts: TextLayer[];
   /** 0..1 */
   clipVolume: number;
@@ -109,6 +131,8 @@ export interface Project {
   styleVersion: number;
   /** day of the trek shown in the corner label, if any */
   day?: number;
+  /** phrases Ewan took out of the derush, as "rushId@in" (see brain/derush.ts) */
+  dropped?: string[];
 }
 
 /** "Ma patte": the look shared by every video, improved over time. */

@@ -8,6 +8,7 @@
 
 import type { Edit, Music, Project, Rush, Segment, Style, TextLayer } from "../types";
 import { labelText, pacing } from "../style";
+import { buildTalk } from "./derush";
 
 export const uid = () =>
   (globalThis.crypto && "randomUUID" in globalThis.crypto ? globalThis.crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`).slice(0, 12);
@@ -176,6 +177,9 @@ export function buildMontage(project: Project, style: Style, opts: BuildOptions 
   const p = pacing(style, project.pace);
   const beat = music ? 60 / music.bpm : undefined;
   const variant = opts.variant ?? 0;
+  // someone speaks in the rushs: the montage is built around the words (brain/derush.ts)
+  const talk = rushes.length ? buildTalk(project, style, opts) : null;
+  if (talk) return talk;
   if (!rushes.length || total <= 0.2) return { segments: [], texts: [], clipVolume: music ? 0.3 : 1, musicVolume: 0.9 };
 
   const scored = scoreRushes(rushes);

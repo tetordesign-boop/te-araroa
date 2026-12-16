@@ -4,6 +4,7 @@
 import { decodeAudio } from "../media/music";
 import { loadFile } from "../db";
 import { editLength, timeline } from "../brain/montage";
+import { voiceTimeline } from "../brain/derush";
 import type { Project, Style } from "../types";
 import { drawPicture, drawTexts, fontsReady, type Box } from "./draw";
 
@@ -31,6 +32,8 @@ export class Player {
   private startedAt = 0;
   private t0 = 0;
   private activeSeg = "";
+  private activeVoice = "";
+  private lastPic: HTMLCanvasElement | null = null;
   private seekToken = 0;
   private host: HTMLElement;
 
@@ -96,8 +99,18 @@ export class Player {
     if (cur) {
       const clip = this.clips.get(cur.seg.rushId);
       const v = clip?.video;
-      const src = v && v.readyState >= 2 && v.videoWidth ? { image: v, w: v.videoWidth, h: v.videoHeight } : null;
-      drawPicture(this.ctx, W, H, src, cur.seg, this.t - cur.start, cur.end - cur.start, this.style);
+      const src = v && v.readyState >= 2 && v.videoWidth && !v.seeking ? { image: v, w: v.videoWidth, h: v.videoHeight } : null;
+      if (src || !this.lastPic) {
+        drawPicture(this.ctx, W, H, src, cur.seg, this.t - cur.start, cur.end - cur.start, this.style);
+        if (src) {
+          this.lastPic ??= document.createElement("canvas");
+          if (this.lastPic.width !== W) { this.lastPic.width = W; this.lastPic.height = H; }
+          this.lastPic.getContext("2d")!.drawImage(this.canvas, 0, 0);
+        }
+      } else {
+        // the next shot's video is still seeking: its last picture rather than a black flash
+        this.ctx.drawImage(this.lastPic, 0, 0);
+      }
     } else {
       this.ctx.fillStyle = "#000";
       this.ctx.fillRect(0, 0, W, H);
@@ -109,7 +122,7 @@ export class Player {
   async seek(t: number) {
     this.t = Math.max(0, Math.min(t, Math.max(0, this.length - 0.001)));
     this.onTime(this.t);
-    if (this.playing) { this.restartAudio(); this.activeSeg = ""; return; }
+    if (this.playing) { this.restartAudio(); this.activeSeg = ""; this.activeVoice = ""; return; }
     const cur = this.segAt(this.t);
     const token = ++this.seekToken;
     if (cur) {
@@ -184,7 +197,7 @@ export class Player {
       this.routeClip(c);
       c.unlocked = true;
       const v = c.video;
-      void v.play().then(() => { if (!this.playing || this.activeClip() !== c) v.pause(); }).catch(() => { v.muted = true; });
+      void v.play().then(() => { if (!this.playing || (this.activeClip() !== c && this.voiceClip() !== c)) v.pause(); }).catch(() => { v.muted = true; });
     }
     await resumed;
     if (this.t >= this.length - 0.05) this.t = 0;
@@ -193,6 +206,7 @@ export class Player {
     this.playing = true;
     this.onPlaying(true);
     this.activeSeg = "";
+    this.activeVoice = "";
     this.t0 = this.t;
     this.startedAt = performance.now();
     this.restartAudio();
@@ -201,27 +215,57 @@ export class Player {
       this.t = this.t0 + (performance.now() - this.startedAt) / 1000;
       if (this.t >= this.length) { this.pause(); void this.seek(0); return; }
       const cur = this.segAt(this.t);
-      if (cur) {
-        const clip = this.clips.get(cur.seg.rushId);
-        const want = cur.seg.in + (this.t - cur.start);
-        if (clip) {
-          if (this.activeSeg !== cur.seg.id) {
-            for (const [id, c] of this.clips) if (id !== cur.seg.rushId && !c.video.paused) c.video.pause();
-            this.routeClip(clip);
-            clip.video.currentTime = want;
-            void clip.video.play().catch(() => {});
-            this.activeSeg = cur.seg.id;
-            this.preloadNext(cur.end);
-          } else if (Math.abs(clip.video.currentTime - want) > 0.3 && !clip.video.seeking) {
-            clip.video.currentTime = want;
-          }
+      // with derushed words, they are the sound (their rush plays, unseen if B-roll is on screen) and the shot on
+      // screen is silent; without, each shot plays its own sound
+      const vc = this.voiceAt(this.t);
+      const sound = vc ? this.clips.get(vc.clip.rushId) : undefined;
+      if (vc && sound) {
+        const want = vc.clip.in + (this.t - vc.start);
+        if (this.activeVoice !== vc.clip.id) {
+          this.routeClip(sound);
+          sound.video.currentTime = want;
+          void sound.video.play().catch(() => {});
+          this.activeVoice = vc.clip.id;
+        } else if (Math.abs(sound.video.currentTime - want) > 0.25 && !sound.video.seeking) {
+          sound.video.currentTime = want;
         }
+      }
+      const pic = cur ? this.clips.get(cur.seg.rushId) : undefined;
+      if (cur && pic && pic !== sound) {
+        const want = cur.seg.in + (this.t - cur.start);
+        if (this.activeSeg !== cur.seg.id) {
+          this.routeClip(pic);
+          pic.video.currentTime = want;
+          void pic.video.play().catch(() => {});
+          this.activeSeg = cur.seg.id;
+          this.preloadNext(cur.end);
+        } else if (Math.abs(pic.video.currentTime - want) > 0.3 && !pic.video.seeking) {
+          pic.video.currentTime = want;
+        }
+      } else if (cur && pic === sound && this.activeSeg !== cur.seg.id) {
+        this.activeSeg = cur.seg.id;
+        this.preloadNext(cur.end);
+      }
+      for (const c of this.clips.values()) {
+        if (c !== pic && c !== sound && !c.video.paused) c.video.pause();
+        if (c.gain) c.gain.gain.value = vc ? (c === sound ? 1 : 0) : 1;
       }
       this.redraw();
       this.onTime(this.t);
       this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
+  }
+
+  private voiceClip(): Clip | undefined {
+    const vc = this.voiceAt(this.t);
+    return vc ? this.clips.get(vc.clip.rushId) : undefined;
+  }
+
+  private voiceAt(t: number) {
+    if (!this.project?.edit.voice?.length) return null;
+    const tl = voiceTimeline(this.project.edit);
+    return tl.find((x) => t >= x.start && t < x.end) ?? null;
   }
 
   private activeClip(): Clip | undefined {

@@ -4,7 +4,8 @@ import { tapTempo } from "../brain/beats";
 import { chooseMusicStart } from "../brain/montage";
 import { readImport, makePack, packFile, shareFile } from "../claude";
 import { Player, PREVIEW_H, PREVIEW_W } from "../render/player";
-import { addRushes, go, rebuild, removeMusic, removeProject, removeRush, say, saveNewStyle, setEdit, setMusic, setMusicFields, style, update } from "../store";
+import { addRushes, findSpeech, go, rebuild, removeMusic, removeProject, removeRush, say, saveNewStyle, setEdit, setMusic, setMusicFields, setRole, style, togglePhrase, update } from "../store";
+import { allPhrases, autoRole, brollFor, faceFor, needsVoice, roleOf, voiceTimeline } from "../brain/derush";
 import type { Pace, Project, TextAnim, TextLayer, Transition } from "../types";
 import { Field, fmt, fmt1, Icon, Seg, Slider } from "./bits";
 import { ExportSheet } from "./ExportSheet";
@@ -12,6 +13,40 @@ import { applyMark, type Mark } from "./marks";
 import { errText } from "../db";
 
 type Tab = "montage" | "textes" | "son" | "rushs" | "reglages";
+/** What Ewan says in his parole rushs, phrase by phrase: each can be taken out of the montage (or put back). */
+function PhraseList({ project, onListen, onChange }: { project: Project; onListen: (at: number) => void; onChange: () => void }) {
+  const list = allPhrases(project);
+  if (!list.length) return null;
+  const onTimeline = new Map(voiceTimeline(project.edit).map((v) => [`${v.clip.rushId}@${Math.round(v.clip.in * 10)}`, v.start]));
+  const kept = list.filter((p) => !p.dropped);
+  const said = kept.reduce((s, p) => s + p.out - p.in, 0);
+  return (
+    <div class="phrases">
+      <h3 class="h3">Ce que tu dis · {kept.length}/{list.length} phrases · {fmt(said)}</h3>
+      <p class="muted small">J'ai coupé les blancs entre les phrases. Retire celles que tu ne veux pas (une prise ratée, une répétition) : le montage se refait.</p>
+      {list.map((p, i) => {
+        const at = onTimeline.get(p.key);
+        return (
+          <div class={`phrase${p.dropped ? " is-out" : ""}`} key={p.key}>
+            <span class="phrase__n">{i + 1}</span>
+            <span class="phrase__body">
+              <strong>{fmt1(p.out - p.in)}</strong>
+              <span class="muted small">{project.rushes.find((r) => r.id === p.rushId)?.name} · {fmt1(p.in)} → {fmt1(p.out)}</span>
+            </span>
+            {at !== undefined && <button type="button" class="btn btn--small" onClick={() => onListen(at)}><Icon name="play" size={16} />Écouter</button>}
+            <button type="button" class={`btn btn--small${p.dropped ? "" : " btn--danger"}`} onClick={() => { togglePhrase(project.id, p.key); onChange(); }}>{p.dropped ? "Remettre" : "Retirer"}</button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The videos among dropped or picked files (a folder of rushs may hold other things). */
+export function videosOnly(files: File[]): File[] {
+  return files.filter((f) => f.type.startsWith("video/") || /\.(mov|mp4|m4v|webm|mkv|3gp)$/i.test(f.name));
+}
+
 export function ProjectView({ project }: { project: Project }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -82,6 +117,11 @@ export function ProjectView({ project }: { project: Project }) {
 
   const seg = project.edit.segments.find((s) => s.id === selSeg) ?? null;
   const segIndex = seg ? project.edit.segments.indexOf(seg) : -1;
+  // the derush: the words are the sound, the shots only the picture (see brain/derush.ts)
+  const talk = !!project.edit.voice?.length;
+  const segRush = seg ? project.rushes.find((r) => r.id === seg.rushId) : undefined;
+  const isFace = talk && !!segRush && roleOf(segRush) === "parole";
+  const segSpan = segIndex >= 0 ? tl[segIndex] : undefined;
   const text = project.edit.texts.find((x) => x.id === selText) ?? null;
   const beat = project.music ? 60 / project.music.bpm : 0;
 
@@ -95,7 +135,9 @@ export function ProjectView({ project }: { project: Project }) {
     return r.thumbs[i];
   };
 
-  const addFiles = async (files: FileList | null) => {
+  const [dropping, setDropping] = useState(false);
+  const addFiles = async (files: FileList | File[] | null) => {
+    files = files ? videosOnly([...files]) : null;
     if (!files?.length) return;
     player().pause();
     await addRushes(project.id, [...files]);
@@ -103,7 +145,7 @@ export function ProjectView({ project }: { project: Project }) {
   };
 
   return (
-    <div class="project">
+    <div class={`project${dropping ? " is-dropping" : ""}`} onDragOver={(e) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); setDropping(true); } }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDropping(false); }} onDrop={(e) => { e.preventDefault(); setDropping(false); void addFiles(e.dataTransfer?.files ?? null); }}>
       <header class="bar-top">
         <button type="button" class="iconbtn" aria-label="Retour" onClick={() => go({ name: "home" })}><Icon name="back" /></button>
         <input class="title-input" value={project.name} aria-label="Nom du montage" onChange={(e) => update(project.id, (p) => { p.name = (e.target as HTMLInputElement).value.trim() || p.name; })} />
@@ -117,10 +159,10 @@ export function ProjectView({ project }: { project: Project }) {
           <canvas ref={canvasRef} class="stage__canvas" onPointerDown={onDown as never} onPointerMove={onMove as never} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; }} />
           {!project.rushes.length && (
             <label class="stage__empty">
-              <input type="file" accept="video/*" multiple hidden onChange={(e) => void addFiles((e.target as HTMLInputElement).files)} />
+              <input class="file-hit" type="file" accept="video/*,.mov,.mp4,.m4v" multiple aria-label="Ajouter mes rushs" onChange={(e) => { void addFiles((e.target as HTMLInputElement).files); (e.target as HTMLInputElement).value = ""; }} />
               <Icon name="plus" size={30} />
               <strong>Ajouter mes rushs</strong>
-              <span>Choisis tes vidéos dans Photos : je les analyse et je monte tout seul.</span>
+              <span>Choisis tes vidéos dans Photos, ou glisse-les ici depuis un ordi : je les analyse et je monte tout seul.</span>
             </label>
           )}
           {project.rushes.length > 0 && !playing && (
@@ -170,7 +212,9 @@ export function ProjectView({ project }: { project: Project }) {
               </button>
             </div>
             <p class="muted small">
-              {project.edit.segments.length} plans · {fmt(length)}{project.music ? ` · coupes sur ${Math.round(project.music.bpm)} BPM` : ""} · Ma patte v{project.styleVersion}
+              {talk
+                ? `${project.edit.voice!.length} phrase${project.edit.voice!.length > 1 ? "s" : ""} gardée${project.edit.voice!.length > 1 ? "s" : ""} · ${project.edit.segments.filter((x) => roleOf(project.rushes.find((r) => r.id === x.rushId)!) === "broll").length} B-roll · ${fmt(length)} · Ma patte v${project.styleVersion}`
+                : `${project.edit.segments.length} plans · ${fmt(length)}${project.music ? ` · coupes sur ${Math.round(project.music.bpm)} BPM` : ""} · Ma patte v${project.styleVersion}`}
             </p>
             {!seg && <p class="hint">Touche un plan dans la bande pour le modifier.</p>}
             {seg && (
@@ -180,21 +224,31 @@ export function ProjectView({ project }: { project: Project }) {
                   <span class="muted small">{rush(seg.rushId)?.name} · {fmt1(seg.out - seg.in)}</span>
                 </div>
                 {seg.why && <p class="why">{seg.why}</p>}
-                <div class="row">
+                {!talk && <div class="row">
                   <button type="button" class="btn" disabled={segIndex <= 0} onClick={() => setEdit(project.id, (ed) => { const i = ed.segments.findIndex((x) => x.id === seg.id); if (i > 0) [ed.segments[i - 1], ed.segments[i]] = [ed.segments[i], ed.segments[i - 1]]; })}><Icon name="left" size={18} />Avant</button>
                   <button type="button" class="btn" disabled={segIndex >= project.edit.segments.length - 1} onClick={() => setEdit(project.id, (ed) => { const i = ed.segments.findIndex((x) => x.id === seg.id); if (i >= 0 && i < ed.segments.length - 1) [ed.segments[i + 1], ed.segments[i]] = [ed.segments[i], ed.segments[i + 1]]; })}>Après<Icon name="right" size={18} /></button>
                   <button type="button" class="btn" onClick={() => { const s2 = swapMoment(project, project.edit, seg.id, st); if (!s2) { say("Pas d'autre moment libre dans ce rush"); return; } setEdit(project.id, (ed) => { const i = ed.segments.findIndex((x) => x.id === seg.id); if (i >= 0) ed.segments[i] = s2; }); }}><Icon name="swap" size={18} />Autre moment</button>
-                </div>
-                <div class="nudges">
+                </div>}
+                {talk && seg && segSpan && (
+                  <div class="row">
+                    {isFace
+                      ? <button type="button" class="btn" onClick={() => { const b = brollFor(project, project.edit, Math.round((segSpan.end - segSpan.start) * 1000) / 1000); if (!b) { say("Pas de B-roll assez long : ajoute des rushs de paysage"); return; } setEdit(project.id, (ed) => { const i = ed.segments.findIndex((x) => x.id === seg.id); if (i >= 0) ed.segments[i] = b; }); setSelSeg(b.id); }}><Icon name="swap" size={18} />Mettre un B-roll ici</button>
+                      : <>
+                          <button type="button" class="btn" onClick={() => { const b = brollFor(project, project.edit, Math.round((seg.out - seg.in) * 1000) / 1000, 0); if (!b) { say("Pas d'autre B-roll libre de cette longueur"); return; } setEdit(project.id, (ed) => { const i = ed.segments.findIndex((x) => x.id === seg.id); if (i >= 0) ed.segments[i] = { ...b, zoomFrom: seg.zoomFrom, zoomTo: seg.zoomTo }; }); setSelSeg(b.id); }}><Icon name="swap" size={18} />Autre B-roll</button>
+                          <button type="button" class="btn" onClick={() => { const f = faceFor(project.edit, segSpan.start, segSpan.end); setEdit(project.id, (ed) => { const i = ed.segments.findIndex((x) => x.id === seg.id); if (i >= 0) ed.segments.splice(i, 1, ...f); }); setSelSeg(null); }}>Remettre ma tête</button>
+                        </>}
+                  </div>
+                )}
+                {!isFace && <div class="nudges">
                   <span>Début</span>
                   <button type="button" class="btn btn--small" onClick={() => editSeg((s) => { const d = Math.min(0.2, s.in); s.in -= d; s.out -= d; })}>−0,2 s</button>
                   <button type="button" class="btn btn--small" onClick={() => editSeg((s) => { const r = rush(s.rushId)!; const d = Math.min(0.2, r.duration - s.out); s.in += d; s.out += d; })}>+0,2 s</button>
-                </div>
-                <div class="nudges">
+                </div>}
+                {!talk && <div class="nudges">
                   <span>Durée</span>
                   <button type="button" class="btn btn--small" onClick={() => editSeg((s) => { const d = beat || 0.2; if (s.out - s.in - d >= 0.3) s.out -= d; })}>−{beat ? "1 temps" : "0,2 s"}</button>
                   <button type="button" class="btn btn--small" onClick={() => editSeg((s) => { const r = rush(s.rushId)!; const d = beat || 0.2; if (s.out + d <= r.duration) s.out += d; else if (s.in - d >= 0) s.in -= d; else say("Le rush n'est pas plus long"); })}>+{beat ? "1 temps" : "0,2 s"}</button>
-                </div>
+                </div>}
                 <Field label="Zoom">
                   <Seg value={seg.zoomTo > seg.zoomFrom + 0.001 ? "in" : seg.zoomFrom > seg.zoomTo + 0.001 ? "out" : "none"} options={[{ v: "in", label: "Avant" }, { v: "out", label: "Arrière" }, { v: "none", label: "Fixe" }]} onChange={(v) => editSeg((s) => { const z = 1 + st.motion.zoom; if (v === "in") { s.zoomFrom = 1; s.zoomTo = z; } else if (v === "out") { s.zoomFrom = z; s.zoomTo = 1; } else { s.zoomFrom = 1; s.zoomTo = 1; } })} />
                 </Field>
@@ -204,10 +258,10 @@ export function ProjectView({ project }: { project: Project }) {
                 {(rush(seg.rushId)?.width ?? 0) > (rush(seg.rushId)?.height ?? 1) && (
                   <Slider label="Cadrage (vidéo horizontale)" value={seg.focusX} min={0} max={1} step={0.01} format={(v) => (v < 0.4 ? "gauche" : v > 0.6 ? "droite" : "centre")} onInput={(v) => editSeg((s) => { s.focusX = v; })} />
                 )}
-                <div class="row">
+                {!talk && <div class="row">
                   <button type="button" class="btn" onClick={() => setEdit(project.id, (ed) => { const i = ed.segments.findIndex((x) => x.id === seg.id); if (i >= 0) ed.segments.splice(i + 1, 0, { ...ed.segments[i], id: uid() }); })}><Icon name="copy" size={18} />Dupliquer</button>
                   <button type="button" class="btn btn--danger" onClick={() => { setEdit(project.id, (ed) => { ed.segments = ed.segments.filter((x) => x.id !== seg.id); }); setSelSeg(null); }}><Icon name="trash" size={18} />Retirer</button>
-                </div>
+                </div>}
               </div>
             )}
           </div>
@@ -269,22 +323,37 @@ export function ProjectView({ project }: { project: Project }) {
         {tab === "rushs" && (
           <div class="stack">
             <label class="btn btn--primary btn--file">
-              <input type="file" accept="video/*" multiple hidden onChange={(e) => void addFiles((e.target as HTMLInputElement).files)} />
+              <input class="file-hit" type="file" accept="video/*,.mov,.mp4,.m4v" multiple aria-label="Ajouter des rushs" onChange={(e) => { void addFiles((e.target as HTMLInputElement).files); (e.target as HTMLInputElement).value = ""; }} />
               <Icon name="plus" size={18} />Ajouter des rushs
             </label>
+            {project.rushes.some(needsVoice) && (
+              <div class="card-edit">
+                <p class="small">Certains rushs ont été ajoutés avant que je sache reconnaître ta voix. Je peux les réécouter pour trouver où tu parles.</p>
+                <button type="button" class="btn btn--primary" onClick={() => { player().pause(); void findSpeech(project.id).then(() => setBuilt((b) => b + 1)); }}><Icon name="spark" size={18} />Chercher la parole</button>
+              </div>
+            )}
+            <p class="hint">« Parole » : tu parles, ta voix devient la bande-son et je coupe les blancs. « B-roll » : des images que je pose par-dessus ta voix. Je devine tout seul ; touche pour corriger.</p>
             {project.rushes.map((r) => {
               const used = project.edit.segments.filter((s) => s.rushId === r.id).length;
+              const role = roleOf(r);
               return (
                 <div class="rush" key={r.id}>
                   <span class="rush__thumb" style={r.thumbs[1] || r.thumbs[0] ? { backgroundImage: `url(${r.thumbs[1] ?? r.thumbs[0]})` } : undefined} />
                   <span class="rush__body">
                     <strong>{r.name}</strong>
                     <span class="muted small">{fmt(r.duration)} · {r.width}×{r.height}{r.hasAudio ? "" : " · sans son"} · {used ? `${used} plan${used > 1 ? "s" : ""}` : "pas utilisé"}</span>
+                    <span class="role" role="group" aria-label={`Rôle de ${r.name}`}>
+                      {(["parole", "broll"] as const).map((v) => (
+                        <button type="button" class={`role__opt${role === v ? " is-on" : ""}`} aria-pressed={role === v} onClick={() => { if (role === v) return; player().pause(); setRole(project.id, r.id, v === autoRole(r) ? undefined : v); setBuilt((b) => b + 1); }}>{v === "parole" ? "Parole" : "B-roll"}</button>
+                      ))}
+                      {!r.roleSet && <span class="role__auto">deviné</span>}
+                    </span>
                   </span>
                   <button type="button" class="iconbtn" aria-label={`Retirer ${r.name}`} onClick={() => { if (confirm(`Retirer ${r.name} du projet ?`)) void removeRush(project.id, r.id); }}><Icon name="trash" size={18} /></button>
                 </div>
               );
             })}
+            <PhraseList project={project} onListen={(at) => { void player().seek(at).then(() => player().play()); }} onChange={() => setBuilt((b) => b + 1)} />
           </div>
         )}
 
