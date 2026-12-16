@@ -7,7 +7,7 @@ import { mapLoad, mapPrefs } from "./MapModes";
 import { mapApi } from "./state";
 
 const SOURCE: Record<string, string> = {
-  ofm: "plan", "dem-hs": "ombrage du relief", dem: "relief 3D", contours: "courbes de niveau", imagery: "photo aérienne",
+  ofm: "plan", "dem-hs": "ombrage du relief", dem: "relief 3D", contours: "courbes de niveau", imagery: "photo aérienne", "imagery-linz": "photo aérienne LINZ", "imagery-under": "photo aérienne (en dessous)",
 };
 const STEP: Record<string, string> = {
   boot: "page lancée", "data-cached": "journal (copie du téléphone)", data: "journal à jour", "map-code": "code de la carte",

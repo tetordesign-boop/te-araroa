@@ -386,8 +386,13 @@ function satelliteLayers(o: StyleOptions) {
   return [
     { id: "background", type: "background", paint: { "background-color": o.da === "ecran" ? "#030607" : o.dark ? "#0C1526" : "#dfe7ec" } },
     // (with LINZ over it, Esri is only needed until LINZ's photos are there: it stops a little after they start)
-    { id: "imagery", type: "raster", source: "imagery", ...(o.linzKey?.trim() ? { maxzoom: LINZ_FROM + 2 } : {}), paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } },
-    ...(o.linzKey?.trim() ? [{ id: "imagery-linz", type: "raster", source: "imagery-linz", minzoom: LINZ_FROM, paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } }] : []),
+    { id: "imagery", type: "raster", source: "imagery", ...(o.linzKey?.trim() ? { maxzoom: LINZ_FROM } : {}), paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } },
+    ...(o.linzKey?.trim() ? [
+      // under LINZ's photos, Esri's in coarser tiles (512 px: a quarter as many, the ones already loaded one level up):
+      // something to see while LINZ's arrive, after a flight to a place, instead of black
+      { id: "imagery-under", type: "raster", source: o.light ? "imagery" : "imagery-under", minzoom: LINZ_FROM, maxzoom: 15, paint: { "raster-fade-duration": 0, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } },
+      { id: "imagery-linz", type: "raster", source: "imagery-linz", minzoom: LINZ_FROM, paint: { "raster-fade-duration": 250, "raster-saturation": -0.06, "raster-contrast": 0.05, "raster-brightness-max": 0.97 } },
+    ] : []),
     waterTint(o),
     hillshade(LIGHT, o, true),
     // (screen look: the opening's black over the planet, and the island's lines on it, see logoVeilOpacity)
@@ -424,6 +429,7 @@ export function buildStyle(base: BaseStyle, opts: StyleOptions): StyleSpecificat
       // (the light map takes the aerial tiles as 512 px: four times fewer of them, a little softer)
       ...(base === "satellite" ? { imagery: { type: "raster", tileSize: opts.light ? 512 : 256, ...imagery } } : {}),
       ...(base === "satellite" && imageryLinz ? { "imagery-linz": { type: "raster", tileSize: opts.light ? 512 : 256, ...imageryLinz } } : {}),
+      ...(base === "satellite" && imageryLinz && !opts.light ? { "imagery-under": { type: "raster", tileSize: 512, ...imagery } } : {}),
       // (the sea floor, on the map but not the aerial view, nor the light map)
       ...(base === "explore" && !opts.light ? { seabed: { type: "raster-dem", tiles: [SEABED_TILES], tileSize: 256, maxzoom: 8, encoding: "terrarium", attribution: "Terrain Tiles" } } : {}),
       // (only the screen look draws the island in lines: only it fetches them)

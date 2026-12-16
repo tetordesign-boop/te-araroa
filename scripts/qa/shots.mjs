@@ -588,6 +588,8 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "load-wk", engine: "webkit", ctx: mobile(false), url: "", pre: perfPre(null, "load-wk"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },
   { id: "load-cr", ctx: mobile(false), url: "", pre: perfPre(null, "load-cr"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },
   { id: "load-cr-4g", ctx: mobile(false), url: "", pre: perfPre({ latency: 250, downloadThroughput: (6 * 1e6) / 8, uploadThroughput: (1.5 * 1e6) / 8 }, "load-cr-4g"), plain: 300, act: filmLoad([1, 3, 6, 10, 20, 30]), probe: "window.__qa" },
+  { id: "load2-cr-place", ctx: mobile(false), url: "#/lieu/s2", pre: perfPre(null, "load2-cr-place"), plain: 300, act: filmLoad([10, 20, 30, 45]), probe: "window.__qa" },
+  { id: "load2-wk-place", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", pre: perfPre(null, "load2-wk-place"), plain: 300, act: filmLoad([10, 20, 30, 45]), probe: "window.__qa" },
   { id: "load-wk-place", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", pre: perfPre(null, "load-wk-place"), plain: 300, act: filmLoad([3, 10, 20, 30]), probe: "window.__qa" },
   // how the map loads on a phone from an empty cache: as fast as the runner's network, and slowed like 4G far away
   { id: "perf-m-fast", ctx: mobile(false), url: "", pre: perfPre(null), plain: 25000, act: perfReport, probe: "window.__qa" },
