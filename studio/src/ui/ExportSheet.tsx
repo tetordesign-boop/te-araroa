@@ -4,6 +4,7 @@ import { ExportCanceled, exportVideo, type ExportProgress } from "../render/expo
 import { say, style } from "../store";
 import type { Project } from "../types";
 import { Icon } from "./bits";
+import { errText } from "../db";
 
 export function ExportSheet({ project, onClose }: { project: Project; onClose: () => void }) {
   const [p, setP] = useState<ExportProgress>({ stage: "son", done: 0 });
@@ -27,7 +28,7 @@ export function ExportSheet({ project, onClose }: { project: Project; onClose: (
         setFile(f);
         setUrl(URL.createObjectURL(f));
       })
-      .catch((e) => { if (!(e instanceof ExportCanceled)) setError((e as Error).message || String(e)); })
+      .catch((e) => { if (!(e instanceof ExportCanceled)) setError(errText(e, "erreur inconnue")); })
       .finally(() => { void lock?.release().catch(() => {}); });
     return () => { ac.abort(); };
   }, []);

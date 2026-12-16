@@ -3,7 +3,7 @@
 
 import { computed, signal } from "@preact/signals";
 import { buildMontage, chooseMusicStart, uid } from "./brain/montage";
-import { db, deleteFile, deleteProject, loadFile, loadProjects, loadStyles, saveFile, saveProject, saveStyle } from "./db";
+import { db, deleteFile, deleteProject, errText, loadFile, loadProjects, loadStyles, saveFile, saveProject, saveStyle } from "./db";
 import { probeRush } from "./media/probe";
 import { readMusic } from "./media/music";
 import { CLASSIC_TEXT, DEFAULT_STYLE, normalizeStyle, trekDay, upgradeStyle } from "./style";
@@ -40,7 +40,7 @@ export async function boot() {
       styles.value = list;
     } else await saveStyle({ ...DEFAULT_STYLE, updatedAt: Date.now() });
   } catch (e) {
-    say(`Impossible d'ouvrir la base du téléphone : ${(e as Error).message}`, 6000);
+    say(`Impossible d'ouvrir la base du téléphone : ${errText(e)}`, 6000);
   }
   // ask the browser to keep the rushs even when the phone runs low on space
   navigator.storage?.persist?.().catch(() => {});
@@ -79,7 +79,7 @@ export function update(id: string, change: (p: Project) => Project | void) {
   out[i] = next;
   projects.value = out;
   clearTimeout(saveTimers.get(id));
-  saveTimers.set(id, window.setTimeout(() => { saveProject(next).catch((e) => say(`Pas enregistré : ${(e as Error).message}`, 5000)); }, 500));
+  saveTimers.set(id, window.setTimeout(() => { saveProject(next).catch((e) => say(`Pas enregistré : ${errText(e)}`, 5000)); }, 500));
 }
 
 export function newProject(): Project {
@@ -114,24 +114,29 @@ export async function removeProject(id: string) {
 export async function addRushes(id: string, files: File[]) {
   const added: Rush[] = [];
   const errors: string[] = [];
-  for (let i = 0; i < files.length; i++) {
-    const f = files[i];
-    const label = files.length > 1 ? `Rush ${i + 1}/${files.length}` : "Rush";
-    try {
-      busy.value = { label: `${label} : copie sur le téléphone`, progress: i / files.length };
-      const key = `rush-${uid()}`;
-      await saveFile(key, f);
-      const blob = await loadFile(key);
-      busy.value = { label: `${label} : analyse des images et du son`, progress: i / files.length };
-      const info = await probeRush(blob, f.name, f.lastModified || Date.now(), (x) => {
-        busy.value = { label: `${label} : analyse des images et du son`, progress: (i + x) / files.length };
-      });
-      added.push({ ...info, fileKey: key });
-    } catch (e) {
-      errors.push((e as Error).message || f.name);
+  let onlyHeld = false;
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const label = files.length > 1 ? `Rush ${i + 1}/${files.length}` : "Rush";
+      try {
+        busy.value = { label: `${label} : copie sur le téléphone`, progress: i / files.length };
+        const key = `rush-${uid()}`;
+        if ((await saveFile(key, f)) === "mem") onlyHeld = true;
+        const blob = await loadFile(key);
+        busy.value = { label: `${label} : analyse des images et du son`, progress: i / files.length };
+        const info = await probeRush(blob, f.name, f.lastModified || Date.now(), (x) => {
+          busy.value = { label: `${label} : analyse des images et du son`, progress: (i + x) / files.length };
+        });
+        added.push({ ...info, fileKey: key });
+      } catch (e) {
+        errors.push(`${f.name} : ${errText(e, "illisible")}`);
+      }
     }
+  } finally {
+    // (whatever happens, the screen is given back)
+    busy.value = null;
   }
-  busy.value = null;
   if (added.length) {
     update(id, (p) => {
       p.rushes = [...p.rushes, ...added];
@@ -140,7 +145,8 @@ export async function addRushes(id: string, files: File[]) {
     });
     say(added.length > 1 ? `${added.length} rushs ajoutés, montage refait` : "Rush ajouté, montage refait");
   }
-  if (errors.length) say(errors.join(" · "), 7000);
+  if (onlyHeld) say("Le téléphone n'a pas voulu garder les rushs : monte et exporte avant de fermer l'app", 8000);
+  if (errors.length) say(errors.join(" · "), 9000);
 }
 
 export async function removeRush(id: string, rushId: string) {
@@ -169,7 +175,7 @@ export async function setMusic(id: string, file: File) {
     if (old) await deleteFile(old.fileKey);
     say(`Tempo trouvé : ${Math.round(music.bpm)} BPM · coupes calées dessus`);
   } catch (e) {
-    say(`Musique illisible : ${(e as Error).message}`, 6000);
+    say(`Musique illisible : ${errText(e)}`, 6000);
   } finally {
     busy.value = null;
   }

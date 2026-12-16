@@ -9,6 +9,7 @@ import type { Pace, Project, TextAnim, TextLayer, Transition } from "../types";
 import { Field, fmt, fmt1, Icon, Seg, Slider } from "./bits";
 import { ExportSheet } from "./ExportSheet";
 import { applyMark, type Mark } from "./marks";
+import { errText } from "../db";
 
 type Tab = "montage" | "textes" | "son" | "rushs" | "reglages";
 export function ProjectView({ project }: { project: Project }) {
@@ -382,7 +383,7 @@ function ImportButton({ project, onDone }: { project: Project; onDone: () => voi
         await saveNewStyle(r.style, r.note);
       }
     } catch (e) {
-      say((e as Error).message, 6000);
+      say(errText(e), 6000);
     }
   };
   return (
