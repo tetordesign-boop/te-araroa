@@ -462,6 +462,9 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
       { id: "v2-wk-classique", engine: "webkit", ctx: mobile(false), url: "?da=classique#/lieu/s2", plain: 25000, act: diag, probe: "window.__qa" },
       { id: "v2-wk-plan", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", pre: prefs({ base: "explore", contours: true, sun: false }), plain: 25000, act: diag, probe: "window.__qa" },
       { id: "v2-wk-noveil", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["logo-veil", "island-lines", "island-coast"]), probe: "window.__qa" },
+      { id: "v3-wk-noveilonly", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["logo-veil"]), probe: "window.__qa" },
+      { id: "v3-wk-noislands", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["island-lines", "island-coast"]), probe: "window.__qa" },
+      { id: "v3-wk-veilhidden", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: async (p) => { await p.evaluate(() => { const m = window.__tm.map; m.setLayoutProperty("logo-veil", "visibility", "none"); m.triggerRepaint(); }); await p.waitForTimeout(9000); await diag(p); }, probe: "window.__qa" },
       { id: "v2-wk-nohs", engine: "webkit", ctx: mobile(false), url: "#/lieu/s2", plain: 20000, act: drop(["hillshade", "water-tint"]), probe: "window.__qa" },
     ];
   })(),
