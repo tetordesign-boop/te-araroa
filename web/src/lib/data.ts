@@ -230,7 +230,32 @@ export const dayByNumber = computed(() => new Map(days.value.map((d) => [d.day_n
 
 export const latestDay = computed<Day | null>(() => days.value[days.value.length - 1] ?? null);
 
-export const latestPosition = computed<Position | null>(() => positions.value[positions.value.length - 1] ?? null);
+/** His newest recorded point: OwnTracks, a photo's GPS, a check-in. */
+const lastRecorded = computed<Position | null>(() => positions.value[positions.value.length - 1] ?? null);
+
+/** When a day went on the site (its first publication; later edits don't move it). */
+const publishedAt = (d: Day) => d.created_at ?? d.updated_at;
+
+/** Whether a point was recorded after a day: on a later date in New Zealand, or after the day was published. */
+export function afterDay(p: Position, d: Day): boolean {
+  return nzToday(new Date(p.recorded_at)) > d.date || Date.parse(p.recorded_at) > Date.parse(publishedAt(d));
+}
+
+/**
+ * Where he is. A day goes on the site once it is walked, so its end (the evening's camp) is where he is: it outranks
+ * the points recorded during that day (the last photo with GPS can be hours and kilometres before the camp), until a
+ * point recorded after the day takes over. The day's end counts from the moment the day was published.
+ */
+export const latestPosition = computed<Position | null>(() => {
+  const p = lastRecorded.value;
+  const d = latestDay.value;
+  if (!d || d.end_lng === null || d.end_lat === null) return p;
+  if (p && afterDay(p, d)) return p;
+  return {
+    id: -d.day_number, recorded_at: publishedAt(d), lng: d.end_lng, lat: d.end_lat, alt: null, acc: null,
+    source: "day", note: null, endKm: d.end_km,
+  };
+});
 
 export const liveState = computed<"live" | "stale" | "none">(() => {
   const p = latestPosition.value;
@@ -256,6 +281,8 @@ export const livePlacement = computed(() => {
   const p = latestPosition.value;
   if (!p) return null;
   const snap = route.value.nearest([p.lng, p.lat]);
+  // a day's end sits where the day says on the trail (the camp can be a little off it)
+  if (p.source === "day" && p.endKm != null) return { km: p.endKm, dist: snap.dist, point: route.value.pointAt(p.endKm), onTrail: snap.dist < 3000 };
   return { ...snap, onTrail: snap.dist < 3000 };
 });
 
@@ -265,7 +292,7 @@ export const progressKm = computed<number>(() => {
   const lp = livePlacement.value;
   const ld = latestDay.value;
   const pos = latestPosition.value;
-  if (lp?.onTrail && pos && (!ld || pos.recorded_at.slice(0, 10) >= ld.date)) km = Math.max(km, lp.km);
+  if (lp?.onTrail && pos && (!ld || nzToday(new Date(pos.recorded_at)) >= ld.date)) km = Math.max(km, lp.km);
   return Math.min(km, route.value.total);
 });
 

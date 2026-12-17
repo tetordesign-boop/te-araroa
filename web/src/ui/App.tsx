@@ -3,7 +3,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { OFFLINE_MAP } from "../config";
 import { lang, t } from "../i18n";
 import {
-  dayByNumber, days, latestDay, latestPosition, liveState, media, mediaPositions, phase, positions,
+  afterDay, dayByNumber, days, latestDay, latestPosition, liveState, media, mediaPositions, phase, positions,
   progressKm, route, settings, status, walked, offline,
 } from "../lib/data";
 import { relTime } from "../lib/format";
@@ -52,7 +52,7 @@ const mapData = computed<MapData>(() => {
   const ld = latestDay.value;
   let recent: LngLat[] = [];
   if (lp && ld) {
-    const after = positions.value.filter((p) => p.recorded_at.slice(0, 10) > ld.date || p.recorded_at > ld.updated_at);
+    const after = positions.value.filter((p) => afterDay(p, ld));
     if (after.length) {
       const start: LngLat | null = ld.end_lng !== null && ld.end_lat !== null ? [ld.end_lng, ld.end_lat] : null;
       recent = [...(start ? [start] : []), ...after.map((p) => [p.lng, p.lat] as LngLat)];

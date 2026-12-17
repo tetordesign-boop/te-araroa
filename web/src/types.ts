@@ -105,8 +105,11 @@ export interface Position {
   lat: number;
   alt: number | null;
   acc: number | null;
-  source: "owntracks" | "checkin" | "photo" | "manual";
+  /** ("day": not a recorded point but the end of the last published day, where he camps) */
+  source: "owntracks" | "checkin" | "photo" | "manual" | "day";
   note: string | null;
+  /** for a day's end: its km on the trail */
+  endKm?: number | null;
 }
 
 export type ReactionKey = "heart" | "clap" | "fire" | "wow";
