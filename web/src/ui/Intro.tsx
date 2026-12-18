@@ -4,7 +4,7 @@
 import { batch } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { lang, setLang, t } from "../i18n";
-import { clock, dayOnTrail, days, latestPosition, liveState, phase, progressKm, route, settings, status } from "../lib/data";
+import { clock, dayOnTrail, days, kmWalked, latestPosition, liveState, phase, route, settings, status } from "../lib/data";
 import { daysBetween, fmtDate, fmtKm, nzToday } from "../lib/format";
 import { play } from "../lib/sound";
 import { Mark } from "./icons";
@@ -41,7 +41,7 @@ function Today() {
   }
   const n = dayOnTrail.value;
   if (ph === "after") return <p class="intro__today">{t("finished", { n: n ?? "" })}</p>;
-  const km = fmtKm(progressKm.value, l, 0);
+  const km = fmtKm(kmWalked.value, l, 0);
   const state = latestPosition.value ? (liveState.value === "live" ? t("live") : t("lastKnown")) : null;
   const rest = n ? t("introDayKm", { n, km }) : `${km} km`;
   return (

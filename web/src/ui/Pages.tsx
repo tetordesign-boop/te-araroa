@@ -2,7 +2,7 @@ import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { mediaUrl } from "../config";
 import { lang, t } from "../i18n";
-import { clock, coverOf, dayOnTrail, days, media, mediaByDay, progressKm, route, settings, walked, walkedKm } from "../lib/data";
+import { clock, coverOf, dayOnTrail, days, kmWalked, media, mediaByDay, progressKm, route, settings, walked } from "../lib/data";
 import { addDays, fmtDate, fmtInt, fmtKm, nzToday, typo } from "../lib/format";
 import { places, profile } from "../lib/places";
 import type { Day } from "../types";
@@ -189,7 +189,7 @@ export function Journal() {
           <p class="sub page__sub">
             {t("journalSub", {
               days: list.length === 1 ? t("dayOne") : t("daysN", { n: list.length }),
-              km: fmtKm(progressKm.value, l, 0),
+              km: fmtKm(kmWalked.value, l, 0),
               media: nMedia === 1 ? t("mediaOne") : t("mediaN", { n: nMedia }),
             })}
           </p>
@@ -348,8 +348,8 @@ export function Stats() {
   const ds = days.value;
   const hikeDays = ds.filter((d) => d.kind === "hike" && (dayKm(d) ?? 0) > 0);
   const rest = ds.filter((d) => d.kind === "rest").length;
-  const walkedOnFoot = walkedKm.value;
-  const prog = progressKm.value;
+  const done = kmWalked.value; // really walked, detours included
+  const prog = progressKm.value; // where he is on the trail
   const onTrail = dayOnTrail.value ?? ds.length;
   const ascent = ds.reduce((s, d) => s + (d.ascent_m ?? 0), 0);
   const nMedia = media.value.length;
@@ -367,7 +367,7 @@ export function Stats() {
       {!ds.length ? <TrailAhead /> : (
         <>
           <div class="bigline">
-            <span class="num bigline__v">{fmtKm(prog, l, 0)}</span>
+            <span class="num bigline__v">{fmtKm(done, l, 0)}</span>
             <span class="bigline__u">{t("walkedSoFar", { total: fmtKm(total, l, 0) })}</span>
           </div>
           <div style={{ marginTop: "10px" }}>
@@ -388,8 +388,8 @@ export function Stats() {
             ) : null}
             <div><dt>{rest === 1 ? t("statRestOne") : t("statRest")}</dt><dd class="num">{fmtInt(rest, l)}</dd></div>
             <div><dt>{t("statMedia")}</dt><dd class="num">{fmtInt(nMedia, l)}</dd></div>
-            {walkedOnFoot > 0 && Math.abs(walkedOnFoot - prog) > 2 && (
-              <div><dt>{l === "fr" ? "à pied" : "on foot"}</dt><dd class="num">{fmtKm(walkedOnFoot, l, 0)}<small>km</small></dd></div>
+            {Math.abs(done - prog) >= 1 && (
+              <div><dt>{l === "fr" ? "Km du tracé" : "Trail km"}</dt><dd class="num">{fmtKm(prog, l, 0)}<small>km</small></dd></div>
             )}
           </dl>
 
