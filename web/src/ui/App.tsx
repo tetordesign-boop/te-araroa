@@ -31,6 +31,7 @@ import { startReplay } from "./replayControl";
 import { Sheet } from "./Sheet";
 import { Intro } from "./Intro";
 import { LiquidNav } from "./LiquidNav";
+import { NotifyPrompt } from "./Notify";
 import { lazy, whenIdle } from "./lazy";
 import {
   arrival, arrivalDue, cameraShow, detent, FLYOVER_RE, go, goBack, introBrief, introOpen, isDesktop, mapApi, mapBearing, mapFailed, replayState, searchQuery, toastMsg,
@@ -543,6 +544,7 @@ export function App() {
       </Sheet>
 
       <LiquidNav inert={!!trailMode.value || introOpen.value || tunnelOpen.value} />
+      <NotifyPrompt />
 
       <ReplayFab />
       <ReplayHud />
