@@ -92,6 +92,8 @@ class Roller {
   private k = 170;
   private raf = 0;
   private last = 0;
+  /** when the spring was given its target */
+  private since = 0;
   constructor(c: number, public min: number, public max: number, private frame: (c: number, v: number) => void, private settle: (c: number) => void) {
     this.c = c;
   }
@@ -115,6 +117,7 @@ class Roller {
     this.tw = null;
     this.t = Math.min(this.max, Math.max(this.min, target));
     this.k = k;
+    this.since = performance.now();
     if (v0 !== undefined) this.v = v0;
     if (reduce()) { this.halt(); this.c = this.t; this.v = 0; this.frame(this.c, 0); this.settle(this.c); return; }
     if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); }
@@ -135,8 +138,8 @@ class Roller {
     }
     const T = this.t;
     if (T === null) { this.raf = 0; return; }
-    // (real time, up to a tenth of a second a frame: on a busy phone it still arrives when it should)
-    let dt = Math.min(0.1, (now - this.last) / 1000);
+    // (real time, in small steps however few frames there are: on a busy phone it still arrives when it should)
+    let dt = Math.min(1, (now - this.last) / 1000);
     this.last = now;
     const k = this.k, damp = 2 * Math.sqrt(k);
     while (dt > 1e-5) {
@@ -145,7 +148,8 @@ class Roller {
       this.v += (k * (T - this.c) - damp * this.v) * h;
       this.c += this.v * h;
     }
-    if (Math.abs(T - this.c) < 0.0015 && Math.abs(this.v) < 0.03) {
+    // at rest (or near enough, after long enough: a spring's last hundredth of a metre takes a while)
+    if ((Math.abs(T - this.c) < 0.0015 && Math.abs(this.v) < 0.03) || (now - this.since > 2600 && Math.abs(T - this.c) < 0.02)) {
       this.c = T; this.v = 0; this.raf = 0; this.t = null;
       this.frame(this.c, 0);
       this.settle(this.c);
