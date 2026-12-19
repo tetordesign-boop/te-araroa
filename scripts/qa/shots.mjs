@@ -328,9 +328,9 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   // the Parrainer tab and the notification question at the opening (?prompt: shown to the robots too)
   { id: "n-tab-wk", engine: "webkit", ctx: mobile(false), url: "", plain: 14000, act: seq(tap(".lnav__item--sponsors"), wait(2500)), probe: "document.querySelector('.lnav [aria-current]')?.innerText + ' | ' + location.hash + ' | ' + [...document.querySelectorAll('.lnav__label')].map((e) => e.textContent + (e.scrollWidth > e.clientWidth + 0.5 ? ' [CUT]' : '')).join(' | ')" },
   { id: "n-nav-320-wk", engine: "webkit", ctx: { ...mobile(false), viewport: { width: 320, height: 568 } }, url: "", plain: 14000, probe: "[...document.querySelectorAll('.lnav__label')].map((e) => e.textContent + (e.scrollWidth > e.clientWidth + 0.5 ? ' [CUT]' : '')).join(' | ')" },
-  { id: "n-prompt-cr", ctx: mobile(false), url: "?prompt", plain: 16000, probe: "document.querySelector('.nprompt')?.innerText" },
+  { id: "n-prompt-cr", ctx: { ...mobile(false), permissions: ["notifications"] }, url: "?prompt", plain: 16000, probe: "document.querySelector('.nprompt')?.innerText" },
   { id: "n-prompt-wk", engine: "webkit", ctx: mobile(false), url: "?prompt", plain: 16000, probe: "document.querySelector('.nprompt')?.innerText" },
-  { id: "n-prompt-d", ctx: desktop(false), url: "?prompt", plain: 16000, probe: "document.querySelector('.nprompt')?.innerText" },
+  { id: "n-prompt-d", ctx: { ...desktop(false), permissions: ["notifications"] }, url: "?prompt", plain: 16000, probe: "document.querySelector('.nprompt')?.innerText" },
   { id: "p-m-shelf", ctx: mobile(false), url: "#/journal", plain: 14000, act: seq(toShelf, wait(3000)), probe: "[...document.querySelectorAll('.gf-root')].map((f) => f.querySelector('.gf-title').innerText + ' (' + f.querySelector('.gf-meta').innerText + ')').join(' ; ')" },
   { id: "p-m-shelf-open", ctx: mobile(false), url: "#/journal", plain: 14000, act: seq(toShelf, wait(1500), tap(".gf-hit"), wait(2600)), probe: "[...document.querySelectorAll('.gf-root[data-open] .gf-sheet')].map((x) => x.innerText.replace(/\\n/g, ' ')).join(' | ')" },
   { id: "p-d-shelf-open", ctx: desktop(false), url: "#/journal", plain: 14000, act: seq(toShelf, wait(1500), tap(".gf-hit"), wait(2600)) },
