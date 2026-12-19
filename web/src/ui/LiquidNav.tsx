@@ -1,8 +1,8 @@
-// The site's main navigation: Ewan, Journal, Explorer, Stats. A pill of night glass with a drop of lake water in it,
+// The site's main navigation: Ewan, Journal, Explorer, Stats, Parrainer. A pill of night glass with a drop of lake water in it,
 // after "Waterline" (Nimbus UI, guglielmogiannattasio.it), rewritten for the site: the drop stretches toward the item
 // you pick, splits into droplets on a long jump and merges back with a ripple; a touch sends a wave along the pill;
 // a mouse lifts a meniscus; each icon plays its own little scene (his marker pings, a page turns, the needle swings,
-// the bars rise). The water is a small WebGL shader drawn only inside the pill; without WebGL, a CSS drop.
+// the bars rise, the ticket comes out of its slot). The water is a small WebGL shader drawn only inside the pill; without WebGL, a CSS drop.
 // Unlike the original, the water calms down a few seconds after a touch and the drawing stops: nothing moves on its own.
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -11,8 +11,8 @@ import { da } from "../lib/da";
 import { play } from "../lib/sound";
 import { detent, go, hrefFor, view, type View } from "./state";
 
-type Fx = "ping" | "page" | "needle" | "bars";
-type Tab = { name: "home" | "journal" | "explore" | "stats"; label: string; icon: JSX.Element; fx: Fx };
+type Fx = "ping" | "page" | "needle" | "bars" | "ticket";
+type Tab = { name: "home" | "journal" | "explore" | "stats" | "sponsors"; label: string; icon: JSX.Element; fx: Fx };
 
 const ico = (body: JSX.Element) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{body}</svg>
@@ -36,14 +36,23 @@ const IconStats = () => ico(<>
   <path class="lnav-bar" d="M12 19.2V7.4" stroke-width="2.6" />
   <path class="lnav-bar" d="M18 19.2v-8.8" stroke-width="2.6" />
 </>);
+/** a hut ticket (the sponsorship page's kilometres are tickets): it comes out of its slot, foil catching the light */
+const IconSponsor = () => ico(<>
+  <g class="lnav-tk">
+    <path d="M5 6.4h14a2 2 0 012 2v2.1a1.6 1.6 0 000 3v2.1a2 2 0 01-2 2H5a2 2 0 01-2-2v-2.1a1.6 1.6 0 000-3V8.4a2 2 0 012-2z" />
+    <path d="M15.2 8.6v6.8" stroke-width="1.5" stroke-dasharray="1.4 1.9" />
+    <path class="lnav-glint" d="M9.6 9.2l-2 5.6" stroke-width="1.6" />
+  </g>
+</>);
 
-/** Which tab a view belongs to (a day is in the journal, a place in the explorer); -1 for none ("À propos"). */
+/** Which tab a view belongs to (a day is in the journal, a place in the explorer); -1 for none ("À propos", the pack…). */
 function tabOf(v: View): number {
   switch (v.name) {
     case "home": return 0;
     case "journal": case "day": return 1;
     case "explore": case "place": return 2;
     case "stats": return 3;
+    case "sponsors": return 4;
     default: return -1;
   }
 }
@@ -169,6 +178,7 @@ export function LiquidNav({ inert }: { inert?: boolean }) {
     { name: "journal", label: t("navJournal"), icon: IconJournal(), fx: "page" },
     { name: "explore", label: t("navExplore"), icon: IconExplore(), fx: "needle" },
     { name: "stats", label: t("navStats"), icon: IconStats(), fx: "bars" },
+    { name: "sponsors", label: t("navSponsor"), icon: IconSponsor(), fx: "ticket" },
   ];
   const current = tabOf(view.value);
   const navRef = useRef<HTMLElement>(null);

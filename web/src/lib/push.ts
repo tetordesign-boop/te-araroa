@@ -65,7 +65,12 @@ async function save(sub: PushSubscription) {
 
 /** Where this phone stands; also re-sends its subscription once a day (the browser can renew it in between). */
 export async function refreshPush() {
-  if (MOCK) { if (pushState.peek() === "unknown") pushState.value = new URLSearchParams(location.search).has("push") ? "on" : "off"; return; }
+  if (MOCK) {
+    // (?push: already on; ?push=install: an iPhone in Safari)
+    const q = new URLSearchParams(location.search);
+    if (pushState.peek() === "unknown") pushState.value = q.get("push") === "install" ? "install" : q.has("push") ? "on" : "off";
+    return;
+  }
   if (pushReady.peek() === null) serverKey().then(() => { pushReady.value = true; }, () => { pushReady.value = false; });
   if (!capable()) { pushState.value = isApple() && !standalone() ? "install" : "unsupported"; return; }
   if (Notification.permission === "denied") { pushState.value = "denied"; return; }

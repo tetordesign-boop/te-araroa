@@ -230,8 +230,16 @@ export const dayByNumber = computed(() => new Map(days.value.map((d) => [d.day_n
 
 export const latestDay = computed<Day | null>(() => days.value[days.value.length - 1] ?? null);
 
+/** A fix this vague (metres) is the phone guessing from a mast, not GPS: one in a bay with no signal can land
+ * kilometres away, so the site leaves it out (it stays in the database and the Carnet). Photos and check-ins carry
+ * no accuracy and always count. */
+export const MAX_FIX_ACC_M = 250;
+
+/** His points the site can trust, oldest first. */
+export const fixes = computed<Position[]>(() => positions.value.filter((p) => p.acc == null || p.acc <= MAX_FIX_ACC_M));
+
 /** His newest recorded point: OwnTracks, a photo's GPS, a check-in. */
-const lastRecorded = computed<Position | null>(() => positions.value[positions.value.length - 1] ?? null);
+const lastRecorded = computed<Position | null>(() => fixes.value[fixes.value.length - 1] ?? null);
 
 /** When a day went on the site (its first publication; later edits don't move it). */
 const publishedAt = (d: Day) => d.created_at ?? d.updated_at;
@@ -297,6 +305,24 @@ export const progressKm = computed<number>(() => {
 });
 
 export const walkedKm = computed(() => walked.value.hike.reduce((s, [a, b]) => s + (b - a), 0));
+
+/**
+ * The kilometres he really walked: each walking day's own distance (what his watch says, typed in the Carnet; the
+ * trail's km between start and end when he left it blank), plus today's way along the trail since the last day's
+ * end. Not the same as where he is on the trail (progressKm): detours to a camp, a hut, water, all count here.
+ */
+export const kmWalked = computed<number>(() => {
+  let sum = 0, lastEnd: number | null = null;
+  for (const d of days.value) {
+    if (d.kind === "hike") {
+      const k = d.distance_km ?? (d.start_km !== null && d.end_km !== null ? Math.abs(d.end_km - d.start_km) : 0);
+      sum += Math.max(0, k);
+    }
+    if (d.end_km !== null) lastEnd = Math.max(lastEnd ?? 0, d.end_km);
+  }
+  const ahead = lastEnd !== null ? Math.max(0, progressKm.value - lastEnd) : progressKm.value;
+  return sum + ahead;
+});
 
 export const phase = computed<"before" | "during" | "after">(() => {
   const s = settings.value;

@@ -3,7 +3,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { OFFLINE_MAP } from "../config";
 import { lang, t } from "../i18n";
 import {
-  afterDay, dayByNumber, days, latestDay, latestPosition, liveState, media, mediaPositions, phase, positions,
+  afterDay, dayByNumber, days, fixes, latestDay, latestPosition, liveState, media, mediaPositions, phase,
   progressKm, route, settings, status, walked, offline,
 } from "../lib/data";
 import { relTime } from "../lib/format";
@@ -31,6 +31,7 @@ import { startReplay } from "./replayControl";
 import { Sheet } from "./Sheet";
 import { Intro } from "./Intro";
 import { LiquidNav } from "./LiquidNav";
+import { NotifyPrompt } from "./Notify";
 import { lazy, whenIdle } from "./lazy";
 import {
   arrival, arrivalDue, cameraShow, detent, FLYOVER_RE, go, goBack, introBrief, introOpen, isDesktop, mapApi, mapBearing, mapFailed, replayState, searchQuery, toastMsg,
@@ -52,7 +53,7 @@ const mapData = computed<MapData>(() => {
   const ld = latestDay.value;
   let recent: LngLat[] = [];
   if (lp && ld) {
-    const after = positions.value.filter((p) => afterDay(p, ld));
+    const after = fixes.value.filter((p) => afterDay(p, ld));
     if (after.length) {
       const start: LngLat | null = ld.end_lng !== null && ld.end_lat !== null ? [ld.end_lng, ld.end_lat] : null;
       recent = [...(start ? [start] : []), ...after.map((p) => [p.lng, p.lat] as LngLat)];
@@ -543,6 +544,7 @@ export function App() {
       </Sheet>
 
       <LiquidNav inert={!!trailMode.value || introOpen.value || tunnelOpen.value} />
+      <NotifyPrompt />
 
       <ReplayFab />
       <ReplayHud />

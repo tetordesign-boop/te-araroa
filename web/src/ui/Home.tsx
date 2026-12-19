@@ -2,7 +2,7 @@ import { mediaUrl } from "../config";
 import { lang, setLang, t, type Key } from "../i18n";
 import {
   clock, coverOf, dayOnTrail, dayTitle, days, latestPosition, livePlacement, liveState, mediaByDay,
-  phase, progressKm, route, settings, walked,
+  kmWalked, phase, progressKm, route, settings, walked,
 } from "../lib/data";
 import { addDays, daysBetween, fmtDate, fmtInt, fmtKm, nzHour, nzTime, nzToday, relTimeShort, typo } from "../lib/format";
 import { nextPlace, places, type Place } from "../lib/places";
@@ -88,20 +88,22 @@ const upTo = (ranges: [number, number][], max: number): [number, number][] =>
 function Now() {
   const l = lang.value;
   const r = route.value;
-  const km = progressKm.value;
+  const km = progressKm.value; // where he is on the trail (the strip)
+  const done = kmWalked.value; // what he really walked (the big number)
   const ph = phase.value;
   const n = dayOnTrail.value;
   // the arrival: the kilometres count up with the trail drawing itself on the map
   const a = arrival.value;
   const shown = a === null ? km : km * a;
+  const shownDone = a === null ? done : done * a;
   return (
     <section class="now">
       <Status />
       <div class="now__row">
         <div class="now__km">
           {/* past 1 000 km the number gets narrower (by the final figure: no jump while it counts up) */}
-          <span class={`num now__big${km >= 999.5 ? " is-long" : ""}`} aria-hidden={a !== null}>{fmtKm(shown, l, 0)}</span>
-          {a !== null && <span class="sr-only">{fmtKm(km, l, 0)}</span>}
+          <span class={`num now__big${done >= 999.5 ? " is-long" : ""}`} aria-hidden={a !== null}>{fmtKm(shownDone, l, 0)}</span>
+          {a !== null && <span class="sr-only">{fmtKm(done, l, 0)}</span>}
           <span class="now__unit">km</span>
         </div>
         <div class="now__side">
