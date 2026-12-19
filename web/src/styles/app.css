@@ -904,8 +904,8 @@ html.is-intro .lnav-fade, html.is-trail-mode .lnav-fade { opacity: 0; }
   left: 50%; bottom: calc(var(--safe-b) + 10px + var(--nav-h) + 10px); translate: -50% 0;
   width: min(420px, calc(100% - 24px - var(--safe-l) - var(--safe-r)));
   display: flex; align-items: flex-start; gap: 12px; padding: 14px 14px 12px; border-radius: 26px;
-  /* (denser than the small controls' glass: it sits over the sheet's words, which mustn't show through) */
-  background: var(--surface-solid); background: color-mix(in srgb, var(--surface-solid) 90%, transparent);
+  /* (solid, not see-through like the small controls' glass: it sits over the sheet's big white numbers) */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 46%), var(--surface-solid);
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.12), inset 0 0 0 1px var(--line), 0 18px 40px -16px rgba(0, 0, 0, 0.9);
   touch-action: pan-x; -webkit-user-select: none; user-select: none;
   transform: translateY(var(--dy, 0px)); transform-origin: 50% 100%;
