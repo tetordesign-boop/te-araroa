@@ -1,32 +1,31 @@
 // "Les tickets du sentier": sponsor a kilometre of my Te Araroa. On the trail you pay the huts with tickets, so here
-// each kilometre is one. The whole trail is drawn as its skyline (the elevation profile): a finger slides along it, an
-// orange cursor follows with the km, the place and the height, and holds on to a pass when near one; let go and the
-// kilometre's ticket comes out of the slot below, foil catching the light. "Je veux ce ticket" opens a small form
+// each kilometre is one. It's chosen in the viseur (ui/Viseur.tsx): the whole trail as its skyline to get near, and a
+// loupe under it, about six kilometres at a time, that rolls under the finger and comes to rest on one (or a number or
+// a place typed in). The first time it rests, the kilometre's ticket comes out of the slot below, foil catching the
+// light; after that its number rolls with the needle. "Je veux ce ticket" opens a small form
 // inside it: the price is free (0 € is a choice like any other). With a price, the payment goes straight to Stripe and
 // the ticket is given as soon as it's paid; for nothing, it's a request I accept in the Carnet. At the foot, "un coup de pouce": a small line that opens on one field, the amount people
 // want to give (Stripe still lets them change it), for those who just want
 // to help.
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { lang, t } from "../i18n";
 import { fmtInt, typo } from "../lib/format";
-import { profile } from "../lib/places";
 import { play } from "../lib/sound";
 import {
-  buySpot, confirmPayment, giveGift, heightAt, kmOf, kmSpot, linkLabel, loadTaken, logoSrc, MAX_EUR, MIN_EUR, nearKm,
-  passes, requestSpot, sweepPayments, taken, totalKm, type Paid, type Spot } from "../lib/sponsors";
+  buySpot, confirmPayment, giveGift, kmSpot, linkLabel, loadTaken, logoSrc, MAX_EUR, MIN_EUR,
+  requestSpot, sweepPayments, taken, totalKm, type Paid, type Spot } from "../lib/sponsors";
 import type { Lang } from "../types";
 import { ChevronRight } from "./icons";
 import { PageHead } from "./Pages";
 import { route } from "../lib/data";
 import { NoteToEwan } from "./NoteToEwan";
 import { go, hrefFor, isDesktop, mapApi } from "./state";
+import { kmMeta, Odo, Viseur } from "./Viseur";
 
 // ------------------------------------------------------------------ words (first person; place names stay as they are)
 const W = {
   fr: {
     lead: "Je marche 1 334 km, de Ship Cove à Bluff. Chaque kilomètre peut porter votre nom ou celui de votre marque, au prix que vous voulez, même gratuitement. Sur le sentier, on paie les refuges avec des tickets : ici, chaque kilomètre en est un.",
-    hint: "Glissez le long du sentier",
-    hintKeys: "Flèches pour avancer, Entrée pour prendre le ticket",
     kind: "Ticket du sentier",
     gets: "Votre nom ou votre logo sur la carte à ce kilomètre, avec votre lien. Et quand j'y passe, je vous envoie une photo de l'endroit.",
     near: "près de",
@@ -64,8 +63,6 @@ const W = {
   },
   en: {
     lead: "I'm walking 1,334 km, from Ship Cove to Bluff. Every kilometre can carry your name or your brand's, at whatever price you like, even for free. On the trail you pay for huts with tickets: here, every kilometre is one.",
-    hint: "Slide along the trail",
-    hintKeys: "Arrow keys to move, Enter to take the ticket",
     kind: "Trail ticket",
     gets: "Your name or logo on the map at this kilometre, with your link. And when I walk through it, I send you a photo of the spot.",
     near: "near",
@@ -134,19 +131,27 @@ const fmtK = (km: number, l: Lang) => fmtInt(Math.round(km), l);
 
 export function SponsorsPage({ paid }: { paid?: boolean }) {
   const l = lang.value, w = words();
+  /** the kilometre under the needle, once the visitor has touched the viseur; the one it last came to rest on */
+  const [live, setLive] = useState<number | null>(null);
   const [sel, setSel] = useState<Spot | null>(null);
-  const [printed, setPrinted] = useState(0); // a new print each time, even of the same ticket
-  const slot = useRef<HTMLDivElement>(null);
+  const [printed, setPrinted] = useState(false);
+  const [shine, setShine] = useState(0);
+  const viseur = useRef<HTMLDivElement>(null);
   useEffect(() => { loadTaken(true); void sweepPayments(); }, []);
 
-  const pick = (s: Spot, scroll = false) => {
+  const rest = (k: number) => {
+    const s = kmSpot(k);
+    setLive(k);
     setSel(s);
-    setPrinted((n) => n + 1);
-    play("open");
     // beside the panel, the map goes there too (on a phone it's under the page)
     const m = mapApi.value, r = route.value;
     if (m && isDesktop.value) m.flyToPlace(r.pointAt(s.km), r, s.km);
-    if (scroll) requestAnimationFrame(() => slot.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }));
+    if (!printed) {
+      // the first ticket comes out of the slot: the page goes up so that the viseur and the ticket are both in view
+      setPrinted(true);
+      play("open");
+      window.setTimeout(() => viseur.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }), 120);
+    } else setShine((n) => n + 1);
   };
 
   const total = totalKm.value;
@@ -158,11 +163,13 @@ export function SponsorsPage({ paid }: { paid?: boolean }) {
       {paid && <PaidBanner />}
       <p class="spage__lead voice">{w.lead}</p>
 
-      <Ridge onPick={(s) => pick(s, true)} selected={sel} />
+      <div ref={viseur} class="spage__viseur">
+        <Viseur selected={sel} onMove={setLive} onRest={rest} />
+      </div>
 
-      <div class="tk-slot" ref={slot} aria-live="polite">
+      <div class="tk-slot" aria-live="polite">
         <span class="tk-slot__mouth" aria-hidden="true" />
-        <div class="tk-slot__paper">{sel && <Ticket key={`${sel.id}-${printed}`} spot={sel} />}</div>
+        <div class="tk-slot__paper">{printed && live !== null && <Ticket spot={kmSpot(live)} shine={shine} />}</div>
       </div>
 
       <p class="fine spage__count">{w.counts(fmtInt(Math.max(0, total - takenKms), l), fmtInt(total, l))}</p>
@@ -272,133 +279,12 @@ function Gift() {
   );
 }
 
-// ------------------------------------------------------------------ the skyline
-const VW = 1000, VH = 200, TOP = 18;
-
-function Ridge({ onPick, selected }: { onPick: (s: Spot) => void; selected: Spot | null }) {
-  const l = lang.value, w = words();
-  const total = totalKm.value;
-  const prof = profile.value;
-  const plot = useRef<HTMLDivElement>(null);
-  const [cur, setCur] = useState<number | null>(null); // km under the finger
-  const dragging = useRef(false);
-  const [isDrag, setIsDrag] = useState(false);
-  const lastTick = useRef(-1);
-  const maxE = 2000;
-  const y = (e: number) => TOP + (VH - TOP) * (1 - Math.max(0, e) / maxE);
-
-  // the silhouette: the highest point of each slice, so no pass is lost
-  const shape = useMemo(() => {
-    if (!prof?.e.length) return null;
-    const n = 360, per = prof.e.length / n;
-    const pts: [number, number][] = [];
-    for (let i = 0; i < n; i++) {
-      let m = 0;
-      for (let j = Math.floor(i * per); j < Math.min(prof.e.length, Math.floor((i + 1) * per)); j++) m = Math.max(m, prof.e[j]);
-      pts.push([(i + 0.5) / n * VW, y(m)]);
-    }
-    const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
-    return { line, area: `${line}L${VW},${VH}L0,${VH}Z` };
-  }, [prof]);
-
-  const passList = passes.value, highest = Math.max(0, ...passList.map((c) => c.alt ?? 0));
-  const xOf = (km: number) => (km / total) * 100;
-  const kmAt = (clientX: number) => {
-    const r = plot.current!.getBoundingClientRect();
-    return Math.min(total, Math.max(1, Math.ceil(((clientX - r.left) / r.width) * total)));
-  };
-  // near a pass, the cursor holds on to it: the ticket is the kilometre the pass is on
-  const passNear = (k: number) => passList.find((c) => Math.abs(c.km - k) <= Math.max(3, total * 0.004)) ?? null;
-  const spotAt = (k: number): Spot => kmSpot(kmOf(passNear(k)?.km ?? k));
-
-  const move = (k: number) => {
-    setCur(k);
-    // a soft tick under the finger every hundred kilometres
-    const si = Math.floor(k / 100);
-    if (si !== lastTick.current) { if (lastTick.current !== -1) play("tap", 0.9 + (si % 5) * 0.06); lastTick.current = si; }
-  };
-  const down = (e: PointerEvent) => {
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    dragging.current = true; setIsDrag(true);
-    move(kmAt(e.clientX));
-  };
-  const drag = (e: PointerEvent) => { if (dragging.current) move(kmAt(e.clientX)); };
-  const up = (e: PointerEvent) => {
-    if (!dragging.current) return;
-    dragging.current = false; setIsDrag(false);
-    onPick(spotAt(kmAt(e.clientX)));
-  };
-  const key = (e: KeyboardEvent) => {
-    const k0 = cur ?? Math.round(total / 2);
-    const step = e.shiftKey ? 10 : 1;
-    let k = k0;
-    if (e.key === "ArrowRight" || e.key === "ArrowUp") k = k0 + step;
-    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") k = k0 - step;
-    else if (e.key === "PageUp") k = k0 + 50;
-    else if (e.key === "PageDown") k = k0 - 50;
-    else if (e.key === "Home") k = 1;
-    else if (e.key === "End") k = total;
-    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(spotAt(k0)); return; }
-    else return;
-    e.preventDefault();
-    move(Math.min(total, Math.max(1, k)));
-  };
-
-  // what the readout says: the pass it holds on to, or the km and what it's near
-  const shown = cur ?? selected?.km ?? null;
-  let readout = w.hint;
-  if (shown !== null) {
-    const c = passNear(shown);
-    const h = c?.alt ?? heightAt(shown);
-    if (c) readout = `${c.name} · km ${fmtK(kmOf(c.km), l)}${h ? ` · ${fmtInt(h, l)} m` : ""}`;
-    else { const n = nearKm(shown); readout = `km ${fmtK(shown, l)}${n ? ` · ${w.near} ${n}` : ""}${h !== null ? ` · ${fmtInt(h, l)} m` : ""}`; }
-  }
-  const cursorKm = shown !== null ? (passNear(shown)?.km ?? shown) : null;
-  const tk = taken.value;
-  const takenKms = [...tk.keys()].map((id) => /^km-(\d+)$/.exec(id)).filter(Boolean).map((m) => +m![1]);
-
-  return (
-    <section class="ridge" aria-label={l === "fr" ? "Le sentier en relief" : "The trail's skyline"}>
-      <p class={`ridge__readout num${shown !== null ? " is-on" : ""}`} aria-hidden="true">{readout}</p>
-      <div ref={plot} class={`ridge__plot${isDrag ? " is-drag" : ""}`} role="slider" tabIndex={0}
-        aria-label={w.hint} aria-valuemin={1} aria-valuemax={total} aria-valuenow={cur ?? undefined} aria-valuetext={readout}
-        aria-describedby="ridge-keys"
-        onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={() => { dragging.current = false; setIsDrag(false); }} onKeyDown={key}
-        onBlur={() => !dragging.current && setCur(null)}>
-        <svg class="ridge__svg" viewBox={`0 0 ${VW} ${VH}`} preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="ridge-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#5CD6E6" stop-opacity="0.34" />
-              <stop offset="0.55" stop-color="#5CD6E6" stop-opacity="0.08" />
-              <stop offset="1" stop-color="#5CD6E6" stop-opacity="0" />
-            </linearGradient>
-          </defs>
-          {shape && <path class="ridge__area" d={shape.area} fill="url(#ridge-fill)" />}
-          {shape && <path class="ridge__line" d={shape.line} />}
-        </svg>
-        {takenKms.map((k) => <span class="ridge__tick" style={{ left: `${xOf(k)}%` }} />)}
-        {passList.map((c) => {
-          const id = `km-${kmOf(c.km)}`;
-          return <span class={`ridge__col${tk.has(id) ? " is-taken" : ""}${c.alt === highest ? " is-top" : ""}${selected?.id === id ? " is-sel" : ""}`}
-            style={{ left: `${xOf(c.km)}%`, top: `${(y(c.alt ?? 0) / VH) * 100}%` }} />;
-        })}
-        {cursorKm !== null && <span class="ridge__cursor" style={{ left: `${xOf(cursorKm)}%` }} />}
-      </div>
-      <div class="ridge__ends fine" aria-hidden="true"><span>Ship Cove · km 0</span><span>Bluff · km {fmtInt(total, l)}</span></div>
-      <p class="sr-only" id="ridge-keys">{w.hintKeys}</p>
-    </section>
-  );
-}
-
 // ------------------------------------------------------------------ tickets
 /** a ticket number: the km */
 const serial = (s: Spot) => String(s.km).padStart(4, "0");
 
-/** what a kilometre is near, and its height */
-function metaOf(s: Spot, l: Lang): string {
-  const n = nearKm(s.km), h = heightAt(s.km);
-  return [n ? `${W[l].near} ${n}` : null, h !== null ? `${fmtInt(h, l)} m` : null].filter(Boolean).join(" · ");
-}
+/** what a kilometre is (the same words as the viseur's) */
+const metaOf = (s: Spot, l: Lang) => kmMeta(s.km, l).text;
 
 /** A logo chosen by the buyer, made small and square-safe here (at most 320 px, PNG on white): a few tens of kB. */
 async function shrinkLogo(file: File): Promise<Blob | null> {
@@ -418,7 +304,7 @@ async function shrinkLogo(file: File): Promise<Blob | null> {
   } catch (_) { return null; }
 }
 
-function Ticket({ spot }: { spot: Spot }) {
+function Ticket({ spot, shine: shineN = 0 }: { spot: Spot; shine?: number }) {
   const l = lang.value, w = words();
   const owner = taken.value.get(spot.id);
   const by = owner?.name;
@@ -440,6 +326,10 @@ function Ticket({ spot }: { spot: Spot }) {
   const priceField = useRef<HTMLInputElement>(null);
   useEffect(() => { if (open) { untilt(); whoField.current?.focus(); } }, [open]);
   useEffect(() => () => { if (mine) URL.revokeObjectURL(mine.url); }, [mine]);
+  // another kilometre: what was asked for was for the previous one
+  useEffect(() => { setSent(false); setState({ kind: "idle" }); }, [spot.id]);
+  // it came to rest again: the light runs over it
+  useEffect(() => { if (shineN) shine(); }, [shineN]);
   const price = Math.round(parseFloat(euros.replace(",", ".").replace(/\s/g, "")) || 0);
   /** for nothing (or less than a euro, which no card can pay): a free ticket */
   const free = price < MIN_EUR;
@@ -509,9 +399,16 @@ function Ticket({ spot }: { spot: Spot }) {
       <div class="tk__card">
         <div class="tk__body">
           <span class="tk__foil" aria-hidden="true" />
-          <p class="tk__top"><span>{w.kind}</span><span class="num">N° {serial(spot)}</span></p>
-          <h3 class="tk__name">{spot.name[l]}</h3>
-          {metaOf(spot, l) && <p class="tk__meta num">{metaOf(spot, l)}</p>}
+          <p class="tk__top"><span>{w.kind}</span><span class="num">N° <Odo value={serial(spot)} /></span></p>
+          {/* the stamp floats beside the number, on the second line: whatever its size, the words go round it */}
+          <h3 class="tk__name" aria-label={spot.name[l]}>
+            <span aria-hidden="true">{l === "fr" ? "Kilomètre" : "Kilometre"}<br /></span>
+            <span key={sent ? "asked" : by ? `t-${spot.id}` : "free"} class={`tk__stamp${sent ? " is-asked" : by ? " is-taken" : ""}`} aria-hidden="true">
+              {stamp}{by && !sent ? <small>{by}</small> : null}
+            </span>
+            <span aria-hidden="true"><Odo value={String(spot.km)} /></span>
+          </h3>
+          <p class="tk__meta num" key={spot.id}>{metaOf(spot, l) || "\u00a0"}</p>
           <p class="tk__gets">{w.gets}</p>
           {owner && (logo || owner.link) && (
             <p class="tk__owner">
@@ -520,9 +417,7 @@ function Ticket({ spot }: { spot: Spot }) {
             </p>
           )}
           {owner?.message && <blockquote class="tk__said">{typo(owner.message)}</blockquote>}
-          <span class={`tk__stamp${sent ? " is-asked" : by ? " is-taken" : ""}`} aria-hidden={!sent && !by}>
-            {stamp}{by && !sent ? <small>{by}</small> : null}
-          </span>
+          {(sent || by) && <span class="sr-only">{stamp}{by && !sent ? ` : ${by}` : ""}</span>}
         </div>
         <div class="tk__stub">
           {!open && !sent && (
