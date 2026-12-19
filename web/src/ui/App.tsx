@@ -3,7 +3,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { OFFLINE_MAP } from "../config";
 import { lang, t } from "../i18n";
 import {
-  afterDay, dayByNumber, days, fixes, latestDay, latestPosition, liveState, media, mediaPositions, phase,
+  dayByNumber, days, latestDay, latestPosition, liveState, media, mediaPositions, phase, recentTrace,
   progressKm, route, settings, status, walked, offline,
 } from "../lib/data";
 import { relTime } from "../lib/format";
@@ -49,22 +49,12 @@ const mapData = computed<MapData>(() => {
   const photos = media.value
     .filter((m) => mediaPositions.value.has(m.id) && byId.has(m.day_id))
     .map((m) => ({ m, c: mediaPositions.value.get(m.id)!, day: byId.get(m.day_id)! }));
-  const lp = latestPosition.value;
-  const ld = latestDay.value;
-  let recent: LngLat[] = [];
-  if (lp && ld) {
-    const after = fixes.value.filter((p) => afterDay(p, ld));
-    if (after.length) {
-      const start: LngLat | null = ld.end_lng !== null && ld.end_lat !== null ? [ld.end_lng, ld.end_lat] : null;
-      recent = [...(start ? [start] : []), ...after.map((p) => [p.lng, p.lat] as LngLat)];
-    }
-  }
   return {
     route: route.value,
     days: days.value,
     walked: walked.value,
     photos,
-    recent,
+    recent: latestPosition.value ? recentTrace.value : [],
   };
 });
 

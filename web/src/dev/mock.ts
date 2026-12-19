@@ -190,6 +190,10 @@ export async function mockData(route: Route) {
   }
   const reactions: Record<string, DayReactions> = {};
   for (const d of days) reactions[d.id] = { heart: { total: Math.floor(rnd() * 14), mine: rnd() > 0.7 }, clap: { total: Math.floor(rnd() * 6), mine: false } };
+  // ?away: a lift to Nelson for a rest (off the trail); ?riding: still in the car
+  const q = new URLSearchParams(location.search);
+  if (q.has("away")) positions.push({ id: 9001, recorded_at: new Date(now - 5 * 60000).toISOString(), lng: 173.284, lat: -41.271, alt: 10, acc: 10, speed: 0, source: "owntracks", note: null });
+  if (q.has("riding") && positions.length) positions[positions.length - 1].speed = 80;
   return { settings, days, media, positions, reactions };
 }
 

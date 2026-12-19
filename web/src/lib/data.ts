@@ -5,7 +5,7 @@ import { LIVE_THRESHOLD_MIN, MOCK, SUPABASE_KEY, SUPABASE_URL, TRAIL_URL } from 
 import { hikerName } from "../i18n";
 import type { Day, DayReactions, Media, Position, ReactionKey, Settings, Trail } from "../types";
 import liteTrail from "../data/trail-lite.json";
-import { mergeRanges, Route, type LngLat } from "./geo";
+import { haversine, mergeRanges, Route, type LngLat } from "./geo";
 import { daysBetween, nzToday } from "./format";
 import { mark } from "./perf";
 
@@ -48,7 +48,7 @@ export const clock = signal(Date.now());
  * site breaking on a database that doesn't have it yet */
 const DAY_COLS = "*";
 const MEDIA_COLS = "id,day_id,kind,path,thumb_path,embed_url,width,height,duration_s,taken_at,lng,lat,caption,caption_en,sort";
-const POS_COLS = "id,recorded_at,lng,lat,alt,acc,source,note";
+const POS_COLS = "id,recorded_at,lng,lat,alt,acc,speed,source,note";
 
 // ---------------------------------------------------------------- device id (reactions)
 export const deviceId: string = (() => {
@@ -241,6 +241,30 @@ export const fixes = computed<Position[]>(() => positions.value.filter((p) => p.
 /** His newest recorded point: OwnTracks, a photo's GPS, a check-in. */
 const lastRecorded = computed<Position | null>(() => fixes.value[fixes.value.length - 1] ?? null);
 
+// ------------------------------------------------------------------ walking, or not
+// Off the trail for a rest or a resupply (a lift to Nelson, a bus to Queenstown), his phone keeps sending where he
+// is. That's never drawn as his way nor counted as kilometres: only what is walked is. A point is walked when it's
+// near the trail and at a walker's pace.
+
+/** faster than anyone walks (km/h): a car, a bus, a boat */
+export const WALK_MAX_KMH = 12;
+/** within this of the trail, he's on it (a side trip to a hut or a campsite, a road walk beside it) */
+export const NEAR_TRAIL_M = 1500;
+/** Whether point b was taken moving faster than walking: OwnTracks' own speed (km/h), or the pace from point a
+ * (only over a real distance: the GPS wanders a little when he stands still). */
+export function riding(a: Position | null, b: Position): boolean {
+  if (b.speed != null && b.speed > WALK_MAX_KMH) return true;
+  if (!a) return false;
+  const d = haversine([a.lng, a.lat], [b.lng, b.lat]);
+  const s = (Date.parse(b.recorded_at) - Date.parse(a.recorded_at)) / 1000;
+  return d > 800 && s > 0 && (d / s) * 3.6 > WALK_MAX_KMH + 3;
+}
+/** whether his newest point was taken in a vehicle */
+export const lastRiding = computed(() => {
+  const f = fixes.value, b = f[f.length - 1];
+  return b ? riding(f[f.length - 2] ?? null, b) : false;
+});
+
 /** When a day went on the site (its first publication; later edits don't move it). */
 const publishedAt = (d: Day) => d.created_at ?? d.updated_at;
 
@@ -259,6 +283,8 @@ export const latestPosition = computed<Position | null>(() => {
   const d = latestDay.value;
   if (!d || d.end_lng === null || d.end_lat === null) return p;
   if (p && afterDay(p, d)) return p;
+  // a rest day's end is the trail where he left it, not where he rests (Nelson, by a lift): that day, his points win
+  if (p && d.kind === "rest" && nzToday(new Date(p.recorded_at)) >= d.date) return p;
   return {
     id: -d.day_number, recorded_at: publishedAt(d), lng: d.end_lng, lat: d.end_lat, alt: null, acc: null,
     source: "day", note: null, endKm: d.end_km,
@@ -273,6 +299,32 @@ export const liveState = computed<"live" | "stale" | "none">(() => {
 });
 
 /** km ranges actually walked (hike days) and transfers. */
+/**
+ * What he has walked since his last published day, as dotted lines on the map: his points after the day, near the
+ * trail and at a walker's pace. A lift or a town off the trail cuts it (nothing drawn to Nelson and back); the first
+ * part starts from the day's end if it's near it.
+ */
+export const recentTrace = computed<LngLat[][]>(() => {
+  const ld = latestDay.value;
+  if (!ld) return [];
+  const r = route.value;
+  const start: LngLat | null = ld.end_lng !== null && ld.end_lat !== null ? [ld.end_lng, ld.end_lat] : null;
+  const parts: LngLat[][] = [];
+  let cur: LngLat[] = [];
+  let prev: Position | null = null;
+  for (const p of fixes.value) {
+    if (!afterDay(p, ld)) continue;
+    const c: LngLat = [p.lng, p.lat];
+    const walking = !riding(prev, p) && r.nearest(c).dist <= NEAR_TRAIL_M;
+    prev = p;
+    if (!walking) { if (cur.length) { parts.push(cur); cur = []; } continue; }
+    if (!cur.length && !parts.length && start && haversine(start, c) <= 2000) cur.push(start);
+    cur.push(c);
+  }
+  if (cur.length) parts.push(cur);
+  return parts.filter((l) => l.length > 1);
+});
+
 export const walked = computed(() => {
   const hike: [number, number][] = [];
   const transfer: [number, number][] = [];
@@ -300,7 +352,9 @@ export const progressKm = computed<number>(() => {
   const lp = livePlacement.value;
   const ld = latestDay.value;
   const pos = latestPosition.value;
-  if (lp?.onTrail && pos && (!ld || nzToday(new Date(pos.recorded_at)) >= ld.date)) km = Math.max(km, lp.km);
+  // (his live point counts only if he's walking the trail: not passing it in a car)
+  const walking = pos?.source === "day" || (!!lp && lp.dist <= NEAR_TRAIL_M && !lastRiding.value);
+  if (lp?.onTrail && pos && walking && (!ld || nzToday(new Date(pos.recorded_at)) >= ld.date)) km = Math.max(km, lp.km);
   return Math.min(km, route.value.total);
 });
 
