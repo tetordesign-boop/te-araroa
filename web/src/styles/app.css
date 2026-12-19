@@ -904,8 +904,8 @@ html.is-intro .lnav-fade, html.is-trail-mode .lnav-fade { opacity: 0; }
   left: 50%; bottom: calc(var(--safe-b) + 10px + var(--nav-h) + 10px); translate: -50% 0;
   width: min(420px, calc(100% - 24px - var(--safe-l) - var(--safe-r)));
   display: flex; align-items: flex-start; gap: 12px; padding: 14px 14px 12px; border-radius: 26px;
-  /* (denser than the small controls' glass: it sits over the sheet's words, which mustn't show through) */
-  background: var(--surface-solid); background: color-mix(in srgb, var(--surface-solid) 90%, transparent);
+  /* (solid, not see-through like the small controls' glass: it sits over the sheet's big white numbers) */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 46%), var(--surface-solid);
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.12), inset 0 0 0 1px var(--line), 0 18px 40px -16px rgba(0, 0, 0, 0.9);
   touch-action: pan-x; -webkit-user-select: none; user-select: none;
   transform: translateY(var(--dy, 0px)); transform-origin: 50% 100%;
@@ -1937,24 +1937,95 @@ input, textarea { caret-color: var(--marker); }
    The skyline of the whole trail to slide a finger along, the slot a ticket comes out of, the tickets themselves
    (foil, perforation, stamp), and the rows of small tickets. On the trail you pay the huts with tickets. */
 .spage__lead { margin: 10px 0 0; font-size: 17px; line-height: 1.55; color: var(--story); max-width: 62ch; }
-.ridge { margin-top: 22px; padding: 14px 14px 12px; border-radius: var(--r-card);
+/* the viseur (ui/Viseur.tsx): the chosen km's number, the whole trail with its lens, a zoom callout, and the loupe */
+.spage__viseur { scroll-margin-top: 12px; }
+.viseur { position: relative; margin-top: 22px; padding: 12px 14px 12px; border-radius: var(--r-card);
   background: linear-gradient(180deg, rgba(92, 214, 230, 0.07), rgba(140, 170, 222, 0.035)); box-shadow: var(--lit), inset 0 0 0 1px var(--line); }
-.ridge__readout { margin: 0 0 8px; min-height: 22px; font-size: 15px; font-weight: 700; font-stretch: 110%; color: var(--ink-3);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color var(--dur-1); }
-.ridge__readout.is-on { color: var(--ink); }
-.ridge__plot { position: relative; height: 150px; touch-action: pan-y; cursor: crosshair; border-radius: 10px; outline-offset: 4px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.ridge__plot:focus-visible { outline: 2px solid var(--marker-ring); }
-.ridge__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.ridge__line { fill: none; stroke: var(--glacier); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; filter: drop-shadow(0 0 5px var(--glacier-glow)); }
-.ridge__col { position: absolute; width: 9px; height: 9px; margin: -5px 0 0 -4.5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 3px rgba(12, 21, 38, 0.9); pointer-events: none; transition: box-shadow var(--dur-2); }
-.ridge__col.is-top { width: 11px; height: 11px; margin: -6px 0 0 -5.5px; background: var(--marker-hot); }
-.ridge__col.is-taken { background: var(--glacier); }
-.ridge__col.is-sel { box-shadow: 0 0 0 3px rgba(12, 21, 38, 0.9), 0 0 0 6px var(--marker-ring); }
-.ridge__tick { position: absolute; bottom: 0; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--glacier); pointer-events: none; }
-.ridge__cursor { position: absolute; top: -4px; bottom: 0; width: 2px; margin-left: -1px; background: var(--marker); box-shadow: 0 0 12px var(--marker-glow); pointer-events: none; }
-.ridge__cursor::before { content: ""; position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--marker); box-shadow: 0 0 0 4px var(--marker-tint); }
-.ridge__plot:not(.is-drag) .ridge__cursor { transition: left var(--dur-2) var(--ease-out); }
-.ridge__ends { display: flex; justify-content: space-between; gap: 8px; margin: 7px 0 0; color: var(--ink-3); font-size: 12px; }
+.viseur__head { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; }
+.viseur__km { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; padding: 2px 10px 2px 2px; border-radius: 14px; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+.viseur__km:active { opacity: 0.7; }
+.viseur__km:focus-visible { outline: 2px solid var(--marker-ring); outline-offset: 2px; }
+.viseur__unit { font-size: 15px; font-weight: 760; font-stretch: 112%; color: var(--marker-hot); }
+.viseur__num { font-size: 40px; font-weight: 880; font-stretch: 122%; letter-spacing: -0.02em; transition: color var(--dur-2); }
+.viseur:not(.is-engaged) .viseur__num { color: var(--ink-3); }
+.viseur__find { flex: none; align-self: center; margin-left: 2px; color: var(--ink-3); }
+@media (max-width: 359px) { .viseur__num { font-size: 32px; } .viseur__step { width: 40px; height: 40px; } }
+.viseur__steps { display: flex; gap: 6px; flex: none; }
+.viseur__step { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--ink);
+  transition: transform 0.18s var(--spring), background-color 0.15s ease; -webkit-tap-highlight-color: transparent; }
+.viseur__step:active { transform: scale(0.9); background: var(--fill-2); }
+.viseur__step[disabled] { opacity: 0.35; transform: none; }
+.viseur__meta { margin: 2px 0 12px; min-height: 20px; font-size: 14px; line-height: 20px; font-weight: 650; color: var(--ink-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.viseur__meta.is-pass { color: var(--marker-hot); }
+.viseur__meta.is-hidden { visibility: hidden; }
+.viseur__flag { margin-left: 8px; padding: 1px 7px 2px; border-radius: 999px; font-size: 11.5px; font-weight: 760; color: var(--glacier); box-shadow: inset 0 0 0 1px currentColor; }
+
+/* the whole trail: a finger slides along it; the walked part is orange; the lens is what the loupe shows */
+.viseur__plot { position: relative; height: 92px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.viseur__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.viseur__line { fill: none; stroke: var(--glacier); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; filter: drop-shadow(0 0 4px var(--glacier-glow)); }
+.viseur__line.is-walked { stroke: var(--marker); filter: drop-shadow(0 0 4px var(--marker-glow)); }
+.viseur__col { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2.5px rgba(12, 21, 38, 0.9); pointer-events: none; transition: box-shadow var(--dur-2); }
+.viseur__col.is-top { width: 10px; height: 10px; margin: -5px 0 0 -5px; background: var(--marker-hot); }
+.viseur__col.is-taken { background: var(--glacier); }
+.viseur__col.is-sel { box-shadow: 0 0 0 2.5px rgba(12, 21, 38, 0.9), 0 0 0 5px var(--marker-ring); }
+.viseur__tick { position: absolute; bottom: 0; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px; background: var(--glacier); pointer-events: none; }
+.viseur__lens { position: absolute; top: -4px; bottom: -3px; left: 0; width: 14px; border-radius: 7px; pointer-events: none;
+  background: rgba(255, 107, 18, 0.13); box-shadow: inset 0 0 0 1.5px var(--marker), 0 0 16px -2px var(--marker-glow); }
+.viseur__cursor { position: absolute; top: -4px; bottom: -3px; left: 0; width: 2px; margin-left: -1px; background: var(--marker); pointer-events: none; }
+.viseur__end { position: absolute; top: -2px; font-size: 11px; font-weight: 650; color: var(--ink-3); pointer-events: none; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+.viseur__end--a { left: 2px; }
+.viseur__end--b { right: 2px; }
+.viseur__zoom { display: block; width: 100%; height: 20px; margin-top: 3px; overflow: visible; pointer-events: none; }
+.viseur__zoomfill { fill: rgba(255, 107, 18, 0.07); }
+.viseur__zoomedge { fill: none; stroke: var(--marker); stroke-opacity: 0.5; stroke-width: 1; stroke-dasharray: 3 3; }
+
+/* the loupe: a strip of kilometres that rolls; the needle stays in the middle */
+.viseur__ruler { position: relative; height: 120px; border-radius: 14px; overflow: hidden; touch-action: pan-y; cursor: grab; outline-offset: 3px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.12));
+  box-shadow: inset 0 0 0 1px var(--line), inset 0 12px 26px -14px rgba(0, 0, 0, 0.7);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.viseur__ruler.is-rolling { cursor: grabbing; }
+.viseur__ruler:focus-visible { outline: 2px solid var(--marker-ring); }
+.viseur__canvas { position: absolute; inset: 0; display: block;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.viseur__needle { position: absolute; left: 50%; top: 0; bottom: 0; width: 0; pointer-events: none; }
+.viseur__needle::before, .viseur__needle::after { content: ""; position: absolute; left: -6px; border: 6px solid transparent; filter: drop-shadow(0 0 6px var(--marker-glow)); }
+.viseur__needle::before { top: 0; border-top: 7px solid var(--marker); border-bottom: 0; }
+.viseur__needle::after { bottom: 0; border-bottom: 7px solid var(--marker); border-top: 0; }
+.viseur:not(.is-engaged) .viseur__needle { opacity: 0.55; }
+.viseur__hint { margin: 9px 0 0; text-align: center; color: var(--ink-3); font-size: 12.5px; }
+
+/* typing a number or a place: over the head, there all along (see Finder), shown when asked for */
+.viseur__show { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.viseur__show.is-off { visibility: hidden; }
+.vfind { position: absolute; left: 0; right: 0; top: 0; z-index: 2; opacity: 0; pointer-events: none; }
+.vfind.is-open { opacity: 1; pointer-events: auto; }
+.vfind__field { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 4px 0 14px; border-radius: 15px; background: var(--fill);
+  box-shadow: inset 0 0 0 1.5px var(--marker-ring); color: var(--ink-3); }
+.vfind.is-open .vfind__field { animation: vfind-in 0.24s var(--ease-out) both; }
+.vfind__input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0; background: transparent; color: var(--ink); font: inherit; font-size: 16px; font-weight: 620; outline: none; }
+.vfind__input::placeholder { color: var(--ink-3); font-weight: 500; }
+.vfind__input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.vfind__close { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-2); }
+.vfind__close:active { background: var(--fill-2); }
+.vfind__list { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 6; margin: 0; padding: 6px; list-style: none; border-radius: 16px;
+  background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--line), 0 18px 40px -16px rgba(0, 0, 0, 0.9); animation: vfind-in 0.2s var(--ease-out) both; }
+.vfind__opt { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px; border-radius: 11px; cursor: pointer; }
+.vfind__opt b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 720; color: var(--ink); }
+.vfind__opt span { flex: none; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.vfind__opt.is-at, .vfind__opt:active { background: var(--fill); }
+.vfind__none { padding: 12px; color: var(--ink-3); font-size: 14px; }
+@keyframes vfind-in { from { opacity: 0; transform: translateY(-4px); } }
+
+/* a number that rolls like a counter's wheels (the viseur's, the ticket's): each digit a column of 0–9 */
+.odo { display: inline; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.odo__d { position: relative; display: inline-block; line-height: 1.1; clip-path: inset(0.1em -0.15em 0.07em); }
+.odo__w { visibility: hidden; }
+.odo__s { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; text-align: center;
+  transform: translateY(calc(var(--d) * -1.1em)); transition: transform 0.6s cubic-bezier(0.22, 1.25, 0.36, 1); }
+.odo__s > span { display: block; height: 1.1em; line-height: 1.1; }
 
 /* the slot, and the paper coming out of it */
 .tk-slot { position: relative; margin-top: 20px; padding-top: 6px; min-height: 12px; }
@@ -1984,14 +2055,15 @@ input, textarea { caret-color: var(--marker); }
 @keyframes tk-foil { from { background-position: 120% 0; } to { background-position: -40% 0; } }
 .tk__top { display: flex; justify-content: space-between; gap: 10px; margin: 0; font-size: 12.5px; font-weight: 700; font-stretch: 112%; letter-spacing: 0.02em; color: var(--marker-hot); }
 .tk__top .num { color: var(--ink-3); }
-.tk__name { margin: 10px 0 0; padding-right: 112px; font-size: 30px; line-height: 1.04; font-weight: 880; font-stretch: 122%; letter-spacing: -0.03em; text-wrap: balance; }
+.tk__name { margin: 10px 0 0; font-size: 30px; line-height: 1.04; font-weight: 880; font-stretch: 122%; letter-spacing: -0.03em; text-wrap: balance; }
 .tk__meta { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .tk__gets { margin: 14px 0 0; font-family: var(--font-voice); font-size: 16px; line-height: 1.5; color: var(--story); }
-.tk__stamp { position: absolute; right: 16px; top: 42px; display: flex; flex-direction: column; align-items: center; padding: 5px 11px 6px;
+.tk__stamp { float: right; position: relative; margin: 0 -4px 4px 12px; display: flex; flex-direction: column; align-items: center; padding: 5px 11px 6px;
   border: 2.5px solid currentColor; border-radius: 9px; outline: 1px solid currentColor; outline-offset: 2px; transform: rotate(-11deg);
   font-size: 17px; line-height: 1.1; font-weight: 880; font-stretch: 120%; letter-spacing: -0.01em; color: rgba(243, 246, 251, 0.5); pointer-events: none; }
+@media (max-width: 359px) { .tk__stamp { margin-left: 8px; padding: 4px 8px 5px; font-size: 14px; } }
 .tk__stamp small { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; letter-spacing: 0; }
-.tk__stamp.is-taken { color: var(--glacier); }
+.tk__stamp.is-taken { color: var(--glacier); animation: tk-stamp 380ms cubic-bezier(0.2, 1.3, 0.4, 1) both; }
 .tk__stamp.is-asked { color: var(--marker-hot); animation: tk-stamp 440ms cubic-bezier(0.2, 1.3, 0.4, 1) both; text-shadow: 0 0 18px var(--marker-glow); }
 @keyframes tk-stamp {
   0% { opacity: 0; transform: rotate(-22deg) scale(2.6); }
@@ -2018,7 +2090,7 @@ input, textarea { caret-color: var(--marker); }
 .tk-steps li::before { content: counter(tk); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
   background: var(--marker-tint); color: var(--marker-hot); font-size: 13px; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) {
-  .tk, .tk__foil, .tk__stamp.is-asked { animation: none; }
+  .tk, .tk__foil, .tk__stamp.is-asked, .tk__stamp.is-taken { animation: none; }
   .tk__card { transition: none; }
 }
 

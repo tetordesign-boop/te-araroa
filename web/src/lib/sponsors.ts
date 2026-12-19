@@ -14,6 +14,7 @@ import type { Lang } from "../types";
 import { deviceId, route, sb } from "./data";
 import type { LngLat } from "./geo";
 import { pois, profile, shortStation } from "./places";
+import { fold } from "../map/pois";
 
 /** a kilometre of the trail: km k runs from k-1 to k */
 export interface Spot {
@@ -61,6 +62,23 @@ export function nearKm(k: number): string | null {
   }
   return best?.n ?? null;
 }
+
+/** What the km picker labels and finds by name: the trail's stops, its high passes and summits, and the huts on it
+ * (within 1.5 km), each once, west to east. */
+export interface Landmark { name: string; km: number; kind: "stop" | "pass" | "hut"; alt?: number; q: string }
+export const landmarks = computed<Landmark[]>(() => {
+  const seen = new Set<string>(), out: Landmark[] = [];
+  const add = (name: string, km: number, kind: Landmark["kind"], alt?: number) => {
+    const q = fold(name);
+    if (!name || seen.has(q)) return;
+    seen.add(q);
+    out.push({ name, km, kind, alt, q });
+  };
+  for (const s of stops.value) add(s.n, s.km, "stop");
+  for (const c of passes.value) add(c.name, c.km, "pass", c.alt);
+  for (const p of pois.value) if (p.t === "hut" && p.d <= 1500) add(p.n, p.km, "hut", p.e ?? undefined);
+  return out.sort((a, b) => a.km - b.km);
+});
 
 /** The trail's height at a km (metres), from the profile. */
 export function heightAt(km: number): number | null {
