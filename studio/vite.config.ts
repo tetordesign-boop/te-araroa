@@ -14,7 +14,7 @@ function precacheList(): Plugin {
       const walk = (d: string) => {
         for (const f of readdirSync(d)) {
           const p = join(d, f);
-          if (statSync(p).isDirectory()) walk(p);
+          if (statSync(p).isDirectory()) { if (f !== "packs") walk(p); }   // (Claude's files for one video: fetched fresh, never kept)
           else if (!/sw\.js$|\.map$/.test(f)) files.push(relative(dist, p).split("\\").join("/"));
         }
       };

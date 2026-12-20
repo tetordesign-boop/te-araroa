@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { finishEdit, finishSize, outSize, visibleTexts, hasEnglish } from "../src/brain/finish";
 import { sanitizeFinish, readImport } from "../src/claude";
 import { crc32, wav } from "../src/media/zip";
-import { SFX_KINDS, sfxSamples } from "../src/media/sfx";
+import { kitId, leadOf, startOf } from "../src/media/sfx";
+import { KIT } from "../src/media/sfx-kit";
+const FILES = Object.keys(import.meta.glob("../public/sfx/*.mp3", { query: "?url", import: "default", eager: true }));
 import type { Project, Rush } from "../src/types";
 
 const rush = (w: number, h: number, d = 160): Rush => ({ id: "r1", name: "v.mov", fileKey: "k", size: 1, shotAt: 0, duration: d, width: w, height: h, hasAudio: true, thumbs: [] });
@@ -39,7 +41,7 @@ describe("finish mode", () => {
     expect(e.motion!.map((m) => m.kind)).toEqual(["map", "chip"]);
     expect(e.motion![1]).toMatchObject({ end: 100, size: 3, text: "NELSON" });
     expect(e.sfx).toHaveLength(1);
-    expect(e.sfx![0]).toMatchObject({ kind: "whoosh", t: 9.9, gain: 1 });
+    expect(e.sfx![0]).toMatchObject({ kind: "whoosh-fast-soft", t: 9.9, gain: 1 });
     expect(() => sanitizeFinish({ texts: [], motion: [], sfx: [] }, p)).toThrow();
   });
   it("reads a returned file for a finished video", () => {
@@ -100,16 +102,28 @@ describe("zip and wav", () => {
 });
 
 describe("sound effects", () => {
-  it("are made for every kind, clean and at the same level", () => {
-    for (const k of SFX_KINDS) {
-      const s = sfxSamples(k, 48000);
-      expect(s.length).toBeGreaterThan(48000 * 0.03);
-      let peak = 0, bad = false;
-      for (const v of s) { if (!Number.isFinite(v)) bad = true; peak = Math.max(peak, Math.abs(v)); }
-      expect(bad).toBe(false);
-      expect(peak).toBeGreaterThan(0.8);
-      expect(peak).toBeLessThanOrEqual(0.9001);
-      expect(Math.abs(s[s.length - 1])).toBeLessThan(0.01);
+  it("are real sound files the app carries, every one listed", () => {
+    expect(Object.keys(KIT).length).toBeGreaterThan(40);
+    expect(FILES.length).toBe(Object.keys(KIT).length);
+    for (const [id, k] of Object.entries(KIT)) {
+      expect(FILES, id).toContain(`../public/sfx/${id}.mp3`);
+      expect(k.at).toBeGreaterThanOrEqual(0);
+      expect(k.at).toBeLessThanOrEqual(k.dur);
     }
+  });
+  it("land on their moment: a sound starts its lead before the cue's time", () => {
+    expect(leadOf("reverse-whoosh-short-soft")).toBeGreaterThan(0.2);
+    expect(startOf({ id: "a", kind: "reverse-whoosh-short-soft", t: 8.55, gain: 0.7 })).toBeCloseTo(8.55 - KIT["reverse-whoosh-short-soft"].at);
+    expect(leadOf("nothing")).toBe(0);
+  });
+  it("still read the first files' names, as real sounds", () => {
+    expect(kitId("whoosh")).toBe("whoosh-fast-soft");
+    expect(kitId("ding")).toBe("tone-ding-mid");
+    expect(kitId("boom-hit-medium")).toBe("boom-hit-medium");
+    expect(kitId("toString")).toBe(null);
+    expect(kitId("nope")).toBe(null);
+    const p = project(rush(1080, 1920, 20));
+    const e = sanitizeFinish({ sfx: [{ kind: "pop", t: 1, gain: 0.5 }, { kind: "money-register", t: 2, gain: 0.4 }, { kind: "fart", t: 3, gain: 1 }] }, p);
+    expect(e.sfx!.map((c) => c.kind)).toEqual(["pop-medium-in", "money-register"]);
   });
 });

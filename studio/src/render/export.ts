@@ -11,7 +11,7 @@ import type { Project, Style } from "../types";
 import { drawPicture, drawTexts, fontsReady } from "./draw";
 import { audibleSfx, isFinish, outSize, pictureStyle, visibleMotion, visibleTexts } from "../brain/finish";
 import { coversAt, drawMotion, loadMotionAssets } from "./motion";
-import { playCue } from "../media/sfx";
+import { playCue, prepareSfx, startOf } from "../media/sfx";
 
 export const FPS = 30;
 const SAMPLE_RATE = 48000;
@@ -121,12 +121,13 @@ export async function mixSound(project: Project, signal?: AbortSignal): Promise<
     }
   }
   // the sound effects (finish mode), over the video's own sound, a little under it
-  const cues = audibleSfx(project).filter((c) => c.t < length);
+  const cues = audibleSfx(project).filter((c) => startOf(c) < length);
   if (cues.length) {
+    if (await prepareSfx(ctx, cues)) throw new Error("Les effets sonores n'ont pas pu être chargés (pas de réseau ?). Réessaie avec du réseau, ou coupe « Effets sonores ».");
     const fx = ctx.createGain();
     fx.gain.value = 0.8;
     fx.connect(out);
-    for (const c of cues) playCue(ctx, fx, c, c.t);
+    for (const c of cues) { const at = startOf(c); playCue(ctx, fx, c, Math.max(0, at), Math.max(0, -at)); }
     anything = true;
   }
   return anything ? await ctx.startRendering() : null;

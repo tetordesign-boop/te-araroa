@@ -9,7 +9,7 @@ import type { Project, Style } from "../types";
 import { drawPicture, drawTexts, fontsReady, type Box } from "./draw";
 import { audibleSfx, outSize, pictureStyle, visibleMotion, visibleTexts } from "../brain/finish";
 import { coversAt, drawMotion, loadMotionAssets } from "./motion";
-import { playCue } from "../media/sfx";
+import { playCue, prepareSfx, startOf } from "../media/sfx";
 
 export const PREVIEW_W = 720;
 export const PREVIEW_H = 1280;
@@ -210,6 +210,7 @@ export class Player {
     // every rush, before anything waits
     const audio = this.ensureAudio();
     const resumed = audio.resume().catch(() => {});
+    void prepareSfx(audio, audibleSfx(this.project));
     for (const c of this.clips.values()) {
       if (c.unlocked) continue;
       this.routeClip(c);
@@ -282,8 +283,11 @@ export class Player {
     const a = this.sfxT, b = this.t;
     this.sfxT = b;
     if (!this.project || !this.audio || b <= a) return;
-    for (const c of audibleSfx(this.project)) {
-      if (c.t > a && c.t <= b) playCue(this.audio, this.audio.destination, c, this.audio.currentTime, b - c.t);
+    const cues = audibleSfx(this.project);
+    void prepareSfx(this.audio, cues);   // (once each: those already there are skipped)
+    for (const c of cues) {
+      const s = startOf(c);
+      if (s > a && s <= b) playCue(this.audio, this.audio.destination, c, this.audio.currentTime, b - s);
     }
   }
 
