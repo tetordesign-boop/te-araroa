@@ -311,9 +311,9 @@ const studioFinish = (id) => async (p) => {
   await still(6.5, "map");
   await p.locator('.langs button:has-text("Les deux")').click();
   await p.getByRole("button", { name: "Exporter la vidéo" }).click();
-  await p.getByText("C'est prêt").or(p.getByText("L'export n'a pas marché")).waitFor({ timeout: 300000 });
+  await p.locator(".sheet__card").getByText(/C'est prêt|L'export n'a pas marché/).first().waitFor({ timeout: 300000 });
   await p.waitForTimeout(800);
-  console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card .muted.small, .sheet__card .error").first().innerText().catch(() => "no result"));
+  console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 220)).catch(() => "no result"));
 };
 
 const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
