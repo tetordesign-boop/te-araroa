@@ -265,6 +265,53 @@ const studioExport = (id, files = ["rush-a.mp4", "rush-b.mp4"]) => async (p) => 
     console.log(`  ${id} SAYS`, said, "|", await p.locator(".strip__seg").count(), "shots");
 };
 
+// Rushs, finish mode: a video already edited elsewhere → the .zip for Claude → Claude's file (FR/EN subtitles,
+// motion, sounds) → the language switch → a full export
+const studioFinish = (id) => async (p) => {
+  const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname;
+  await p.evaluate(() => { try { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); } catch (_) {} });
+  await p.locator(".cta--ghost input[type=file]").setInputFiles(fx("rush-talk.mp4"));
+  const ok = await p.waitForSelector(".finish .step", { timeout: 120000 }).catch(() => null);
+  if (!ok) { console.log(`  ${id} SAYS import failed: ${await p.locator(".toast").allInnerTexts().then((l) => l.join(" | ")).catch(() => "?")}`); return; }
+  await p.waitForSelector(".busy", { state: "detached", timeout: 120000 }).catch(() => {});
+  const dl = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
+  await p.getByRole("button", { name: "Envoyer à Claude" }).click();
+  const d = await dl;
+  let zip = "no download";
+  if (d) {
+    const buf = readFileSync(await d.path());
+    const txt = buf.toString("latin1");
+    zip = `${d.suggestedFilename()} ${buf.length} B PK=${buf[0] === 0x50 && buf[1] === 0x4b} meta=${txt.includes("meta.json")} wav=${txt.includes("audio.wav")} frames=${(txt.match(/frames\/\d{4}_[\d.]+s\.jpg/g) || []).length / 2}`;
+  }
+  console.log(`  ${id} SAYS zip: ${zip}`);
+  const cap = (i, a, b, fr, en) => ({ id: `c${i}`, kind: "caption", text: fr, en, start: a, end: b, x: 0.5, y: 0.765, size: 0.046, anim: "none" });
+  const pack = { kind: "rushs-edit", app: "Rushs", v: 1, note: "robot", edit: {
+    texts: [cap(1, 0.2, 2.4, "Premier sous-titre", "First subtitle"), cap(2, 2.5, 4.8, "Me voilà à Picton", "Here I am in Picton"), cap(3, 5, 8.6, "Sur le Te Araroa", "On the Te Araroa"), { id: "h1", kind: "hook", text: "1 334 km / Te Araroa", start: 0, end: 2.3, x: 0.5, y: 0.3, size: 0.1, anim: "tube" }],
+    motion: [{ id: "m1", kind: "chip", start: 2.5, end: 4.8, x: 0.5, y: 0.18, size: 1, text: "Picton", sub: "17.12.2026" }, { id: "m2", kind: "map", start: 5, end: 8.6, x: 0.5, y: 0.5, size: 1, full: true, from: 0, to: 1334, text: "Ship Cove / → Bluff" }, { id: "m3", kind: "link", start: 8.7, end: 9.9, x: 0.5, y: 0.62, size: 1 }],
+    sfx: [{ id: "s1", kind: "tubeOn", t: 0.02, gain: 0.4 }, { id: "s2", kind: "pop", t: 2.5, gain: 0.4 }, { id: "s3", kind: "whoosh", t: 5, gain: 0.45 }, { id: "s4", kind: "blip", t: 8.7, gain: 0.4 }],
+  } };
+  const pf = `${OUT}/${id}-pack.rushs-edit.json`;
+  writeFileSync(pf, JSON.stringify(pack));
+  await p.locator('input[aria-label="Importer de Claude"]').setInputFiles(pf);
+  await p.waitForSelector(".langs", { timeout: 15000 }).catch(() => null);
+  console.log(`  ${id} SAYS import: ${await p.locator(".toast").allInnerTexts().then((l) => l.join(" | ")).catch(() => "?")} | langs ${await p.locator(".langs [role=radio]").allInnerTexts().then((l) => l.join("/")).catch(() => "none")}`);
+  const still = async (t, name) => {
+    await p.evaluate((t) => { const s = document.querySelector(".scrub"); s.value = String(t); s.dispatchEvent(new Event("input", { bubbles: true })); }, t);
+    await p.waitForTimeout(900);
+    const url = await p.evaluate(() => document.querySelector(".stage__canvas")?.toDataURL("image/jpeg", 0.85) ?? "");
+    if (url) writeFileSync(`${OUT}/${id}-${name}.jpg`, Buffer.from(url.split(",")[1], "base64"));
+  };
+  await still(3.2, "both");
+  await p.locator('.langs button:has-text("English")').click();
+  await still(3.2, "en");
+  await still(6.5, "map");
+  await p.locator('.langs button:has-text("Les deux")').click();
+  await p.getByRole("button", { name: "Exporter la vidéo" }).click();
+  await p.getByText("C'est prêt").or(p.getByText("L'export n'a pas marché")).waitFor({ timeout: 300000 });
+  await p.waitForTimeout(800);
+  console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card .muted.small, .sheet__card .error").first().innerText().catch(() => "no result"));
+};
+
 const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "m-intro", ctx: mobile(false), url: "?mock&intro", intro: true },
   { id: "d-intro", ctx: desktop(false), url: "?mock&intro", intro: true },
@@ -360,6 +407,8 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   // a rush where someone speaks and a B-roll: the derush (the words as the sound, B-roll over them)
   { id: "r-studio-talk", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-talk", ["rush-talk.mp4", "rush-broll.mp4"]) },
   { id: "r-studio-talk-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-talk-wk", ["rush-talk.mp4", "rush-broll.mp4"]) },
+  { id: "r-studio-finish", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFinish("r-studio-finish") },
+  { id: "r-studio-finish-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFinish("r-studio-finish-wk") },
   // the map's loading settings (December 2026): the card, the light map, the relief up close, the diagnostic panel
   { id: "q-m-modes", ctx: mobile(false), url: "?mock", act: seq(ui("u.modesOpen.value = true"), wait(900)), noSettle: true },
   { id: "q-m-modes-light", ctx: mobile(false), url: "?mock", pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "light" }), act: seq(ui("u.modesOpen.value = true"), wait(900)), noSettle: true },
