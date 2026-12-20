@@ -5,7 +5,7 @@
 import type { Edit, MotionKind, MotionLayer, Project, Segment, SfxCue, SfxKind, Style, TextAnim, TextKind, TextLayer, Transition, VoiceClip } from "./types";
 import { finishEdit, finishSize, isFinish } from "./brain/finish";
 import { picturesOf, soundOf, SPEECH_RATE } from "./media/extract";
-import { SFX_KINDS } from "./media/sfx";
+import { kitId } from "./media/sfx";
 import { wav, zip, type ZipEntry } from "./media/zip";
 import { normalizeStyle } from "./style";
 import { uid } from "./brain/montage";
@@ -202,12 +202,32 @@ export function sanitizeFinish(raw: unknown, project: Project): Edit {
   for (const c of (Array.isArray(r.sfx) ? r.sfx : []).slice(0, 500)) {
     if (!c || typeof c !== "object") continue;
     const o = c as Record<string, unknown>;
-    if (!SFX_KINDS.includes(o.kind as SfxKind)) continue;
-    sfx.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), kind: o.kind as SfxKind, t: num(o.t, 0, length, 0), gain: num(o.gain, 0, 1, 0.5) });
+    const kind: SfxKind | null = typeof o.kind === "string" ? kitId(o.kind) : null;
+    if (!kind) continue;
+    sfx.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), kind, t: num(o.t, 0, length, 0), gain: num(o.gain, 0, 1, 0.5) });
   }
   if (!texts.length && !motion.length && !sfx.length) throw new Error("Ce fichier n'a ni sous-titres, ni motion, ni sons pour cette vidéo");
   const base = finishEdit(rush);
   return { ...base, texts, motion, sfx, show: project.edit.show ?? base.show };
+}
+
+/** Claude's file for this project, put on the site (studio/packs/<project id>.json) for one tap and no file to save.
+ * null while it isn't there yet. */
+export async function fetchFinish(project: Project): Promise<string | null> {
+  const base = new URL(import.meta.env.BASE_URL, location.href);
+  const url = new URL(`packs/${encodeURIComponent(project.id)}.json?t=${Date.now()}`, base);
+  let r: Response;
+  try {
+    r = await fetch(url, { cache: "no-store" });
+  } catch (_) {
+    throw new Error("Pas de réseau : réessaie quand tu en as (ou importe le fichier que je t'ai envoyé)");
+  }
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`Le site ne répond pas (${r.status}) : réessaie dans un instant`);
+  const text = await r.text();
+  // (a page instead of the file: a server answering every address with the app itself means "not there")
+  if (/html/i.test(r.headers.get("content-type") ?? "") || /^\s*</.test(text)) return null;
+  return text;
 }
 
 export type Imported = { type: "style"; style: Style; note: string } | { type: "edit"; edit: Edit; note: string };

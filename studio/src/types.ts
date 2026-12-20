@@ -141,12 +141,12 @@ export interface MotionLayer {
 /** The subtitles' language: French, English, or both (the English under the French, smaller). */
 export type SubLang = "fr" | "en" | "both";
 
-/** A sound effect, made by the app (media/sfx.ts): no sound file to carry around. */
-export type SfxKind = "whoosh" | "swish" | "pop" | "tick" | "thump" | "rise" | "tubeOn" | "tubeOff" | "blip" | "ding";
+/** A sound effect: one of the sounds Rushs carries (public/sfx, media/sfx-kit.ts), by name. */
+export type SfxKind = string;
 export interface SfxCue {
   id: string;
   kind: SfxKind;
-  /** on the timeline, s */
+  /** on the timeline, s: the moment the sound lands (its sync point; it starts a little before) */
   t: number;
   /** 0..1 */
   gain: number;

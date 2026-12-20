@@ -1,140 +1,80 @@
-// The sound effects, made here from a few lines of synthesis (no sound file to carry): the whoosh of a title, the
-// pop of a chip, the thump of a number landing, the old screen switching on and off… One mono buffer per sound and
-// sample rate, made once. The same buffers sound in the preview and are mixed into the export.
+// Sound effects: real recorded and designed sounds (a CC0 kit made for video editing, public/sfx), not synthesised.
+// A cue's time is the moment the sound lands (its sync point: the hit of a boom, the end of a reverse whoosh), so the
+// sound starts a little before it. The files are part of the app (kept on the phone with the rest, offline too).
+import type { SfxCue } from "../types";
+import { KIT } from "./sfx-kit";
 
-import type { SfxCue, SfxKind } from "../types";
+/** the sounds the first finish files used, by their old names */
+const LEGACY: Record<string, string> = {
+  whoosh: "whoosh-fast-soft", swish: "swish-soft", pop: "pop-medium-in", tick: "data-tick", thump: "boom-hit-soft",
+  rise: "riser-1s-soft", tubeOn: "digital-power-up", tubeOff: "digital-power-down", blip: "digital-blip-subtle", ding: "tone-ding-mid",
+};
 
-export const SFX_KINDS: SfxKind[] = ["whoosh", "swish", "pop", "tick", "thump", "rise", "tubeOn", "tubeOff", "blip", "ding"];
-
-/** the same noise every time (the export sounds like the preview) */
-function noise(seed: number) {
-  let x = seed >>> 0 || 1;
-  return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) / 4294967296) * 2 - 1; };
+/** The kit sound a cue's kind names (its own name, or an old one), or null. */
+export function kitId(kind: string): string | null {
+  if (Object.prototype.hasOwnProperty.call(KIT, kind)) return kind;
+  return Object.prototype.hasOwnProperty.call(LEGACY, kind) ? LEGACY[kind] : null;
 }
-/** a state-variable filter whose cutoff can move: band-pass output */
-function svf(sr: number) {
-  let low = 0, band = 0;
-  return (x: number, hz: number, q = 0.7) => {
-    const f = 2 * Math.sin((Math.PI * Math.min(hz, sr / 6)) / sr);
-    low += f * band;
-    const high = x - low - q * band;
-    band += f * high;
-    return { band, high, low };
-  };
-}
-const env = (t: number, a: number, d: number) => (t < a ? t / a : Math.exp(-(t - a) / d));
+/** how long before its moment a cue's sound starts */
+export const leadOf = (kind: string) => KIT[kitId(kind) ?? ""]?.at ?? 0;
+/** when a cue's sound starts (may be before 0: it then starts from its middle) */
+export const startOf = (c: SfxCue) => c.t - leadOf(c.kind);
 
-function make(kind: SfxKind, sr: number): Float32Array {
-  const len = { whoosh: 0.6, swish: 0.28, pop: 0.14, tick: 0.05, thump: 0.45, rise: 1.05, tubeOn: 0.38, tubeOff: 0.48, blip: 0.16, ding: 0.95 }[kind];
-  const n = Math.ceil(len * sr);
-  const out = new Float32Array(n);
-  const rnd = noise(kind.length * 7919 + 13);
-  const f = svf(sr);
-  let ph = 0, ph2 = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / sr, k = t / len;
-    let v = 0;
-    switch (kind) {
-      case "whoosh": {
-        // air rushing past: noise through a band that sweeps up then down
-        const hz = 350 + 2600 * Math.sin(Math.PI * Math.min(1, k * 1.15));
-        const e = Math.sin(Math.PI * Math.pow(k, 0.8)) ** 2;
-        v = f(rnd(), hz, 0.5).band * e * 2.2;
-        break;
-      }
-      case "swish": {
-        const hz = 1400 + 5200 * k;
-        v = f(rnd(), hz, 0.6).band * Math.sin(Math.PI * k) ** 1.5 * 2.4;
-        break;
-      }
-      case "pop": {
-        const hz = 1150 - 520 * Math.min(1, k * 3);
-        ph += (2 * Math.PI * hz) / sr;
-        v = Math.sin(ph) * env(t, 0.003, 0.035) + rnd() * 0.25 * env(t, 0.0005, 0.004);
-        break;
-      }
-      case "tick": {
-        ph += (2 * Math.PI * 3200) / sr;
-        v = f(rnd(), 6000, 0.8).high * env(t, 0.0003, 0.003) * 1.4 + Math.sin(ph) * 0.35 * env(t, 0.001, 0.012);
-        break;
-      }
-      case "thump": {
-        // a low drum: the pitch falls, a little drive
-        const hz = 45 + 75 * Math.exp(-t / 0.05);
-        ph += (2 * Math.PI * hz) / sr;
-        v = Math.tanh(1.8 * Math.sin(ph) * env(t, 0.004, 0.16)) * 0.95 + rnd() * 0.2 * env(t, 0.0005, 0.006);
-        break;
-      }
-      case "rise": {
-        // a riser: noise opening up and a tone gliding up, cut short at the top
-        const hz = 300 + 5800 * k * k;
-        ph += (2 * Math.PI * (180 + 640 * k)) / sr;
-        const e = Math.pow(k, 1.6) * Math.min(1, (1 - k) / 0.04);
-        v = (f(rnd(), hz, 0.55).band * 1.8 + Math.sin(ph) * 0.18) * e;
-        break;
-      }
-      case "tubeOn": {
-        // the old screen switching on: a whine going up, a crackle
-        const hz = 160 * Math.pow(15, Math.min(1, k * 1.3));
-        ph += (2 * Math.PI * hz) / sr;
-        const crack = rnd() > 0.985 ? rnd() * 0.8 : 0;
-        v = (Math.sin(ph) * 0.42 + crack) * Math.sin(Math.PI * Math.min(1, k * 1.05)) + f(rnd(), 2500, 0.7).band * 0.3 * env(t, 0.01, 0.08);
-        break;
-      }
-      case "tubeOff": {
-        const hz = 2400 * Math.pow(0.05, Math.min(1, k * 1.2));
-        ph += (2 * Math.PI * hz) / sr;
-        v = Math.sin(ph) * 0.45 * (1 - k) + (i < sr * 0.004 ? rnd() * 0.5 : 0) + (k > 0.92 ? rnd() * 0.3 * (1 - (k - 0.92) / 0.08) : 0);
-        break;
-      }
-      case "blip": {
-        const hz = t < 0.065 ? 880 : 1320;
-        ph += (2 * Math.PI * hz) / sr;
-        const local = t < 0.065 ? t : t - 0.07;
-        v = (Math.sin(ph) + Math.sin(3 * ph) * 0.18) * env(local, 0.002, 0.03) * (t >= 0.065 && t < 0.07 ? 0 : 1) * 0.7;
-        break;
-      }
-      case "ding": {
-        ph += (2 * Math.PI * 1318.5) / sr;
-        ph2 += (2 * Math.PI * 2637) / sr;
-        v = (Math.sin(ph) + 0.4 * Math.sin(ph2) + 0.15 * Math.sin(3 * ph)) * env(t, 0.002, 0.32) * 0.55;
-        break;
-      }
-    }
-    out[i] = v;
+const bytes = new Map<string, Promise<ArrayBuffer>>();
+function load(id: string): Promise<ArrayBuffer> {
+  let p = bytes.get(id);
+  if (!p) {
+    p = fetch(new URL(`sfx/${id}.mp3`, new URL(import.meta.env.BASE_URL, location.href))).then((r) => {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.arrayBuffer();
+    });
+    p.catch(() => bytes.delete(id));
+    bytes.set(id, p);
   }
-  // the same level for all: peaks at 0.9, a few ms of fade at the end (no click)
-  let peak = 0;
-  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(out[i]));
-  const g = peak > 0 ? 0.9 / peak : 0;
-  const fade = Math.min(n, Math.round(sr * 0.006));
-  for (let i = 0; i < n; i++) out[i] *= g * (i >= n - fade ? (n - i) / fade : 1);
-  return out;
+  return p;
 }
 
-const made = new Map<string, Float32Array>();
-/** The samples of a sound at a sample rate (made once). */
-export function sfxSamples(kind: SfxKind, sr: number): Float32Array {
-  const key = `${kind}@${sr}`;
-  let s = made.get(key);
-  if (!s) { s = make(kind, sr); made.set(key, s); }
-  return s;
+const decoded = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
+const decoding = new WeakMap<BaseAudioContext, Map<string, Promise<boolean>>>();
+/** Gets the sounds these cues use ready in this context (live or offline), each once. Returns how many couldn't be loaded. */
+export async function prepareSfx(ctx: BaseAudioContext, cues: SfxCue[]): Promise<number> {
+  let done = decoded.get(ctx), busy = decoding.get(ctx);
+  if (!done) { done = new Map(); decoded.set(ctx, done); }
+  if (!busy) { busy = new Map(); decoding.set(ctx, busy); }
+  const ids = [...new Set(cues.map((c) => kitId(c.kind)).filter((x): x is string => !!x))];
+  const ok = await Promise.all(ids.map((id) => {
+    if (done!.has(id)) return true;
+    let p = busy!.get(id);
+    if (!p) {
+      p = (async () => {
+        try {
+          const data = (await load(id)).slice(0);   // decoding takes the buffer: a copy, the original stays for the next context
+          done!.set(id, await new Promise<AudioBuffer>((res, rej) => ctx.decodeAudioData(data, res, rej)));
+          return true;
+        } catch (_) {
+          return false;
+        } finally {
+          busy!.delete(id);
+        }
+      })();
+      busy!.set(id, p);
+    }
+    return p;
+  }));
+  return ok.filter((x) => !x).length;
 }
 
-/** A sound as an AudioBuffer for this context (live or offline). */
-export function sfxBuffer(ctx: BaseAudioContext, kind: SfxKind): AudioBuffer {
-  const data = sfxSamples(kind, ctx.sampleRate);
-  const buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
-  buf.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
-  return buf;
-}
-
-/** Plays (or schedules, in an offline mix) one cue into `dest`. */
-export function playCue(ctx: BaseAudioContext, dest: AudioNode, cue: SfxCue, when: number, offset = 0) {
+/** Plays (or schedules, in an offline mix) one cue into `dest`, its sound starting at `when` from `offset` into it.
+ * False if its sound isn't ready (prepareSfx first). */
+export function playCue(ctx: BaseAudioContext, dest: AudioNode, cue: SfxCue, when: number, offset = 0): boolean {
+  const id = kitId(cue.kind);
+  const buf = id ? decoded.get(ctx)?.get(id) : undefined;
+  if (!buf || offset >= buf.duration) return false;
   const src = ctx.createBufferSource();
-  src.buffer = sfxBuffer(ctx, cue.kind);
+  src.buffer = buf;
   const g = ctx.createGain();
   g.gain.value = Math.max(0, Math.min(1, cue.gain));
   src.connect(g).connect(dest);
   src.start(Math.max(0, when), Math.max(0, offset));
+  return true;
 }

@@ -233,3 +233,4 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .layers input[type="checkbox"]:checked::after { transform: translateX(20px); }
 .layers input[type="checkbox"]:disabled { opacity: 0.35; }
 .langs { padding: 2px 0 8px; }
+.linkfile { position: relative; display: block; margin-top: 10px; min-height: 44px; line-height: 44px; font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-align: center; cursor: pointer; }

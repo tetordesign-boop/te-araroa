@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { editLength } from "../brain/montage";
-import { makeFinishZip, readImport, shareFile } from "../claude";
+import { fetchFinish, makeFinishZip, readImport, shareFile } from "../claude";
 import { errText } from "../db";
 import { Player } from "../render/player";
 import { addRushes, busy, go, removeProject, say, setEdit, style, update } from "../store";
@@ -71,10 +71,27 @@ export function FinishView({ project }: { project: Project }) {
     if (r === "downloaded") say(`Fichier enregistré (${(file.size / 1e6).toFixed(1).replace(".", ",")} Mo) : envoie-le dans notre conversation`, 6000);
   };
 
+  const fetchIt = async () => {
+    try {
+      busy.value = { label: "Je récupère ce que Claude a fait", progress: 0.5 };
+      const text = await fetchFinish(project);
+      busy.value = null;
+      if (text === null) { say("Pas encore là : attends que je te dise que c'est prêt, puis réessaie", 6000); return; }
+      apply(text);
+    } catch (err) {
+      busy.value = null;
+      say(errText(err), 7000);
+    }
+  };
+
   const importFile = async (f: File | undefined) => {
     if (!f) return;
+    apply(await f.text());
+  };
+
+  const apply = (text: string) => {
     try {
-      const r = readImport(await f.text(), project);
+      const r = readImport(text, project);
       if (r.type !== "edit") { say("Ce fichier contient un style, pas les sous-titres de cette vidéo", 6000); return; }
       if (got && !confirm("Remplacer les sous-titres, le motion et les sons déjà là par ceux du fichier ?")) return;
       player().pause();
@@ -134,11 +151,12 @@ export function FinishView({ project }: { project: Project }) {
             <li class={`step${got ? " is-done" : ""}`}>
               <span class="step__n" aria-hidden="true">2</span>
               <div class="step__body">
-                <strong>Importer ce que je te renvoie</strong>
-                <p class="muted small">Le fichier .json que je t'envoie : enregistre-le dans Fichiers, puis choisis-le ici.</p>
-                <label class="btn btn--file">
+                <strong>Récupérer ce que j'ai fait</strong>
+                <p class="muted small">Quand je te dis que c'est prêt : un tap, tout arrive ici (sous-titres, motion, sons).</p>
+                <button type="button" class="btn btn--primary" onClick={() => void fetchIt()}><Icon name="spark" size={18} />Récupérer de Claude</button>
+                <label class="linkfile">
                   <input class="file-hit" type="file" accept=".json,application/json,text/plain" aria-label="Importer de Claude" onChange={(ev) => { void importFile((ev.target as HTMLInputElement).files?.[0]); (ev.target as HTMLInputElement).value = ""; }} />
-                  <Icon name="spark" size={18} />Importer de Claude
+                  ou importer le fichier .json que je t'ai envoyé
                 </label>
               </div>
             </li>
