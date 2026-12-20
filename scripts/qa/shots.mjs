@@ -284,11 +284,15 @@ const studioFinish = (id) => async (p) => {
     zip = `${d.suggestedFilename()} ${buf.length} B PK=${buf[0] === 0x50 && buf[1] === 0x4b} meta=${txt.includes("meta.json")} wav=${txt.includes("audio.wav")} frames=${(txt.match(/frames\/\d{4}_[\d.]+s\.jpg/g) || []).length / 2}`;
   }
   console.log(`  ${id} SAYS zip: ${zip}`);
+  // one tap: nothing on the site yet for this new video
+  await p.getByRole("button", { name: "Récupérer de Claude" }).click();
+  await p.waitForTimeout(2500);
+  console.log(`  ${id} SAYS fetch before: ${await p.locator(".toast").allInnerTexts().then((l) => l.join(" | ")).catch(() => "?")}`);
   const cap = (i, a, b, fr, en) => ({ id: `c${i}`, kind: "caption", text: fr, en, start: a, end: b, x: 0.5, y: 0.765, size: 0.046, anim: "none" });
   const pack = { kind: "rushs-edit", app: "Rushs", v: 1, note: "robot", edit: {
     texts: [cap(1, 0.2, 2.4, "Premier sous-titre", "First subtitle"), cap(2, 2.5, 4.8, "Me voilà à Picton", "Here I am in Picton"), cap(3, 5, 8.6, "Sur le Te Araroa", "On the Te Araroa"), { id: "h1", kind: "hook", text: "1 334 km / Te Araroa", start: 0, end: 2.3, x: 0.5, y: 0.3, size: 0.1, anim: "tube" }],
     motion: [{ id: "m1", kind: "chip", start: 2.5, end: 4.8, x: 0.5, y: 0.18, size: 1, text: "Picton", sub: "17.12.2026" }, { id: "m2", kind: "map", start: 5, end: 8.6, x: 0.5, y: 0.5, size: 1, full: true, from: 0, to: 1334, text: "Ship Cove / → Bluff" }, { id: "m3", kind: "link", start: 8.7, end: 9.9, x: 0.5, y: 0.62, size: 1 }],
-    sfx: [{ id: "s1", kind: "tubeOn", t: 0.02, gain: 0.4 }, { id: "s2", kind: "pop", t: 2.5, gain: 0.4 }, { id: "s3", kind: "whoosh", t: 5, gain: 0.45 }, { id: "s4", kind: "blip", t: 8.7, gain: 0.4 }],
+    sfx: [{ id: "s1", kind: "reverse-whoosh-short-soft", t: 0.4, gain: 0.8 }, { id: "s2", kind: "pop-medium-in", t: 2.7, gain: 0.9 }, { id: "s3", kind: "whoosh", t: 5.2, gain: 0.6 }, { id: "s4", kind: "money-register", t: 8.9, gain: 0.6 }],
   } };
   const pf = `${OUT}/${id}-pack.rushs-edit.json`;
   writeFileSync(pf, JSON.stringify(pack));
