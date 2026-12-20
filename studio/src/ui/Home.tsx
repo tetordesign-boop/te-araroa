@@ -1,7 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
 import { storageInfo } from "../db";
 import { editLength } from "../brain/montage";
-import { addRushes, go, newProject, projects, removeProject, style } from "../store";
+import { addRushes, go, newFinish, newProject, projects, removeProject, style } from "../store";
+import { isFinish } from "../brain/finish";
 import { videosOnly } from "./ProjectView";
 import { fmt, Icon, Mark } from "./bits";
 
@@ -32,6 +33,12 @@ export function Home() {
         <span>Nouveau montage</span>
       </button>
 
+      <label class="cta cta--ghost">
+        <input class="file-hit" type="file" accept="video/*,.mov,.mp4,.m4v" aria-label="Vidéo déjà montée : ajouter sous-titres, motion et sons" onChange={(e) => { const f = videosOnly([...((e.target as HTMLInputElement).files ?? [])])[0]; (e.target as HTMLInputElement).value = ""; if (f) void newFinish(f); }} />
+        <Icon name="spark" size={22} />
+        <span class="cta__text"><span>Vidéo déjà montée</span><small>Sous-titres, motion et sons sur ton montage CapCut</small></span>
+      </label>
+
       <button type="button" class="patte" onClick={() => go({ name: "style" })}>
         <span class="patte__swatch" style={{ background: s.colors.accent }} />
         <span class="patte__text">
@@ -51,7 +58,7 @@ export function Home() {
                 <span class="card__cover" style={cover ? { backgroundImage: `url(${cover})` } : undefined}>{!cover && <Icon name="film" size={26} />}</span>
                 <span class="card__body">
                   <strong>{p.name}</strong>
-                  <span>{p.rushes.length} rush{p.rushes.length > 1 ? "s" : ""} · {fmt(editLength(p.edit))}{p.music ? ` · ♪ ${p.music.name}` : ""}</span>
+                  <span>{isFinish(p) ? `Vidéo montée · ${fmt(editLength(p.edit))}${p.edit.texts.length ? " · sous-titrée" : ""}` : `${p.rushes.length} rush${p.rushes.length > 1 ? "s" : ""} · ${fmt(editLength(p.edit))}${p.music ? ` · ♪ ${p.music.name}` : ""}`}</span>
                   <span class="card__date">{new Date(p.updatedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
                 </span>
               </button>

@@ -7,6 +7,9 @@ import { editLength, timeline } from "../brain/montage";
 import { voiceTimeline } from "../brain/derush";
 import type { Project, Style } from "../types";
 import { drawPicture, drawTexts, fontsReady, type Box } from "./draw";
+import { audibleSfx, outSize, pictureStyle, visibleMotion, visibleTexts } from "../brain/finish";
+import { coversAt, drawMotion, loadMotionAssets } from "./motion";
+import { playCue } from "../media/sfx";
 
 export const PREVIEW_W = 720;
 export const PREVIEW_H = 1280;
@@ -36,6 +39,11 @@ export class Player {
   private lastPic: HTMLCanvasElement | null = null;
   private seekToken = 0;
   private host: HTMLElement;
+  /** the canvas's size (a finished video keeps its own shape) */
+  W = PREVIEW_W;
+  H = PREVIEW_H;
+  /** where the sound effects were last looked at while playing */
+  private sfxT = 0;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     canvas.width = PREVIEW_W;
@@ -53,6 +61,11 @@ export class Player {
     const first = !this.project;
     this.project = p;
     this.style = style;
+    // the canvas takes the video's shape (720 on its short side)
+    const out = outSize(p), k = 720 / Math.min(out.w, out.h);
+    const W = Math.round(out.w * k), H = Math.round(out.h * k);
+    if (W !== this.W || H !== this.H) { this.W = W; this.H = H; this.canvas.width = W; this.canvas.height = H; this.lastPic = null; }
+    if (p.edit.motion?.length) await loadMotionAssets().catch(() => {});
     // a video element per rush (created once, kept while the project is open)
     for (const r of p.rushes) {
       if (this.clips.has(r.id)) continue;
@@ -95,13 +108,17 @@ export class Player {
   redraw() {
     if (!this.project || !this.style) return;
     const cur = this.segAt(this.t);
-    const W = PREVIEW_W, H = PREVIEW_H;
-    if (cur) {
+    const W = this.W, H = this.H;
+    const p = this.project;
+    const motion = visibleMotion(p);
+    if (cur && coversAt(motion, this.t)) {
+      // a full-frame scene: nothing of the video shows
+    } else if (cur) {
       const clip = this.clips.get(cur.seg.rushId);
       const v = clip?.video;
       const src = v && v.readyState >= 2 && v.videoWidth && !v.seeking ? { image: v, w: v.videoWidth, h: v.videoHeight } : null;
       if (src || !this.lastPic) {
-        drawPicture(this.ctx, W, H, src, cur.seg, this.t - cur.start, cur.end - cur.start, this.style);
+        drawPicture(this.ctx, W, H, src, cur.seg, this.t - cur.start, cur.end - cur.start, pictureStyle(this.style, p));
         if (src) {
           this.lastPic ??= document.createElement("canvas");
           if (this.lastPic.width !== W) { this.lastPic.width = W; this.lastPic.height = H; }
@@ -115,7 +132,8 @@ export class Player {
       this.ctx.fillStyle = "#000";
       this.ctx.fillRect(0, 0, W, H);
     }
-    this.boxes = drawTexts(this.ctx, W, H, this.project.edit.texts, this.t, this.style, this.project.music ? 60 / this.project.music.bpm : undefined);
+    if (motion.length) drawMotion(this.ctx, W, H, motion, this.t, this.style);
+    this.boxes = drawTexts(this.ctx, W, H, visibleTexts(p), this.t, this.style, p.music ? 60 / p.music.bpm : undefined);
   }
 
   /** Show the exact frame at t (paused). */
@@ -208,6 +226,7 @@ export class Player {
     this.activeSeg = "";
     this.activeVoice = "";
     this.t0 = this.t;
+    this.sfxT = this.t;
     this.startedAt = performance.now();
     this.restartAudio();
     const tick = () => {
@@ -250,11 +269,22 @@ export class Player {
         if (c !== pic && c !== sound && !c.video.paused) c.video.pause();
         if (c.gain) c.gain.gain.value = vc ? (c === sound ? 1 : 0) : 1;
       }
+      this.playSfx();
       this.redraw();
       this.onTime(this.t);
       this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
+  }
+
+  /** the sound effects whose time came since the last frame (a cue a little behind still plays, from its middle) */
+  private playSfx() {
+    const a = this.sfxT, b = this.t;
+    this.sfxT = b;
+    if (!this.project || !this.audio || b <= a) return;
+    for (const c of audibleSfx(this.project)) {
+      if (c.t > a && c.t <= b) playCue(this.audio, this.audio.destination, c, this.audio.currentTime, b - c.t);
+    }
   }
 
   private voiceClip(): Clip | undefined {

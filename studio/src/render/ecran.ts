@@ -417,8 +417,36 @@ function drawSubtitle(ctx: CanvasRenderingContext2D, W: number, H: number, layer
   // a wide soft shadow and a close one: readable on snow and sky, invisible on dark ground
   pass("rgba(0, 0, 0, 0.55)", px * 0.55, px * 0.04);
   pass("rgba(0, 0, 0, 0.55)", px * 0.12, px * 0.03);
+  let h = bh;
+  if (layer.en?.trim()) {
+    // the English under the French: a little smaller, in the screen's pale phosphor, the same soft shadows
+    const ep = px * 0.82;
+    plainFont(ctx, ep, 600);
+    const elines: Run[][] = [];
+    for (const part of layer.en.split("/")) {
+      const words = runsOf(part).map((r) => ({ text: r.text, accent: false }));
+      if (words.length) elines.push(...wrapBalanced(ctx, words, maxW));
+    }
+    const elh = ep * 1.28;
+    const ew = elines.map((l) => lineWidth(ctx, l));
+    const etop = top + bh + px * 0.14;
+    ctx.fillStyle = "#BDF4E9";
+    const epass = (color: string, blur: number, dy: number) => {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = blur;
+      ctx.shadowOffsetY = dy;
+      elines.forEach((l, i) => {
+        const text = l.map((r) => r.text).join(" ");
+        const x = style.text.align === "left" ? cx - bw / 2 : cx - ew[i] / 2;
+        ctx.fillText(text, x, etop + i * elh + ep * 0.98);
+      });
+    };
+    epass("rgba(0, 0, 0, 0.6)", ep * 0.55, ep * 0.04);
+    epass("rgba(0, 0, 0, 0.6)", ep * 0.12, ep * 0.03);
+    h = etop + elines.length * elh - top;
+  }
   ctx.restore();
-  return { id: layer.id, x: cx - bw / 2, y: top, w: bw, h: bh };
+  return { id: layer.id, x: cx - bw / 2, y: top, w: bw, h };
 }
 
 // ------------------------------------------------------------------------------------------------ day label

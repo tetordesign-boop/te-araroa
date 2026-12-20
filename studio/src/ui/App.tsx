@@ -1,6 +1,8 @@
 import { busy, current, screen, toast } from "../store";
 import { Home } from "./Home";
 import { ProjectView } from "./ProjectView";
+import { FinishView } from "./FinishView";
+import { isFinish } from "../brain/finish";
 import { StylePage } from "./StylePage";
 
 export function App() {
@@ -8,7 +10,9 @@ export function App() {
   const b = busy.value;
   return (
     <>
-      {s.name === "project" && current.value ? <ProjectView key={current.value.id} project={current.value} /> : s.name === "style" ? <StylePage /> : <Home />}
+      {s.name === "project" && current.value
+        ? isFinish(current.value) ? <FinishView key={current.value.id} project={current.value} /> : <ProjectView key={current.value.id} project={current.value} />
+        : s.name === "style" ? <StylePage /> : <Home />}
       {b && (
         <div class="busy" role="status" aria-live="polite">
           <div class="busy__card">

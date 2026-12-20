@@ -4,7 +4,7 @@ import { tapTempo } from "../brain/beats";
 import { chooseMusicStart } from "../brain/montage";
 import { readImport, makePack, packFile, shareFile } from "../claude";
 import { Player, PREVIEW_H, PREVIEW_W } from "../render/player";
-import { addRushes, findSpeech, go, rebuild, removeMusic, removeProject, removeRush, say, saveNewStyle, setEdit, setMusic, setMusicFields, setRole, style, togglePhrase, update } from "../store";
+import { addRushes, findSpeech, go, rebuild, removeMusic, removeProject, removeRush, say, saveNewStyle, setEdit, setMusic, setMusicFields, setRole, style, toFinish, togglePhrase, update } from "../store";
 import { allPhrases, autoRole, brollFor, faceFor, needsVoice, roleOf, voiceTimeline } from "../brain/derush";
 import type { Pace, Project, TextAnim, TextLayer, Transition } from "../types";
 import { Field, fmt, fmt1, Icon, Seg, Slider } from "./bits";
@@ -203,6 +203,13 @@ export function ProjectView({ project }: { project: Project }) {
       <section class="panel">
         {tab === "montage" && (
           <div class="stack">
+            {project.rushes.length === 1 && (
+              <button type="button" class="finish-offer" onClick={() => { player().pause(); if (confirm("Garder cette vidéo telle quelle (déjà montée dans CapCut) et n'y ajouter que les sous-titres, le motion et les sons ?")) toFinish(project.id); }}>
+                <Icon name="spark" size={20} />
+                <span><strong>C'est une vidéo déjà montée ?</strong><span class="muted small">La garder telle quelle : Claude ajoute seulement les sous-titres, le motion design et les sons.</span></span>
+                <Icon name="right" size={18} />
+              </button>
+            )}
             <div class="row">
               <button type="button" class="btn btn--primary" disabled={!project.rushes.length} onClick={() => { player().pause(); setVariant(0); rebuild(project.id, 0); setBuilt((b) => b + 1); setSelSeg(null); say("Montage refait"); void player().seek(0); }}>
                 <Icon name="spark" size={18} />Monter auto

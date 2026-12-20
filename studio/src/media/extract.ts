@@ -1,0 +1,59 @@
+// What "Envoyer à Claude" takes from a finished video: its sound (16 kHz mono, what speech recognition wants) and a
+// picture every few seconds (small JPEGs), read from the copy on the phone without loading the whole file at once.
+
+import { loadFile } from "../db";
+import { mediabunny, openInput } from "./probe";
+import type { Rush } from "../types";
+
+export const SPEECH_RATE = 16000;
+
+/** The video's sound, mono, at 16 kHz (null if it has none). */
+export async function soundOf(r: Rush, onProgress?: (f: number) => void): Promise<Float32Array | null> {
+  if (!r.hasAudio) return null;
+  const mb = await mediabunny();
+  const input = await openInput(await loadFile(r.fileKey));
+  try {
+    const track = await input.getPrimaryAudioTrack();
+    if (!track || !(await track.canDecode())) return null;
+    const n = Math.max(1, Math.ceil(r.duration * SPEECH_RATE));
+    const ctx = new OfflineAudioContext(1, n, SPEECH_RATE);
+    const sink = new mb.AudioBufferSink(track);
+    for await (const { buffer, timestamp } of sink.buffers(0, r.duration)) {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(ctx.destination);
+      src.start(Math.max(0, timestamp));
+      onProgress?.(Math.min(1, timestamp / r.duration));
+    }
+    const out = await ctx.startRendering();
+    return out.getChannelData(0);
+  } finally {
+    input.dispose();
+  }
+}
+
+/** A picture every `every` seconds, `height` px high, as JPEG bytes. */
+export async function picturesOf(r: Rush, every: number, height: number, onProgress?: (f: number) => void): Promise<{ t: number; jpg: Uint8Array }[]> {
+  const mb = await mediabunny();
+  const input = await openInput(await loadFile(r.fileKey));
+  const out: { t: number; jpg: Uint8Array }[] = [];
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) return out;
+    const times: number[] = [];
+    for (let t = Math.min(0.5, r.duration / 2); t < r.duration - 0.05; t += every) times.push(Math.round(t * 100) / 100);
+    const sink = new mb.CanvasSink(track, { height, poolSize: 2 });
+    let i = 0;
+    for await (const wc of sink.canvasesAtTimestamps(times)) {
+      const t = times[i++];
+      onProgress?.(i / times.length);
+      if (!wc) continue;
+      const c = wc.canvas as HTMLCanvasElement | OffscreenCanvas;
+      const blob = "convertToBlob" in c ? await c.convertToBlob({ type: "image/jpeg", quality: 0.72 }) : await new Promise<Blob>((res, rej) => (c as HTMLCanvasElement).toBlob((b) => (b ? res(b) : rej(new Error("image"))), "image/jpeg", 0.72));
+      out.push({ t, jpg: new Uint8Array(await blob.arrayBuffer()) });
+    }
+  } finally {
+    input.dispose();
+  }
+  return out;
+}

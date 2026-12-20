@@ -8,7 +8,10 @@ import { loadFile } from "../db";
 import { editLength, timeline } from "../brain/montage";
 import { voiceTimeline } from "../brain/derush";
 import type { Project, Style } from "../types";
-import { drawPicture, drawTexts, fontsReady, OUT_H, OUT_W } from "./draw";
+import { drawPicture, drawTexts, fontsReady } from "./draw";
+import { audibleSfx, isFinish, outSize, pictureStyle, visibleMotion, visibleTexts } from "../brain/finish";
+import { coversAt, drawMotion, loadMotionAssets } from "./motion";
+import { playCue } from "../media/sfx";
 
 export const FPS = 30;
 const SAMPLE_RATE = 48000;
@@ -18,9 +21,9 @@ export interface ExportProgress { stage: "son" | "image" | "fin"; done: number }
 export class ExportCanceled extends Error {}
 
 /** Which codecs this phone can write (H.264 + AAC on an iPhone). */
-export async function pickCodecs() {
+export async function pickCodecs(size = { w: 1080, h: 1920 }) {
   const mb = await mediabunny();
-  const video = await mb.getFirstEncodableVideoCodec(["avc", "hevc", "vp9", "av1"], { width: OUT_W, height: OUT_H });
+  const video = await mb.getFirstEncodableVideoCodec(["avc", "hevc", "vp9", "av1"], { width: size.w, height: size.h });
   if (!video) throw new Error("Ce téléphone ne sait pas encoder de vidéo dans le navigateur (iOS 26 ou plus est nécessaire)");
   let audio: "aac" | "opus" | null = null;
   if (await mb.canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: SAMPLE_RATE })) audio = "aac";
@@ -41,6 +44,18 @@ export async function mixSound(project: Project, signal?: AbortSignal): Promise<
   const length = editLength(project.edit);
   const frames = Math.max(1, Math.ceil(length * SAMPLE_RATE));
   const ctx = new OfflineAudioContext(2, frames, SAMPLE_RATE);
+  // finish mode: the video's sound is already mastered and the effects add to it, so a limiter keeps the sum clean
+  let out: AudioNode = ctx.destination;
+  if (isFinish(project)) {
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -2;
+    limiter.knee.value = 2;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.12;
+    limiter.connect(ctx.destination);
+    out = limiter;
+  }
   let anything = false;
 
   const music = project.music;
@@ -54,7 +69,7 @@ export async function mixSound(project: Project, signal?: AbortSignal): Promise<
     g.gain.linearRampToValueAtTime(v, 0.04);
     g.gain.setValueAtTime(v, Math.max(0.05, length - 0.8));
     g.gain.linearRampToValueAtTime(0, length);
-    src.connect(g).connect(ctx.destination);
+    src.connect(g).connect(out);
     src.start(0, Math.max(0, music.start));
     anything = true;
   }
@@ -62,7 +77,7 @@ export async function mixSound(project: Project, signal?: AbortSignal): Promise<
   if (project.edit.clipVolume > 0) {
     const bus = ctx.createGain();
     bus.gain.value = project.edit.clipVolume;
-    bus.connect(ctx.destination);
+    bus.connect(out);
     const byRush = new Map(project.rushes.map((r) => [r.id, r]));
     // the derushed words when there are any (the shots on screen are then silent), else each shot's own sound
     const pieces = project.edit.voice?.length
@@ -105,13 +120,28 @@ export async function mixSound(project: Project, signal?: AbortSignal): Promise<
       }
     }
   }
+  // the sound effects (finish mode), over the video's own sound, a little under it
+  const cues = audibleSfx(project).filter((c) => c.t < length);
+  if (cues.length) {
+    const fx = ctx.createGain();
+    fx.gain.value = 0.8;
+    fx.connect(out);
+    for (const c of cues) playCue(ctx, fx, c, c.t);
+    anything = true;
+  }
   return anything ? await ctx.startRendering() : null;
 }
 
 export async function exportVideo(project: Project, style: Style, onProgress: (p: ExportProgress) => void, signal?: AbortSignal): Promise<Blob> {
   const mb = await mediabunny();
-  const { video: vcodec, audio: acodec } = await pickCodecs();
+  const size = outSize(project);
+  const OUT_W = size.w, OUT_H = size.h;
+  const { video: vcodec, audio: acodec } = await pickCodecs(size);
   await fontsReady(style);
+  const motion = visibleMotion(project);
+  const texts = visibleTexts(project);
+  const picStyle = pictureStyle(style, project);
+  if (motion.length) await loadMotionAssets();
   const length = editLength(project.edit);
   if (length <= 0) throw new Error("Le montage est vide");
 
@@ -121,7 +151,7 @@ export async function exportVideo(project: Project, style: Style, onProgress: (p
   const ctx = canvas.getContext("2d", { alpha: false })!;
 
   const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
-  const videoSource = new mb.CanvasSource(canvas, { codec: vcodec, bitrate: 10_000_000, keyFrameInterval: 2 });
+  const videoSource = new mb.CanvasSource(canvas, { codec: vcodec, bitrate: isFinish(project) ? 8_000_000 : 10_000_000, keyFrameInterval: 2 });
   output.addVideoTrack(videoSource, { frameRate: FPS });
   onProgress({ stage: "son", done: 0 });
   const sound = acodec ? await mixSound(project, signal) : null;
@@ -165,8 +195,9 @@ export async function exportVideo(project: Project, style: Style, onProgress: (p
         const draw = async (src: typeof held) => {
           const f = first + k;
           const t = f / FPS;
-          drawPicture(ctx, OUT_W, OUT_H, src, seg, t - start, end - start, style);
-          drawTexts(ctx, OUT_W, OUT_H, project.edit.texts, t, style, project.music ? 60 / project.music.bpm : undefined);
+          if (!coversAt(motion, t)) drawPicture(ctx, OUT_W, OUT_H, src, seg, t - start, end - start, picStyle);
+          if (motion.length) drawMotion(ctx, OUT_W, OUT_H, motion, t, style);
+          drawTexts(ctx, OUT_W, OUT_H, texts, t, style, project.music ? 60 / project.music.bpm : undefined);
           await videoSource.add(t, 1 / FPS);
           frame++;
           k++;
