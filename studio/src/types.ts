@@ -99,6 +99,57 @@ export interface TextLayer {
   /** text size as a fraction of the frame width (0.06 = 6 %) */
   size: number;
   anim: TextAnim;
+  /** a subtitle's English, under the French (finish mode, see Edit.show.lang) */
+  en?: string;
+}
+
+/**
+ * Motion design over a finished video (a project in "finish" mode), in the site's look (render/motion.ts). Sizes and
+ * positions scale with the frame's short side, so the same layer suits a vertical or a horizontal video.
+ *  - chip: a glass pill with a beating dot, a place ("PICTON") and maybe a line under it
+ *  - count: a number counting up from `from` to `to`, with its unit in `text` ("km", "m D+"), titles' face
+ *  - map: the South Island drawn like the logo, the trail lit up to km `to` (from km `from`), a dot at its head;
+ *    full: over the whole frame on the night background (opens and closes like an old screen), else a small inset
+ *  - profile: the trail's elevation, drawn up to km `to`
+ *  - link: "LIEN EN DESCRIPTION" (or `text`) with an arrow going down
+ *  - pulse: rings of light at a point, to show something in the picture
+ *  - card: the end card (the island, the whole trail, `text` as title, `sub` the site's address), and the screen
+ *    switching off in its last 0.6 s
+ *  - tube: a flash of the old screen (a bright line opening the frame), between two parts
+ */
+export type MotionKind = "chip" | "count" | "map" | "profile" | "link" | "pulse" | "card" | "tube";
+export interface MotionLayer {
+  id: string;
+  kind: MotionKind;
+  /** on the timeline, s */
+  start: number;
+  end: number;
+  /** centre, 0..1 of the frame */
+  x: number;
+  y: number;
+  /** 1 = the usual size */
+  size: number;
+  text?: string;
+  sub?: string;
+  from?: number;
+  to?: number;
+  full?: boolean;
+  /** the dot's colour: Ewan's orange (marker) or the map's phosphor (glacier) */
+  tone?: "marker" | "glacier";
+}
+
+/** The subtitles' language: French, English, or both (the English under the French, smaller). */
+export type SubLang = "fr" | "en" | "both";
+
+/** A sound effect, made by the app (media/sfx.ts): no sound file to carry around. */
+export type SfxKind = "whoosh" | "swish" | "pop" | "tick" | "thump" | "rise" | "tubeOn" | "tubeOff" | "blip" | "ding";
+export interface SfxCue {
+  id: string;
+  kind: SfxKind;
+  /** on the timeline, s */
+  t: number;
+  /** 0..1 */
+  gain: number;
 }
 
 export interface Edit {
@@ -112,6 +163,10 @@ export interface Edit {
   /** 0..1 */
   clipVolume: number;
   musicVolume: number;
+  /** finish mode: the motion design and the sound effects Claude sent back, and which of the three are shown */
+  motion?: MotionLayer[];
+  sfx?: SfxCue[];
+  show?: { captions: boolean; motion: boolean; sfx: boolean; lang?: SubLang };
 }
 
 export type Pace = "calme" | "normal" | "nerveux";
@@ -133,6 +188,11 @@ export interface Project {
   day?: number;
   /** phrases Ewan took out of the derush, as "rushId@in" (see brain/derush.ts) */
   dropped?: string[];
+  /**
+   * finish: a video Ewan already edited (in CapCut): it stays exactly as it is, whole, with its own sound, its own
+   * colours and its own shape; only subtitles, motion design and sound effects go on it.
+   */
+  mode?: "finish";
 }
 
 /** "Ma patte": the look shared by every video, improved over time. */

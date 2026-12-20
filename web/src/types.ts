@@ -105,6 +105,8 @@ export interface Position {
   lat: number;
   alt: number | null;
   acc: number | null;
+  /** km/h, as OwnTracks measured it (none for a photo, a check-in, or a cache from before) */
+  speed?: number | null;
   /** ("day": not a recorded point but the end of the last published day, where he camps) */
   source: "owntracks" | "checkin" | "photo" | "manual" | "day";
   note: string | null;

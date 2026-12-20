@@ -1,11 +1,12 @@
 import { mediaUrl } from "../config";
 import { lang, setLang, t, type Key } from "../i18n";
 import {
-  clock, coverOf, dayOnTrail, dayTitle, days, latestPosition, livePlacement, liveState, mediaByDay,
+  clock, coverOf, dayOnTrail, dayTitle, days, lastRiding, latestDay, latestPosition, livePlacement, liveState, mediaByDay,
   kmWalked, phase, progressKm, route, settings, walked,
 } from "../lib/data";
 import { addDays, daysBetween, fmtDate, fmtInt, fmtKm, nzHour, nzTime, nzToday, relTimeShort, typo } from "../lib/format";
 import { nextPlace, places, type Place } from "../lib/places";
+import { townAt } from "../lib/towns";
 import type { Day, Lang } from "../types";
 import { dayKm, titleOf } from "../lib/day";
 export { dayKm, titleOf };
@@ -50,8 +51,18 @@ function Status() {
   clock.value; // re-render on clock ticks
   if (!p) return null;
   const lp = livePlacement.value;
+  const ld = latestDay.value;
+  const off = !!lp && !lp.onTrail;
+  // in a lift, a bus (and lately): on the move, wherever the road passes
+  const moving = p.source !== "day" && lastRiding.value && Date.now() - Date.parse(p.recorded_at) < 30 * 60000;
+  // off the trail for a rest or a resupply: the town if it's one (or the one his rest day names)
+  const town = off ? townAt([p.lng, p.lat]) ?? (ld?.kind === "rest" && ld.end_name ? ld.end_name.trim() : null) : null;
   let where = "";
-  if (lp?.onTrail) {
+  if (p.source === "day" && ld?.kind === "rest" && ld.end_name) where = t("restHere", { place: ld.end_name.trim() }); // resting, no point since
+  else if (town) where = t("awayIn", { place: town });
+  else if (moving) where = t("onTheMove");
+  else if (off) where = t("offTrail", { d: `${fmtKm(lp!.dist / 1000, l, 0)} km` });
+  else if (lp?.onTrail) {
     const { prev, next } = route.value.around(lp.km);
     const near = Math.abs(lp.km - prev.km) <= Math.abs(next.km - lp.km) ? prev : next;
     if (Math.abs(near.km - lp.km) < 25) where = t("near", { place: shortPlace(near.n) });

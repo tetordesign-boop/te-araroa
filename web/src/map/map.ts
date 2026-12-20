@@ -22,7 +22,8 @@ export interface MapData {
   days: Day[];
   walked: { hike: [number, number][]; transfer: [number, number][] };
   photos: { m: Media; c: LngLat; day: Day }[];
-  recent: LngLat[];
+  /** what he walked since his last day (parts: a lift cuts it) */
+  recent: LngLat[][];
 }
 
 export interface LiveData { c: LngLat; stale: boolean; label: string; name: string }
@@ -794,7 +795,7 @@ export class TrailMap {
     const upTo = (ranges: [number, number][]) => ranges.flatMap(([a, b]) => (a >= max ? [] : r.slice(a, Math.min(b, max))));
     this.src("walked")!.setData(multi(upTo(d.walked.hike)));
     this.src("transfer")!.setData(multi(upTo(d.walked.transfer)));
-    this.src("recent")!.setData(this.drawKm === null && d.recent.length > 1 ? multi([d.recent]) : empty);
+    this.src("recent")!.setData(this.drawKm === null && d.recent.length ? multi(d.recent) : empty);
   }
 
   /** The open day's stretch of trail (or a section of the explorer), drawn from its start while `selDraw` runs. */

@@ -2,7 +2,11 @@
 // thumbnails) and the style travel as a small JSON file that Ewan shares in our conversation. What Claude sends
 // back (a reworked montage, a new version of the style) is checked here before it touches anything.
 
-import type { Edit, Project, Segment, Style, TextAnim, TextKind, TextLayer, Transition, VoiceClip } from "./types";
+import type { Edit, MotionKind, MotionLayer, Project, Segment, SfxCue, SfxKind, Style, TextAnim, TextKind, TextLayer, Transition, VoiceClip } from "./types";
+import { finishEdit, finishSize, isFinish } from "./brain/finish";
+import { picturesOf, soundOf, SPEECH_RATE } from "./media/extract";
+import { SFX_KINDS } from "./media/sfx";
+import { wav, zip, type ZipEntry } from "./media/zip";
 import { normalizeStyle } from "./style";
 import { uid } from "./brain/montage";
 
@@ -20,8 +24,10 @@ export function makePack(project: Project, style: Style): Pack {
   return { kind: "rushs-pack", app: "Rushs", v: 1, style, project };
 }
 
+const safeName = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "projet";
+
 export function packFile(pack: Pack, name: string): File {
-  const safe = name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "projet";
+  const safe = safeName(name);
   return new File([JSON.stringify(pack)], `${safe}.rushs.json`, { type: "application/json" });
 }
 
@@ -47,7 +53,38 @@ export async function shareFile(file: File, title: string): Promise<"shared" | "
   return "downloaded";
 }
 
+/**
+ * Finish mode: what Claude needs to write the subtitles, the motion design and the sound effects of a finished
+ * video, in one .zip shared into our conversation: the sound (audio.wav, 16 kHz mono), a picture every few seconds
+ * (frames/), and meta.json (its length, shape, where its cuts are). Never the video itself.
+ */
+export async function makeFinishZip(project: Project, onProgress: (label: string, f: number) => void): Promise<File> {
+  const r = project.rushes[0];
+  if (!isFinish(project) || !r) throw new Error("Pas de vidéo dans ce projet");
+  const every = Math.max(2, Math.ceil(r.duration / 90));
+  const sound = await soundOf(r, (f) => onProgress("Je prends le son", f));
+  const pics = await picturesOf(r, every, 360, (f) => onProgress("Je prends quelques images", f));
+  const pad = (n: number) => String(n).padStart(4, "0");
+  const frames = pics.map((p, i) => ({ t: p.t, file: `frames/${pad(i + 1)}_${p.t.toFixed(1)}s.jpg`, jpg: p.jpg }));
+  const meta = {
+    app: "Rushs", kind: "rushs-finish", v: 1,
+    note: "Une vidéo déjà montée : écris ses sous-titres, son motion design et ses effets sonores (un fichier rushs-edit en retour).",
+    project: { id: project.id, name: project.name, day: project.day ?? null },
+    video: { id: r.id, name: r.name, duration: r.duration, width: r.width, height: r.height, out: finishSize(r), hasAudio: r.hasAudio, shotAt: r.shotAt },
+    audio: sound ? { file: "audio.wav", rate: SPEECH_RATE, channels: 1 } : null,
+    frames: frames.map(({ t, file }) => ({ t, file })),
+    // how much the picture changes, every `step` s: the cuts of the edit stand out
+    motion: r.analysis ? { step: r.analysis.step, values: r.analysis.motion.map((v) => Math.round(v * 1000) / 1000) } : null,
+    madeAt: new Date().toISOString(),
+  };
+  const entries: ZipEntry[] = [{ name: "meta.json", data: new TextEncoder().encode(JSON.stringify(meta, null, 1)) }];
+  if (sound) entries.push({ name: "audio.wav", data: wav(sound, SPEECH_RATE) });
+  for (const f of frames) entries.push({ name: f.file, data: f.jpg });
+  return new File([zip(entries)], `${safeName(project.name)}.rushs.zip`, { type: "application/zip" });
+}
+
 const KINDS: TextKind[] = ["hook", "caption", "label", "end"];
+const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube"];
 const ANIMS: TextAnim[] = ["none", "pop", "rise", "type", "words", "punch", "build", "slide", "tube", "fade"];
 const TRANS: Transition[] = ["cut", "flash", "punch", "whip"];
 const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -111,6 +148,68 @@ export function sanitizeEdit(raw: unknown, project: Project): Edit {
   return { segments: segs, ...withVoice, texts, clipVolume: num(r.clipVolume, 0, 1, project.edit.clipVolume), musicVolume: num(r.musicVolume, 0, 1, project.edit.musicVolume) };
 }
 
+const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.slice(0, max) : undefined);
+
+/** What Claude sent for a finished video: its subtitles and titles, its motion design and its sound effects, made
+ * safe (times inside the video, known kinds, sizes kept sensible); the video itself stays whole. */
+export function sanitizeFinish(raw: unknown, project: Project): Edit {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const rush = project.rushes[0];
+  if (!rush) throw new Error("Pas de vidéo dans ce projet");
+  const length = rush.duration;
+  const texts: TextLayer[] = [];
+  for (const t of (Array.isArray(r.texts) ? r.texts : []).slice(0, 600)) {
+    if (!t || typeof t !== "object") continue;
+    const o = t as Record<string, unknown>;
+    if (typeof o.text !== "string" || !o.text.trim()) continue;
+    const start = num(o.start, 0, length - 0.05, 0);
+    texts.push({
+      id: typeof o.id === "string" && o.id ? o.id : uid(),
+      kind: KINDS.includes(o.kind as TextKind) ? (o.kind as TextKind) : "caption",
+      text: o.text.slice(0, 200),
+      start,
+      end: num(o.end, start + 0.1, length, Math.min(length, start + 2)),
+      x: num(o.x, 0.03, 0.97, 0.5),
+      y: num(o.y, 0.03, 0.97, 0.78),
+      size: num(o.size, 0.01, 0.2, 0.046),
+      anim: ANIMS.includes(o.anim as TextAnim) ? (o.anim as TextAnim) : "none",
+      en: str(o.en, 200),
+    });
+  }
+  const motion: MotionLayer[] = [];
+  for (const m of (Array.isArray(r.motion) ? r.motion : []).slice(0, 200)) {
+    if (!m || typeof m !== "object") continue;
+    const o = m as Record<string, unknown>;
+    if (!MOTIONS.includes(o.kind as MotionKind)) continue;
+    const start = num(o.start, 0, length - 0.05, 0);
+    motion.push({
+      id: typeof o.id === "string" && o.id ? o.id : uid(),
+      kind: o.kind as MotionKind,
+      start,
+      end: num(o.end, start + 0.1, length, Math.min(length, start + 2)),
+      x: num(o.x, 0, 1, 0.5),
+      y: num(o.y, 0, 1, 0.5),
+      size: num(o.size, 0.3, 3, 1),
+      text: str(o.text, 80),
+      sub: str(o.sub, 80),
+      from: typeof o.from === "number" && Number.isFinite(o.from) ? Math.max(-1e7, Math.min(1e7, o.from)) : undefined,
+      to: typeof o.to === "number" && Number.isFinite(o.to) ? Math.max(-1e7, Math.min(1e7, o.to)) : undefined,
+      full: o.full === true ? true : undefined,
+      tone: o.tone === "glacier" ? "glacier" : o.tone === "marker" ? "marker" : undefined,
+    });
+  }
+  const sfx: SfxCue[] = [];
+  for (const c of (Array.isArray(r.sfx) ? r.sfx : []).slice(0, 500)) {
+    if (!c || typeof c !== "object") continue;
+    const o = c as Record<string, unknown>;
+    if (!SFX_KINDS.includes(o.kind as SfxKind)) continue;
+    sfx.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), kind: o.kind as SfxKind, t: num(o.t, 0, length, 0), gain: num(o.gain, 0, 1, 0.5) });
+  }
+  if (!texts.length && !motion.length && !sfx.length) throw new Error("Ce fichier n'a ni sous-titres, ni motion, ni sons pour cette vidéo");
+  const base = finishEdit(rush);
+  return { ...base, texts, motion, sfx, show: project.edit.show ?? base.show };
+}
+
 export type Imported = { type: "style"; style: Style; note: string } | { type: "edit"; edit: Edit; note: string };
 
 export function readImport(text: string, project: Project | null): Imported {
@@ -131,7 +230,7 @@ export function readImport(text: string, project: Project | null): Imported {
   const edit = d.edit ?? (d.project as Project | undefined)?.edit;
   if (edit) {
     if (!project) throw new Error("Ouvre d'abord le projet auquel ce montage appartient");
-    return { type: "edit", edit: sanitizeEdit(edit, project), note };
+    return { type: "edit", edit: isFinish(project) ? sanitizeFinish(edit, project) : sanitizeEdit(edit, project), note };
   }
   if (d.font || d.colors || d.caption) return { type: "style", style: normalizeStyle(d), note: note || "Version proposée par Claude" };
   throw new Error("Rien à importer dans ce fichier");

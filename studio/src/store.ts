@@ -9,6 +9,12 @@ import { readMusic } from "./media/music";
 import { CLASSIC_TEXT, DEFAULT_STYLE, normalizeStyle, trekDay, upgradeStyle } from "./style";
 import type { Edit, Music, Project, Rush, RushRole, Style } from "./types";
 import { needsVoice } from "./brain/derush";
+import { finishEdit, isFinish } from "./brain/finish";
+
+/** The montage of a project: built by the brain, or, for a finished video, the video whole (brain/finish.ts). */
+function build(p: Project, opts: Parameters<typeof buildMontage>[2]): Edit {
+  return isFinish(p) && p.rushes[0] ? finishEdit(p.rushes[0], p.edit) : buildMontage(p, style.value, opts);
+}
 
 export const projects = signal<Project[]>([]);
 export const styles = signal<Style[]>([DEFAULT_STYLE]);
@@ -102,6 +108,31 @@ export function newProject(): Project {
   return p;
 }
 
+/** A video already edited (in CapCut): a project of its own in finish mode, the video copied and measured. */
+export async function newFinish(file: File) {
+  const p = newProject();
+  update(p.id, (q) => {
+    q.mode = "finish";
+    q.name = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 60) || `Finition du ${new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`;
+    q.edit = { segments: [], texts: [], motion: [], sfx: [], show: { captions: true, motion: true, sfx: true }, clipVolume: 1, musicVolume: 0 };
+  });
+  go({ name: "project", id: p.id });
+  await addRushes(p.id, [file]);
+}
+
+/** A project of one video, made a finished video: kept whole, for subtitles, motion and sound effects only. */
+export function toFinish(id: string) {
+  update(id, (p) => {
+    const r = p.rushes[0];
+    if (!r) return;
+    p.mode = "finish";
+    p.rushes = [r];
+    p.music = undefined;
+    p.edit = finishEdit(r);
+  });
+  say("Vidéo gardée telle quelle : envoie-la à Claude pour les sous-titres, le motion et les sons");
+}
+
 export async function removeProject(id: string) {
   const p = projects.value.find((x) => x.id === id);
   if (!p) return;
@@ -140,11 +171,13 @@ export async function addRushes(id: string, files: File[]) {
   }
   if (added.length) {
     update(id, (p) => {
-      p.rushes = [...p.rushes, ...added];
-      p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts });
+      // a finished video is alone in its project (another one replaces it)
+      p.rushes = isFinish(p) ? [added[added.length - 1]] : [...p.rushes, ...added];
+      p.edit = build(p, { keepTexts: p.edit.texts });
       p.styleVersion = style.value.version;
     });
-    say(added.length > 1 ? `${added.length} rushs ajoutés, montage refait` : "Rush ajouté, montage refait");
+    const fin = isFinish(projects.value.find((x) => x.id === id));
+    say(fin ? "Vidéo prête : envoie-la à Claude pour les sous-titres, le motion et les sons" : added.length > 1 ? `${added.length} rushs ajoutés, montage refait` : "Rush ajouté, montage refait");
   }
   if (onlyHeld) say("Le téléphone n'a pas voulu garder les rushs : monte et exporte avant de fermer l'app", 8000);
   if (errors.length) say(errors.join(" · "), 9000);
@@ -156,7 +189,7 @@ export function setRole(id: string, rushId: string, role: RushRole | undefined) 
     const r = p.rushes.find((x) => x.id === rushId);
     if (!r) return;
     if (role) r.roleSet = role; else delete r.roleSet;
-    p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts });
+    p.edit = build(p, { keepTexts: p.edit.texts });
   });
 }
 
@@ -166,7 +199,7 @@ export function togglePhrase(id: string, key: string) {
     const d = new Set(p.dropped ?? []);
     if (d.has(key)) d.delete(key); else d.add(key);
     p.dropped = [...d];
-    p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts });
+    p.edit = build(p, { keepTexts: p.edit.texts });
   });
 }
 
@@ -192,7 +225,7 @@ export async function findSpeech(id: string) {
   }
   update(id, (p) => {
     for (const r of p.rushes) if (found.has(r.id)) r.analysis = found.get(r.id);
-    p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts });
+    p.edit = build(p, { keepTexts: p.edit.texts });
   });
   const talk = projects.value.find((x) => x.id === id)?.edit.voice?.length;
   say(talk ? "Parole trouvée : montage refait autour de tes mots" : "Pas de parole trouvée dans ces rushs");
@@ -219,7 +252,7 @@ export async function setMusic(id: string, file: File) {
     update(id, (p) => {
       music.start = chooseMusicStart(music, p.target);
       p.music = music;
-      p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts });
+      p.edit = build(p, { keepTexts: p.edit.texts });
     });
     if (old) await deleteFile(old.fileKey);
     say(`Tempo trouvé : ${Math.round(music.bpm)} BPM · coupes calées dessus`);
@@ -236,14 +269,14 @@ export async function removeMusic(id: string) {
   const key = p.music.fileKey;
   update(id, (q) => {
     q.music = undefined;
-    q.edit = buildMontage(q, style.value, { keepTexts: q.edit.texts });
+    q.edit = build(q, { keepTexts: q.edit.texts });
   });
   await deleteFile(key);
 }
 
 export function rebuild(id: string, variant = 0) {
   update(id, (p) => {
-    p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts, variant, restyle: p.styleVersion !== style.value.version });
+    p.edit = build(p, { keepTexts: p.edit.texts, variant, restyle: p.styleVersion !== style.value.version });
     p.styleVersion = style.value.version;
   });
 }
@@ -252,7 +285,7 @@ export function setMusicFields(id: string, change: Partial<Music>, rebuildAfter 
   update(id, (p) => {
     if (!p.music) return;
     p.music = { ...p.music, ...change };
-    if (rebuildAfter) p.edit = buildMontage(p, style.value, { keepTexts: p.edit.texts });
+    if (rebuildAfter) p.edit = build(p, { keepTexts: p.edit.texts });
   });
 }
 

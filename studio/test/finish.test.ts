@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import { finishEdit, finishSize, outSize, visibleTexts, hasEnglish } from "../src/brain/finish";
+import { sanitizeFinish, readImport } from "../src/claude";
+import { crc32, wav } from "../src/media/zip";
+import { SFX_KINDS, sfxSamples } from "../src/media/sfx";
+import type { Project, Rush } from "../src/types";
+
+const rush = (w: number, h: number, d = 160): Rush => ({ id: "r1", name: "v.mov", fileKey: "k", size: 1, shotAt: 0, duration: d, width: w, height: h, hasAudio: true, thumbs: [] });
+const project = (r: Rush): Project => ({ id: "p", name: "Fin", createdAt: 0, updatedAt: 0, target: 30, pace: "normal", rushes: [r], edit: finishEdit(r), styleVersion: 3, mode: "finish" });
+
+describe("finish mode", () => {
+  it("keeps the video's own shape, short side 1080", () => {
+    expect(finishSize({ width: 1080, height: 1920 })).toEqual({ w: 1080, h: 1920 });
+    expect(finishSize({ width: 2160, height: 3840 })).toEqual({ w: 1080, h: 1920 });
+    expect(finishSize({ width: 1920, height: 1080 })).toEqual({ w: 1920, h: 1080 });
+    expect(finishSize({ width: 1080, height: 1350 })).toEqual({ w: 1080, h: 1350 });
+    // wider than 16:9: the long side stops at 1920
+    expect(finishSize({ width: 2400, height: 1000 })).toEqual({ w: 1920, h: 800 });
+    expect(outSize(project(rush(1920, 1080)))).toEqual({ w: 1920, h: 1080 });
+  });
+  it("is the whole video, one piece", () => {
+    const e = finishEdit(rush(1080, 1920, 160.4));
+    expect(e.segments).toHaveLength(1);
+    expect(e.segments[0]).toMatchObject({ in: 0, out: 160.4, zoomFrom: 1, zoomTo: 1, enter: "cut" });
+    expect(e.musicVolume).toBe(0);
+    expect(e.show).toEqual({ captions: true, motion: true, sfx: true, lang: "both" });
+  });
+  it("takes what Claude sent, made safe", () => {
+    const p = project(rush(1080, 1920, 100));
+    const e = sanitizeFinish({
+      segments: [{ rushId: "zzz", in: 5, out: 9 }],
+      texts: [{ kind: "caption", text: "Salut", start: 1, end: 2.5 }, { kind: "hook", text: "Jour 5 / Nelson", start: 0, end: 3, y: 0.3, size: 0.1, anim: "tube" }, { kind: "caption", text: "", start: 3, end: 4 }],
+      motion: [{ kind: "map", start: 10, end: 14, from: 70, to: 90, full: true }, { kind: "laser", start: 1, end: 2 }, { kind: "chip", start: 99.9, end: 130, text: "NELSON", size: 9 }],
+      sfx: [{ kind: "whoosh", t: 9.9, gain: 3 }, { kind: "explosion", t: 2 }],
+    }, p);
+    expect(e.segments).toHaveLength(1);
+    expect(e.segments[0]).toMatchObject({ rushId: "r1", in: 0, out: 100 });
+    expect(e.texts.map((t) => t.text)).toEqual(["Salut", "Jour 5 / Nelson"]);
+    expect(e.motion!.map((m) => m.kind)).toEqual(["map", "chip"]);
+    expect(e.motion![1]).toMatchObject({ end: 100, size: 3, text: "NELSON" });
+    expect(e.sfx).toHaveLength(1);
+    expect(e.sfx![0]).toMatchObject({ kind: "whoosh", t: 9.9, gain: 1 });
+    expect(() => sanitizeFinish({ texts: [], motion: [], sfx: [] }, p)).toThrow();
+  });
+  it("reads a returned file for a finished video", () => {
+    const p = project(rush(1080, 1920, 50));
+    const r = readImport(JSON.stringify({ kind: "rushs-edit", app: "Rushs", v: 1, edit: { texts: [{ kind: "caption", text: "Ok", start: 0, end: 1 }], sfx: [{ kind: "pop", t: 0.5, gain: 0.4 }] } }), p);
+    expect(r.type).toBe("edit");
+    if (r.type === "edit") { expect(r.edit.texts).toHaveLength(1); expect(r.edit.sfx).toHaveLength(1); expect(r.edit.segments[0].out).toBe(50); }
+  });
+});
+
+describe("subtitles in two languages", () => {
+  const two = () => {
+    const p = project(rush(1080, 1920, 50));
+    p.edit.texts = [
+      { id: "c1", kind: "caption", text: "Me voilà à Picton", start: 0, end: 2, x: 0.5, y: 0.77, size: 0.046, anim: "none", en: "Here I am in Picton" },
+      { id: "c2", kind: "caption", text: "Sans traduction", start: 2, end: 3, x: 0.5, y: 0.77, size: 0.046, anim: "none" },
+      { id: "h1", kind: "hook", text: "Jour 1", start: 0, end: 2, x: 0.5, y: 0.3, size: 0.1, anim: "tube" },
+    ];
+    return p;
+  };
+  it("keeps the English a file brings", () => {
+    const p = project(rush(1080, 1920, 50));
+    const e = sanitizeFinish({ texts: [{ kind: "caption", text: "Salut", en: "Hi", start: 1, end: 2 }, { kind: "caption", text: "Ok", start: 2, end: 3 }] }, p);
+    expect(e.texts.map((t) => t.en)).toEqual(["Hi", undefined]);
+  });
+  it("shows French, English or both, as chosen", () => {
+    const p = two();
+    expect(hasEnglish(p)).toBe(true);
+    // both (the default): the French with its English under it
+    expect(visibleTexts(p)[0]).toMatchObject({ text: "Me voilà à Picton", en: "Here I am in Picton" });
+    p.edit.show = { captions: true, motion: true, sfx: true, lang: "en" };
+    const en = visibleTexts(p);
+    expect(en[0]).toMatchObject({ text: "Here I am in Picton", en: undefined });
+    expect(en[1].text).toBe("Sans traduction"); // no English: the French stays
+    expect(en[2].text).toBe("Jour 1"); // titles are never touched
+    p.edit.show = { captions: true, motion: true, sfx: true, lang: "fr" };
+    expect(visibleTexts(p)[0]).toMatchObject({ text: "Me voilà à Picton", en: undefined });
+    p.edit.show = { captions: false, motion: true, sfx: true, lang: "both" };
+    expect(visibleTexts(p).map((t) => t.kind)).toEqual(["hook"]);
+    // the project itself is never changed by what's shown
+    expect(p.edit.texts[0].en).toBe("Here I am in Picton");
+  });
+});
+
+describe("zip and wav", () => {
+  it("crc32 matches the standard", () => {
+    expect(crc32(new TextEncoder().encode("123456789"))).toBe(0xcbf43926);
+  });
+  it("writes a 16-bit mono wav", () => {
+    const w = wav(new Float32Array([0, 1, -1, 0.5]), 16000);
+    const d = new DataView(w.buffer);
+    expect(String.fromCharCode(...w.slice(0, 4))).toBe("RIFF");
+    expect(d.getUint32(24, true)).toBe(16000);
+    expect(d.getInt16(46, true)).toBe(32767);
+    expect(d.getInt16(48, true)).toBe(-32767);
+    expect(w.length).toBe(44 + 8);
+  });
+});
+
+describe("sound effects", () => {
+  it("are made for every kind, clean and at the same level", () => {
+    for (const k of SFX_KINDS) {
+      const s = sfxSamples(k, 48000);
+      expect(s.length).toBeGreaterThan(48000 * 0.03);
+      let peak = 0, bad = false;
+      for (const v of s) { if (!Number.isFinite(v)) bad = true; peak = Math.max(peak, Math.abs(v)); }
+      expect(bad).toBe(false);
+      expect(peak).toBeGreaterThan(0.8);
+      expect(peak).toBeLessThanOrEqual(0.9001);
+      expect(Math.abs(s[s.length - 1])).toBeLessThan(0.01);
+    }
+  });
+});
