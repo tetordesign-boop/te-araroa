@@ -1,2 +1,2 @@
-r-studio-update
-r-m-home-t
+r-studio-finish
+r-m-home-s
