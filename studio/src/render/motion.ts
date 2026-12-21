@@ -6,6 +6,7 @@
 
 import type { MotionLayer, Style, TextLayer } from "../types";
 import { drawEcran } from "./ecran";
+import { drawMotion2 } from "./motion2";
 
 type Ctx = CanvasRenderingContext2D;
 interface Geo { lines: { k: number; c: number[][][] }[]; coast: number[][][]; trail: number[][][]; profile: number[]; pmax: number }
@@ -482,6 +483,7 @@ export function drawMotion(ctx: Ctx, W: number, H: number, layers: MotionLayer[]
       case "pulse": pulse(ctx, W, H, u, m, local, len); break;
       case "card": card(ctx, W, H, u, m, local, len, style); break;
       case "tube": flash(ctx, W, H, u, local, len); break;
+      default: drawMotion2(ctx, W, H, u, m, local, len);
     }
     ctx.restore();
   }
