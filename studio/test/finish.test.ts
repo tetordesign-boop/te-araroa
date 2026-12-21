@@ -148,3 +148,23 @@ describe("the finish mix's limiter", () => {
     expect(a.every((x) => x === 0.5)).toBe(true);
   });
 });
+
+describe("second-generation motion", () => {
+  it("keeps a route's line, its profile and its numbers, and a sticker's icon; drops what isn't valid", () => {
+    const p = project(rush(1080, 1920, 30));
+    const e = sanitizeFinish({ motion: [
+      { kind: "route", start: 1, end: 6, path: [[174.1, -41.1], [174.0, -41.2], ["x", 1], [200, 0]], elev: [10, 200, "a", 150], km: 19, gain: 782, text: "QCT", sub: "A → B" },
+      { kind: "sticker", start: 7, end: 9, text: "BEURK", icon: "food" },
+      { kind: "sticker", start: 9, end: 10, text: "X", icon: "<script>" },
+      { kind: "title", start: 0, end: 2, text: "JOUR 2 / DAY 2" },
+      { kind: "warp", start: 0, end: 1 },
+    ] }, p);
+    expect(e.motion!.map((m) => m.kind)).toEqual(["route", "sticker", "sticker", "title"]);
+    const r = e.motion![0];
+    expect(r.path).toEqual([[174.1, -41.1], [174.0, -41.2]]);
+    expect(r.elev).toEqual([10, 200, 150]);
+    expect([r.km, r.gain]).toEqual([19, 782]);
+    expect(e.motion![1].icon).toBe("food");
+    expect(e.motion![2].icon).toBeUndefined();
+  });
+});

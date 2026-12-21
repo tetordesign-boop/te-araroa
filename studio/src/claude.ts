@@ -6,6 +6,7 @@ import type { Edit, MotionKind, MotionLayer, Project, Segment, SfxCue, SfxKind, 
 import { finishEdit, finishSize, isFinish } from "./brain/finish";
 import { picturesOf, soundOf, SPEECH_RATE } from "./media/extract";
 import { kitId } from "./media/sfx";
+import { ICONS } from "./render/motion2";
 import { wav, zip, type ZipEntry } from "./media/zip";
 import { normalizeStyle } from "./style";
 import { uid } from "./brain/montage";
@@ -84,7 +85,25 @@ export async function makeFinishZip(project: Project, onProgress: (label: string
 }
 
 const KINDS: TextKind[] = ["hook", "caption", "label", "end"];
-const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube"];
+const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta"];
+const fin = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined);
+/** a line of [lng, lat] (at most 3000 points), or undefined */
+function pathOf(v: unknown): number[][] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: number[][] = [];
+  for (const q of v.slice(0, 3000)) {
+    if (!Array.isArray(q) || q.length < 2) continue;
+    const [lng, lat] = q as unknown[];
+    // (a point off the globe is dropped, not moved)
+    if (typeof lng === "number" && typeof lat === "number" && Math.abs(lng) <= 180 && Math.abs(lat) <= 90) out.push([lng, lat]);
+  }
+  return out.length >= 2 ? out : undefined;
+}
+function numsOf(v: unknown): number[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.slice(0, 3000).map((x) => fin(x, -500, 9000)).filter((x): x is number => x !== undefined);
+  return out.length >= 2 ? out : undefined;
+}
 const ANIMS: TextAnim[] = ["none", "pop", "rise", "type", "words", "punch", "build", "slide", "tube", "fade"];
 const TRANS: Transition[] = ["cut", "flash", "punch", "whip"];
 const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -196,6 +215,11 @@ export function sanitizeFinish(raw: unknown, project: Project): Edit {
       to: typeof o.to === "number" && Number.isFinite(o.to) ? Math.max(-1e7, Math.min(1e7, o.to)) : undefined,
       full: o.full === true ? true : undefined,
       tone: o.tone === "glacier" ? "glacier" : o.tone === "marker" ? "marker" : undefined,
+      icon: typeof o.icon === "string" && (ICONS as readonly string[]).includes(o.icon) ? o.icon : undefined,
+      path: pathOf(o.path),
+      elev: numsOf(o.elev),
+      km: fin(o.km, 0, 5000),
+      gain: fin(o.gain, 0, 100000),
     });
   }
   const sfx: SfxCue[] = [];

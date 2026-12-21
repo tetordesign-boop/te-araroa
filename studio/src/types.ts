@@ -117,7 +117,9 @@ export interface TextLayer {
  *    switching off in its last 0.6 s
  *  - tube: a flash of the old screen (a bright line opening the frame), between two parts
  */
-export type MotionKind = "chip" | "count" | "map" | "profile" | "link" | "pulse" | "card" | "tube";
+export type MotionKind = "chip" | "count" | "map" | "profile" | "link" | "pulse" | "card" | "tube"
+  // the second generation (render/motion2.ts)
+  | "title" | "stat" | "place" | "route" | "sticker" | "impact" | "cta";
 export interface MotionLayer {
   id: string;
   kind: MotionKind;
@@ -136,6 +138,15 @@ export interface MotionLayer {
   full?: boolean;
   /** the dot's colour: Ewan's orange (marker) or the map's phosphor (glacier) */
   tone?: "marker" | "glacier";
+  /** a small drawing (motion2.ts ICONS) */
+  icon?: string;
+  /** route: the day's line, [lng, lat] from start to end */
+  path?: number[][];
+  /** route: the elevation along it, m, evenly spaced */
+  elev?: number[];
+  /** route: the day's distance (km) and climb (m), counted as the line draws */
+  km?: number;
+  gain?: number;
 }
 
 /** The subtitles' language: French, English, or both (the English under the French, smaller). */
