@@ -73,7 +73,7 @@ export function playCue(ctx: BaseAudioContext, dest: AudioNode, cue: SfxCue, whe
   const src = ctx.createBufferSource();
   src.buffer = buf;
   const g = ctx.createGain();
-  g.gain.value = Math.max(0, Math.min(1, cue.gain));
+  g.gain.value = Math.max(0, Math.min(1.5, cue.gain));
   src.connect(g).connect(dest);
   src.start(Math.max(0, when), Math.max(0, offset));
   return true;

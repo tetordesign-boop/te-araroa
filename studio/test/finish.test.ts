@@ -168,3 +168,15 @@ describe("second-generation motion", () => {
     expect(e.motion![2].icon).toBeUndefined();
   });
 });
+
+describe("a file newer than the app", () => {
+  it("is imported with what this version knows, and counts what it doesn't (so the update is asked for)", async () => {
+    const { readImport } = await import("../src/claude");
+    const p = project(rush(1080, 1920, 30));
+    const r = readImport(JSON.stringify({ kind: "rushs-edit", edit: { texts: [], motion: [{ kind: "sticker", start: 1, end: 2, text: "A" }, { kind: "hologram", start: 2, end: 3 }], sfx: [{ kind: "pop", t: 1, gain: 0.4 }, { kind: "laser-9000", t: 2, gain: 0.4 }] } }), p);
+    expect(r.type).toBe("edit");
+    if (r.type !== "edit") return;
+    expect(r.edit.motion!.map((m) => m.kind)).toEqual(["sticker"]);
+    expect(r.unknown).toBe(2);
+  });
+});

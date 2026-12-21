@@ -18,6 +18,7 @@ import "./styles.css";
 import { render } from "preact";
 import { App } from "./ui/App";
 import { boot } from "./store";
+import { watchUpdates } from "./update";
 
 render(<App />, document.getElementById("app")!);
 void boot();
@@ -25,5 +26,6 @@ void boot();
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+    watchUpdates();
   });
 }

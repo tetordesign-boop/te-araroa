@@ -178,6 +178,8 @@ export interface Edit {
   motion?: MotionLayer[];
   sfx?: SfxCue[];
   show?: { captions: boolean; motion: boolean; sfx: boolean; lang?: SubLang };
+  /** finish mode: the sound effects' volume, 1 = as Claude mixed them (0..1.5) */
+  sfxGain?: number;
 }
 
 export type Pace = "calme" | "normal" | "nerveux";

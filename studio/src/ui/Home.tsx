@@ -1,3 +1,4 @@
+import { builtAt } from "../update";
 import { useEffect, useState } from "preact/hooks";
 import { storageInfo } from "../db";
 import { editLength } from "../brain/montage";
@@ -26,6 +27,7 @@ export function Home() {
       <header class="home__head">
         <div class="brand"><Mark size={22} /><span>Rushs</span></div>
         <p class="home__tag">Tes rushs du sentier, montés en shorts. Tout reste sur ton téléphone.</p>
+        <p class="home__ver">Version du {builtAt()}</p>
       </header>
 
       <button type="button" class="cta" onClick={() => { const p = newProject(); go({ name: "project", id: p.id }); }}>

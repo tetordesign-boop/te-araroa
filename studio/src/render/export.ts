@@ -116,7 +116,7 @@ export async function mixSound(project: Project, signal?: AbortSignal): Promise<
   if (cues.length) {
     if (await prepareSfx(ctx, cues)) throw new Error("Les effets sonores n'ont pas pu être chargés (pas de réseau ?). Réessaie avec du réseau, ou coupe « Effets sonores ».");
     const fx = ctx.createGain();
-    fx.gain.value = 0.8;
+    fx.gain.value = 0.8 * Math.max(0, Math.min(1.5, project.edit.sfxGain ?? 1));
     fx.connect(out);
     for (const c of cues) { const at = startOf(c); playCue(ctx, fx, c, Math.max(0, at), Math.max(0, -at)); }
     anything = true;
