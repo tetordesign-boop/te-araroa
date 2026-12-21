@@ -254,7 +254,7 @@ export async function fetchFinish(project: Project): Promise<string | null> {
   return text;
 }
 
-export type Imported = { type: "style"; style: Style; note: string } | { type: "edit"; edit: Edit; note: string };
+export type Imported = { type: "style"; style: Style; note: string } | { type: "edit"; edit: Edit; note: string; unknown?: number };
 
 export function readImport(text: string, project: Project | null): Imported {
   let data: unknown;
@@ -274,7 +274,11 @@ export function readImport(text: string, project: Project | null): Imported {
   const edit = d.edit ?? (d.project as Project | undefined)?.edit;
   if (edit) {
     if (!project) throw new Error("Ouvre d'abord le projet auquel ce montage appartient");
-    return { type: "edit", edit: isFinish(project) ? sanitizeFinish(edit, project) : sanitizeEdit(edit, project), note };
+    // pieces or sounds this version doesn't know: a newer Rushs made for them is online
+    const raw = edit as unknown as { motion?: unknown; sfx?: unknown };
+    const unknownMotion = Array.isArray(raw.motion) ? raw.motion.filter((m) => m && typeof m === "object" && !MOTIONS.includes((m as { kind?: MotionKind }).kind as MotionKind)).length : 0;
+    const unknownSfx = Array.isArray(raw.sfx) ? raw.sfx.filter((c) => c && typeof c === "object" && !(typeof (c as { kind?: unknown }).kind === "string" && kitId((c as { kind: string }).kind))).length : 0;
+    return { type: "edit", edit: isFinish(project) ? sanitizeFinish(edit, project) : sanitizeEdit(edit, project), note, unknown: unknownMotion + unknownSfx };
   }
   if (d.font || d.colors || d.caption) return { type: "style", style: normalizeStyle(d), note: note || "Version proposée par Claude" };
   throw new Error("Rien à importer dans ce fichier");

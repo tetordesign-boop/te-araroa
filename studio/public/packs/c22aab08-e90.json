@@ -7,7 +7,7 @@
   "texts": [],
   "motion": [
    {
-    "id": "m-title-333995",
+    "id": "m-title-984cd3",
     "kind": "title",
     "start": 0.35,
     "end": 2.8,
@@ -17,7 +17,7 @@
     "text": "JOUR 2 / DAY 2 · QUEEN CHARLOTTE TRACK"
    },
    {
-    "id": "m-route-ca82a7",
+    "id": "m-route-47f88a",
     "kind": "route",
     "start": 2.9,
     "end": 8.15,
@@ -1031,7 +1031,7 @@
     "gain": 782
    },
    {
-    "id": "m-sticker-92332e",
+    "id": "m-sticker-a57d9d",
     "kind": "sticker",
     "start": 18.6,
     "end": 21.35,
@@ -1044,7 +1044,7 @@
     "tone": "marker"
    },
    {
-    "id": "m-place-346745",
+    "id": "m-place-dc1ec9",
     "kind": "place",
     "start": 21.5,
     "end": 28.0,
@@ -1055,7 +1055,7 @@
     "sub": "≈ +400 M D+"
    },
    {
-    "id": "m-title-4220eb",
+    "id": "m-title-39c60b",
     "kind": "title",
     "start": 33.3,
     "end": 35.6,
@@ -1065,7 +1065,7 @@
     "text": "LA CRÊTE / THE RIDGE"
    },
    {
-    "id": "m-sticker-917064",
+    "id": "m-sticker-ea3dda",
     "kind": "sticker",
     "start": 42.9,
     "end": 48.0,
@@ -1078,7 +1078,7 @@
     "tone": "glacier"
    },
    {
-    "id": "m-sticker-de26ad",
+    "id": "m-sticker-15d805",
     "kind": "sticker",
     "start": 54.4,
     "end": 60.3,
@@ -1090,7 +1090,7 @@
     "icon": "food"
    },
    {
-    "id": "m-sticker-216244",
+    "id": "m-sticker-ec7f38",
     "kind": "sticker",
     "start": 64.3,
     "end": 66.2,
@@ -1102,7 +1102,7 @@
     "tone": "marker"
    },
    {
-    "id": "m-sticker-031291",
+    "id": "m-sticker-cd7e49",
     "kind": "sticker",
     "start": 85.9,
     "end": 88.2,
@@ -1114,7 +1114,7 @@
     "icon": "rain"
    },
    {
-    "id": "m-sticker-3d7600",
+    "id": "m-sticker-3a3239",
     "kind": "sticker",
     "start": 88.4,
     "end": 95.0,
@@ -1127,7 +1127,7 @@
     "tone": "marker"
    },
    {
-    "id": "m-impact-867305",
+    "id": "m-impact-b1bcf2",
     "kind": "impact",
     "start": 99.55,
     "end": 101.45,
@@ -1138,7 +1138,7 @@
     "sub": "DE MA TÊTE · FROM MY HEAD"
    },
    {
-    "id": "m-cta-0acf85",
+    "id": "m-cta-3606e7",
     "kind": "cta",
     "start": 101.6,
     "end": 105.4,
@@ -1150,148 +1150,148 @@
   ],
   "sfx": [
    {
-    "id": "s-615a2c",
+    "id": "s-302636",
     "kind": "whoosh-fast-soft",
     "t": 0.47,
-    "gain": 0.789
+    "gain": 0.314
    },
    {
-    "id": "s-cd1e2b",
+    "id": "s-7fae06",
     "kind": "boom-hit-soft",
     "t": 0.62,
-    "gain": 0.993
+    "gain": 0.395
    },
    {
-    "id": "s-f61623",
+    "id": "s-269df5",
     "kind": "swish-soft",
     "t": 3.0,
-    "gain": 0.627
+    "gain": 0.249
    },
    {
-    "id": "s-8d22c7",
+    "id": "s-7437f0",
     "kind": "digital-scan-subtle",
     "t": 3.45,
-    "gain": 0.498
+    "gain": 0.198
    },
    {
-    "id": "s-f06cd1",
+    "id": "s-18b611",
     "kind": "digital-process-subtle",
     "t": 4.5,
-    "gain": 0.395
+    "gain": 0.157
    },
    {
-    "id": "s-632a8e",
+    "id": "s-b074f4",
     "kind": "digital-process-subtle",
     "t": 5.8,
+    "gain": 0.157
+   },
+   {
+    "id": "s-c53a30",
+    "kind": "data-number-land",
+    "t": 6.85,
+    "gain": 0.314
+   },
+   {
+    "id": "s-d5a198",
+    "kind": "pop-small-in",
+    "t": 6.95,
+    "gain": 0.352
+   },
+   {
+    "id": "s-47e1c5",
+    "kind": "pop-large-bubble",
+    "t": 18.68,
+    "gain": 0.352
+   },
+   {
+    "id": "s-4b3d21",
+    "kind": "impact-light-soft",
+    "t": 21.8,
     "gain": 0.395
    },
    {
-    "id": "s-7d0636",
-    "kind": "data-number-land",
-    "t": 6.85,
-    "gain": 0.789
-   },
-   {
-    "id": "s-4f8956",
-    "kind": "pop-small-in",
-    "t": 6.95,
-    "gain": 0.885
-   },
-   {
-    "id": "s-45de2a",
-    "kind": "pop-large-bubble",
-    "t": 18.68,
-    "gain": 0.885
-   },
-   {
-    "id": "s-57c684",
-    "kind": "impact-light-soft",
-    "t": 21.8,
-    "gain": 0.993
-   },
-   {
-    "id": "s-6ced4f",
+    "id": "s-142133",
     "kind": "zip-in-soft",
     "t": 22.1,
-    "gain": 0.885
+    "gain": 0.352
    },
    {
-    "id": "s-e75b0e",
+    "id": "s-3f7148",
     "kind": "whoosh-fast-soft",
     "t": 33.45,
-    "gain": 0.789
+    "gain": 0.314
    },
    {
-    "id": "s-39c835",
+    "id": "s-462b80",
     "kind": "boom-hit-soft",
     "t": 33.6,
-    "gain": 0.789
+    "gain": 0.314
    },
    {
-    "id": "s-70a77a",
+    "id": "s-46d3b5",
     "kind": "pop-medium-bubble",
     "t": 42.98,
-    "gain": 0.993
+    "gain": 0.395
    },
    {
-    "id": "s-6bbe7d",
+    "id": "s-dd0fd1",
     "kind": "pop-medium-bubble",
     "t": 54.48,
-    "gain": 0.993
+    "gain": 0.395
    },
    {
-    "id": "s-4ee715",
+    "id": "s-8e1ff6",
     "kind": "notification-failure-knock",
     "t": 64.4,
-    "gain": 0.885
+    "gain": 0.352
    },
    {
-    "id": "s-7d651d",
+    "id": "s-fa0e72",
     "kind": "pop-medium-in",
     "t": 85.98,
-    "gain": 0.993
+    "gain": 0.395
    },
    {
-    "id": "s-68b02d",
+    "id": "s-9e41aa",
     "kind": "pop-large-bubble",
     "t": 88.48,
-    "gain": 0.993
+    "gain": 0.395
    },
    {
-    "id": "s-6a4776",
+    "id": "s-4eaa35",
     "kind": "notification-failure-knock",
     "t": 88.62,
-    "gain": 0.627
+    "gain": 0.249
    },
    {
-    "id": "s-06cf8d",
+    "id": "s-9418f3",
     "kind": "riser-1s-soft",
     "t": 99.71,
-    "gain": 0.627
+    "gain": 0.249
    },
    {
-    "id": "s-5d89c4",
+    "id": "s-3720f0",
     "kind": "boom-hit-medium",
     "t": 99.71,
-    "gain": 0.993
+    "gain": 0.395
    },
    {
-    "id": "s-c99052",
+    "id": "s-aa5eb7",
     "kind": "whoosh-fast-soft",
     "t": 101.7,
-    "gain": 0.627
+    "gain": 0.249
    },
    {
-    "id": "s-8afcd9",
+    "id": "s-876403",
     "kind": "click-tap-soft",
     "t": 102.55,
-    "gain": 1.0
+    "gain": 0.444
    },
    {
-    "id": "s-189dda",
+    "id": "s-b09f84",
     "kind": "shimmer-short-soft",
     "t": 102.58,
-    "gain": 0.444
+    "gain": 0.177
    }
   ]
  }

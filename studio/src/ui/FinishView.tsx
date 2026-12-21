@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { editLength } from "../brain/montage";
 import { fetchFinish, makeFinishZip, readImport, shareFile } from "../claude";
+import { checkUpdate, updateReady } from "../update";
 import { errText } from "../db";
 import { Player } from "../render/player";
 import { addRushes, busy, go, removeProject, say, setEdit, style, update } from "../store";
@@ -95,9 +96,16 @@ export function FinishView({ project }: { project: Project }) {
       if (r.type !== "edit") { say("Ce fichier contient un style, pas les sous-titres de cette vidéo", 6000); return; }
       if (got && !confirm("Remplacer les sous-titres, le motion et les sons déjà là par ceux du fichier ?")) return;
       player().pause();
-      setEdit(project.id, (ed) => { ed.texts = r.edit.texts; ed.motion = r.edit.motion; ed.sfx = r.edit.sfx; ed.show = { captions: true, motion: true, sfx: true, lang: "both", ...ed.show }; });
+      // a new file: its motion and its sounds are switched on (the subtitles' choice and language are kept)
+      setEdit(project.id, (ed) => { ed.texts = r.edit.texts; ed.motion = r.edit.motion; ed.sfx = r.edit.sfx; ed.show = { captions: true, lang: "both", ...ed.show, motion: true, sfx: true }; });
       const c = r.edit.texts.filter((x) => x.kind === "caption").length;
-      say(`Importé : ${c} sous-titres · ${(r.edit.motion?.length ?? 0) + r.edit.texts.length - c} motions · ${r.edit.sfx?.length ?? 0} sons`, 4500);
+      if (r.unknown) {
+        updateReady.value = true;
+        void checkUpdate();
+        say(`Ce fichier a ${r.unknown} éléments que ta version de Rushs ne connaît pas : touche « Mettre à jour » en haut, puis « Récupérer de Claude » à nouveau`, 10000);
+      } else {
+        say(`Importé : ${c} sous-titres · ${(r.edit.motion?.length ?? 0) + r.edit.texts.length - c} motions · ${r.edit.sfx?.length ?? 0} sons`, 4500);
+      }
       void player().seek(0);
     } catch (err) {
       say(errText(err), 7000);
@@ -174,6 +182,13 @@ export function FinishView({ project }: { project: Project }) {
                     )}
                     <label class="switchrow"><span>Motion design<small>{motion}</small></span><input type="checkbox" role="switch" checked={show.motion} disabled={!motion} onChange={() => toggle("motion")} /></label>
                     <label class="switchrow"><span>Effets sonores<small>{sounds}</small></span><input type="checkbox" role="switch" checked={show.sfx} disabled={!sounds} onChange={() => toggle("sfx")} /></label>
+                    {show.sfx && !!project.edit.sfx?.length && (
+                      <label class="volrow">
+                        <span>Volume des effets<small>{Math.round((project.edit.sfxGain ?? 1) * 100)} %</small></span>
+                        <input type="range" min="0" max="150" step="5" value={Math.round((project.edit.sfxGain ?? 1) * 100)} aria-label="Volume des effets sonores"
+                          onInput={(ev) => { const v = Number((ev.target as HTMLInputElement).value) / 100; setEdit(project.id, (ed) => { ed.sfxGain = v; }); }} />
+                      </label>
+                    )}
                   </div>
                 ) : <p class="muted small">Quand tu auras importé mon fichier, regarde la vidéo ici (touche l'image), puis exporte : tout est fait sur ton téléphone, en pleine qualité.</p>}
                 <button type="button" class="btn" onClick={() => { player().pause(); setExporting(true); }}><Icon name="share" size={18} />Exporter la vidéo</button>

@@ -287,7 +287,7 @@ export class Player {
     void prepareSfx(this.audio, cues);   // (once each: those already there are skipped)
     for (const c of cues) {
       const s = startOf(c);
-      if (s > a && s <= b) playCue(this.audio, this.audio.destination, c, this.audio.currentTime, b - s);
+      if (s > a && s <= b) playCue(this.audio, this.audio.destination, { ...c, gain: c.gain * 0.8 * Math.max(0, Math.min(1.5, this.project.edit.sfxGain ?? 1)) }, this.audio.currentTime, b - s);
     }
   }
 
