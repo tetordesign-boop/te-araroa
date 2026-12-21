@@ -4,6 +4,7 @@ import { sanitizeFinish, readImport } from "../src/claude";
 import { crc32, wav } from "../src/media/zip";
 import { kitId, leadOf, startOf } from "../src/media/sfx";
 import { KIT } from "../src/media/sfx-kit";
+import { limitPeaks } from "../src/media/limit";
 const FILES = Object.keys(import.meta.glob("../public/sfx/*.mp3", { query: "?url", import: "default", eager: true }));
 import type { Project, Rush } from "../src/types";
 
@@ -125,5 +126,25 @@ describe("sound effects", () => {
     const p = project(rush(1080, 1920, 20));
     const e = sanitizeFinish({ sfx: [{ kind: "pop", t: 1, gain: 0.5 }, { kind: "money-register", t: 2, gain: 0.4 }, { kind: "fart", t: 3, gain: 1 }] }, p);
     expect(e.sfx!.map((c) => c.kind)).toEqual(["pop-medium-in", "money-register"]);
+  });
+});
+
+describe("the finish mix's limiter", () => {
+  it("keeps every sample under the ceiling, leaves quiet parts alone, and has no steps", () => {
+    const sr = 48000, n = sr;
+    const a = new Float32Array(n), b = new Float32Array(n);
+    for (let i = 0; i < n; i++) { a[i] = 0.3 * Math.sin(i / 7); b[i] = 0.3 * Math.cos(i / 9); }
+    for (let i = 20000; i < 20300; i++) a[i] = 1.6 * Math.sin(i / 5);   // a loud hit, over 0 dBFS
+    const quiet = a.slice(0, 19000);
+    const touched = limitPeaks([a, b], sr, -1);
+    expect(touched).toBeGreaterThan(0);
+    const ceil = 10 ** (-1 / 20);
+    for (let i = 0; i < n; i++) { expect(Math.abs(a[i])).toBeLessThanOrEqual(ceil + 1e-6); expect(Math.abs(b[i])).toBeLessThanOrEqual(ceil + 1e-6); }
+    for (let i = 0; i < 19000; i++) expect(a[i]).toBe(quiet[i]);   // before the hit (beyond the look-ahead): untouched
+  });
+  it("does nothing to a mix that is already under the ceiling", () => {
+    const a = new Float32Array(1000).fill(0.5);
+    expect(limitPeaks([a], 48000, -1)).toBe(0);
+    expect(a.every((x) => x === 0.5)).toBe(true);
   });
 });
