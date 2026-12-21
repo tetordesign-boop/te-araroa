@@ -1,0 +1,250 @@
+{
+ "kind": "rushs-edit",
+ "app": "Rushs",
+ "v": 1,
+ "note": "Jour 2 : motion design et effets sonores (tes sous-titres sont déjà dans la vidéo)",
+ "edit": {
+  "texts": [
+   {
+    "id": "t-770719",
+    "kind": "hook",
+    "text": "JOUR 2 / DAY 2",
+    "start": 0.35,
+    "end": 2.75,
+    "x": 0.5,
+    "y": 0.15,
+    "size": 0.11,
+    "anim": "tube"
+   },
+   {
+    "id": "t-c58899",
+    "kind": "hook",
+    "text": "1 CM",
+    "start": 99.6,
+    "end": 101.3,
+    "x": 0.5,
+    "y": 0.17,
+    "size": 0.13,
+    "anim": "tube"
+   }
+  ],
+  "motion": [
+   {
+    "id": "m-count-527868",
+    "kind": "count",
+    "start": 2.95,
+    "end": 4.45,
+    "x": 0.5,
+    "y": 0.14,
+    "size": 0.9,
+    "text": "KM",
+    "from": 0,
+    "to": 19
+   },
+   {
+    "id": "m-count-bc21ed",
+    "kind": "count",
+    "start": 4.5,
+    "end": 6.15,
+    "x": 0.5,
+    "y": 0.14,
+    "size": 0.9,
+    "text": "M D+",
+    "from": 0,
+    "to": 782
+   },
+   {
+    "id": "m-chip-a8530c",
+    "kind": "chip",
+    "start": 18.6,
+    "end": 21.3,
+    "x": 0.5,
+    "y": 0.12,
+    "size": 1,
+    "text": "PIED · FOOT",
+    "sub": "EN VRAC · WRECKED"
+   },
+   {
+    "id": "m-chip-6599e6",
+    "kind": "chip",
+    "start": 21.5,
+    "end": 28.0,
+    "x": 0.5,
+    "y": 0.12,
+    "size": 1,
+    "text": "KENEPURU SADDLE",
+    "sub": "≈ +400 M"
+   },
+   {
+    "id": "m-map-6976dc",
+    "kind": "map",
+    "start": 33.3,
+    "end": 39.6,
+    "x": 0.78,
+    "y": 0.2,
+    "size": 0.72,
+    "from": 27.5,
+    "to": 45.5
+   },
+   {
+    "id": "m-chip-30e56c",
+    "kind": "chip",
+    "start": 42.9,
+    "end": 48.0,
+    "x": 0.5,
+    "y": 0.12,
+    "size": 1,
+    "text": "QUEENSTOWN",
+    "sub": "≈ 2 MOIS · 2 MONTHS"
+   },
+   {
+    "id": "m-chip-721b1f",
+    "kind": "chip",
+    "start": 54.4,
+    "end": 60.4,
+    "x": 0.5,
+    "y": 0.12,
+    "size": 1,
+    "text": "MENU",
+    "sub": "WRAP · THON · CHIPS · PARMESAN"
+   },
+   {
+    "id": "m-chip-dd91d7",
+    "kind": "chip",
+    "start": 88.3,
+    "end": 97.9,
+    "x": 0.5,
+    "y": 0.12,
+    "size": 1,
+    "text": "ALERTE POSSUM",
+    "sub": "POSSUM ALERT"
+   },
+   {
+    "id": "m-link-4a233d",
+    "kind": "link",
+    "start": 101.6,
+    "end": 105.4,
+    "x": 0.5,
+    "y": 0.14,
+    "size": 1,
+    "text": "LIEN EN BIO · LINK IN BIO"
+   }
+  ],
+  "sfx": [
+   {
+    "id": "s-d0d8d2",
+    "kind": "reverse-whoosh-short-soft",
+    "t": 0.65,
+    "gain": 0.993
+   },
+   {
+    "id": "s-6a1a6b",
+    "kind": "boom-hit-soft",
+    "t": 0.65,
+    "gain": 1.0
+   },
+   {
+    "id": "s-37f519",
+    "kind": "data-countup-short",
+    "t": 2.97,
+    "gain": 0.558
+   },
+   {
+    "id": "s-2d3234",
+    "kind": "data-number-land",
+    "t": 3.85,
+    "gain": 0.703
+   },
+   {
+    "id": "s-16ceb4",
+    "kind": "data-countup-short",
+    "t": 4.52,
+    "gain": 0.558
+   },
+   {
+    "id": "s-53e03b",
+    "kind": "data-number-land",
+    "t": 5.5,
+    "gain": 0.703
+   },
+   {
+    "id": "s-83e840",
+    "kind": "pop-medium-in",
+    "t": 18.85,
+    "gain": 1.0
+   },
+   {
+    "id": "s-af18f5",
+    "kind": "zip-in-soft",
+    "t": 21.75,
+    "gain": 0.993
+   },
+   {
+    "id": "s-2ae5fd",
+    "kind": "whoosh-fast-soft",
+    "t": 33.45,
+    "gain": 0.627
+   },
+   {
+    "id": "s-d6c5bc",
+    "kind": "digital-scan-subtle",
+    "t": 33.45,
+    "gain": 0.498
+   },
+   {
+    "id": "s-655fd5",
+    "kind": "pop-medium-in",
+    "t": 43.15,
+    "gain": 1.0
+   },
+   {
+    "id": "s-92eb87",
+    "kind": "pop-medium-bubble",
+    "t": 54.65,
+    "gain": 0.993
+   },
+   {
+    "id": "s-4e912d",
+    "kind": "notification-failure-knock",
+    "t": 64.9,
+    "gain": 0.789
+   },
+   {
+    "id": "s-90b9b1",
+    "kind": "shimmer-short-soft",
+    "t": 82.0,
+    "gain": 0.444
+   },
+   {
+    "id": "s-992b6d",
+    "kind": "boom-hit-soft",
+    "t": 88.55,
+    "gain": 0.993
+   },
+   {
+    "id": "s-4b5b15",
+    "kind": "riser-1s-soft",
+    "t": 99.9,
+    "gain": 0.627
+   },
+   {
+    "id": "s-33b7bf",
+    "kind": "boom-hit-medium",
+    "t": 99.9,
+    "gain": 0.885
+   },
+   {
+    "id": "s-a6fde2",
+    "kind": "click-toggle-on-soft",
+    "t": 101.85,
+    "gain": 1.0
+   },
+   {
+    "id": "s-a9ec92",
+    "kind": "shimmer-short-soft",
+    "t": 101.87,
+    "gain": 0.444
+   }
+  ]
+ }
+}

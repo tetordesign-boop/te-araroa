@@ -12,6 +12,7 @@ import { drawPicture, drawTexts, fontsReady } from "./draw";
 import { audibleSfx, isFinish, outSize, pictureStyle, visibleMotion, visibleTexts } from "../brain/finish";
 import { coversAt, drawMotion, loadMotionAssets } from "./motion";
 import { playCue, prepareSfx, startOf } from "../media/sfx";
+import { limitPeaks } from "../media/limit";
 
 export const FPS = 30;
 const SAMPLE_RATE = 48000;
@@ -44,18 +45,8 @@ export async function mixSound(project: Project, signal?: AbortSignal): Promise<
   const length = editLength(project.edit);
   const frames = Math.max(1, Math.ceil(length * SAMPLE_RATE));
   const ctx = new OfflineAudioContext(2, frames, SAMPLE_RATE);
-  // finish mode: the video's sound is already mastered and the effects add to it, so a limiter keeps the sum clean
-  let out: AudioNode = ctx.destination;
-  if (isFinish(project)) {
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -2;
-    limiter.knee.value = 2;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.002;
-    limiter.release.value = 0.12;
-    limiter.connect(ctx.destination);
-    out = limiter;
-  }
+  // (finish mode: the video's sound passes untouched; the sum with the effects is kept under 0 dBFS after the mix)
+  const out: AudioNode = ctx.destination;
   let anything = false;
 
   const music = project.music;
@@ -130,7 +121,10 @@ export async function mixSound(project: Project, signal?: AbortSignal): Promise<
     for (const c of cues) { const at = startOf(c); playCue(ctx, fx, c, Math.max(0, at), Math.max(0, -at)); }
     anything = true;
   }
-  return anything ? await ctx.startRendering() : null;
+  if (!anything) return null;
+  const mixed = await ctx.startRendering();
+  if (isFinish(project)) limitPeaks(Array.from({ length: mixed.numberOfChannels }, (_, i) => mixed.getChannelData(i)), mixed.sampleRate);
+  return mixed;
 }
 
 export async function exportVideo(project: Project, style: Style, onProgress: (p: ExportProgress) => void, signal?: AbortSignal): Promise<Blob> {
