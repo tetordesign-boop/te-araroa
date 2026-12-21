@@ -4,7 +4,7 @@
 
 import type { Edit, MotionKind, MotionLayer, Project, Segment, SfxCue, SfxKind, Style, TextAnim, TextKind, TextLayer, Transition, VoiceClip } from "./types";
 import { finishEdit, finishSize, isFinish } from "./brain/finish";
-import { picturesOf, soundOf, SPEECH_RATE } from "./media/extract";
+import { picturesOf, soundOf, SPEECH_RATE, streamOf } from "./media/extract";
 import { kitId } from "./media/sfx";
 import { ICONS } from "./render/motion2";
 import { wav, zip, type ZipEntry } from "./media/zip";
@@ -71,7 +71,7 @@ export async function makeFinishZip(project: Project, onProgress: (label: string
     app: "Rushs", kind: "rushs-finish", v: 1,
     note: "Une vidéo déjà montée : écris ses sous-titres, son motion design et ses effets sonores (un fichier rushs-edit en retour).",
     project: { id: project.id, name: project.name, day: project.day ?? null },
-    video: { id: r.id, name: r.name, duration: r.duration, width: r.width, height: r.height, out: finishSize(r), hasAudio: r.hasAudio, shotAt: r.shotAt },
+    video: { id: r.id, name: r.name, duration: r.duration, width: r.width, height: r.height, out: finishSize(r), hasAudio: r.hasAudio, shotAt: r.shotAt, stream: await streamOf(r) },
     audio: sound ? { file: "audio.wav", rate: SPEECH_RATE, channels: 1 } : null,
     frames: frames.map(({ t, file }) => ({ t, file })),
     // how much the picture changes, every `step` s: the cuts of the edit stand out
