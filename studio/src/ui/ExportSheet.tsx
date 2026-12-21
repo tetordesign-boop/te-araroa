@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { shareFile } from "../claude";
-import { ExportCanceled, exportVideo, type ExportProgress } from "../render/export";
+import { ExportCanceled, exportVideo, type ExportProgress, lastExportFps } from "../render/export";
 import { say, style } from "../store";
 import type { Project } from "../types";
 import { outSize } from "../brain/finish";
@@ -62,7 +62,7 @@ export function ExportSheet({ project, onClose }: { project: Project; onClose: (
           <>
             <h2>C'est prêt</h2>
             <video class="sheet__video" src={url} controls playsInline />
-            <p class="muted small">{(file.size / 1e6).toFixed(1).replace(".", ",")} Mo · {outSize(project).w}×{outSize(project).h} · 30 i/s</p>
+            <p class="muted small">{(file.size / 1e6).toFixed(1).replace(".", ",")} Mo · {outSize(project).w}×{outSize(project).h} · {String(Math.round(lastExportFps * 100) / 100).replace(".", ",")} i/s</p>
             <button type="button" class="btn btn--primary" onClick={() => void shareFile(file, project.name).then((r) => { if (r === "downloaded") say("Vidéo téléchargée"); })}>
               <Icon name="share" size={18} />Enregistrer ou partager
             </button>

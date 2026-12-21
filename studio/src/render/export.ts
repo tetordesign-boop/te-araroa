@@ -127,6 +127,9 @@ export async function mixSound(project: Project, signal?: AbortSignal): Promise<
   return mixed;
 }
 
+/** the last export's frame rate (for the sheet that shows it) */
+export let lastExportFps = FPS;
+
 export async function exportVideo(project: Project, style: Style, onProgress: (p: ExportProgress) => void, signal?: AbortSignal): Promise<Blob> {
   const mb = await mediabunny();
   const size = outSize(project);
@@ -145,9 +148,29 @@ export async function exportVideo(project: Project, style: Style, onProgress: (p
   canvas.height = OUT_H;
   const ctx = canvas.getContext("2d", { alpha: false })!;
 
-  const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
-  const videoSource = new mb.CanvasSource(canvas, { codec: vcodec, bitrate: isFinish(project) ? 8_000_000 : 10_000_000, keyFrameInterval: 2 });
-  output.addVideoTrack(videoSource, { frameRate: FPS });
+  // finish mode: the video keeps its own frame rate (each of its frames, at its own time) and a bitrate at least its own
+  const finish = isFinish(project);
+  let fps = FPS, bitrate = 10_000_000;
+  if (finish && project.rushes[0]) {
+    const probe = await openInput(await loadFile(project.rushes[0].fileKey));
+    try {
+      const track = await probe.getPrimaryVideoTrack();
+      const st = track ? await track.computePacketStats(300) : null;
+      if (st && Number.isFinite(st.averagePacketRate) && st.averagePacketRate > 5) fps = Math.min(120, st.averagePacketRate);
+      bitrate = st && Number.isFinite(st.averageBitrate) && st.averageBitrate > 0 ? Math.round(Math.min(16e6, Math.max(8e6, st.averageBitrate * 1.1))) : 12_000_000;
+    } finally {
+      probe.dispose();
+    }
+  }
+  // a standard rate when it is one (60, 30, 29.97…), so players see a constant rate
+  const rates = [24, 25, 30, 48, 50, 60, 90, 120, 24000 / 1001, 30000 / 1001, 60000 / 1001];
+  const near = rates.reduce((a, r) => (Math.abs(r - fps) < Math.abs(a - fps) ? r : a), rates[0]);
+  const nominal = Math.abs(near - fps) < 0.06 ? near : fps;
+  // (moov at the end in finish mode: the file is written once, not held twice in memory at a higher bitrate)
+  const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: finish ? false : "in-memory" }), target: new mb.BufferTarget() });
+  const videoSource = new mb.CanvasSource(canvas, { codec: vcodec, bitrate, keyFrameInterval: 2 });
+  output.addVideoTrack(videoSource, { frameRate: finish ? nominal : FPS });
+  lastExportFps = finish ? nominal : FPS;
   onProgress({ stage: "son", done: 0 });
   const sound = acodec ? await mixSound(project, signal) : null;
   const audioSource = sound && acodec ? new mb.AudioBufferSource({ codec: acodec, bitrate: 192_000 }) : null;
@@ -162,10 +185,40 @@ export async function exportVideo(project: Project, style: Style, onProgress: (p
     }
 
     const byRush = new Map(project.rushes.map((r) => [r.id, r]));
-    const total = Math.max(1, Math.round(length * FPS));
+    const total = Math.max(1, Math.round(length * (finish ? nominal : FPS)));
     let frame = 0;
     const tl = timeline(project.edit);
-    for (const { seg, start, end } of tl) {
+    // finish mode: every frame of the video, at its own time, with the motion drawn for that exact time
+    if (finish) {
+      for (const { seg, start, end } of tl) {
+        const rush = byRush.get(seg.rushId);
+        if (!rush) continue;
+        const input = await openInput(await loadFile(rush.fileKey));
+        try {
+          const track = await input.getPrimaryVideoTrack();
+          if (!track) continue;
+          const srcH = await track.getDisplayHeight();
+          const sink = new mb.CanvasSink(track, { height: Math.min(srcH, Math.ceil(OUT_H * 1.05)), poolSize: 3 });
+          let last = -1;
+          for await (const wc of sink.canvases(seg.in, seg.in + (end - start))) {
+            const t = start + (wc.timestamp - seg.in);
+            if (t < 0 || t >= length || t <= last + 1e-6) continue;
+            const src = { image: wc.canvas as CanvasImageSource, w: wc.canvas.width, h: wc.canvas.height };
+            if (!coversAt(motion, t)) drawPicture(ctx, OUT_W, OUT_H, src, seg, t - start, end - start, picStyle);
+            if (motion.length) drawMotion(ctx, OUT_W, OUT_H, motion, t, style);
+            drawTexts(ctx, OUT_W, OUT_H, texts, t, style);
+            await videoSource.add(t, Math.min(Math.max(wc.duration, 1 / 240), length - t));
+            last = t;
+            frame++;
+            if (frame % 6 === 0) onProgress({ stage: "image", done: Math.min(1, t / length) });
+            if (signal?.aborted) throw new ExportCanceled();
+          }
+        } finally {
+          input.dispose();
+        }
+      }
+    }
+    for (const { seg, start, end } of finish ? [] : tl) {
       const rush = byRush.get(seg.rushId);
       const first = Math.round(start * FPS);
       const last = Math.min(total, Math.round(end * FPS));

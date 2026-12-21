@@ -57,3 +57,18 @@ export async function picturesOf(r: Rush, every: number, height: number, onProgr
   }
   return out;
 }
+
+/** The video's frame rate and bitrate (estimated from its first packets), for Claude to know what it was made at. */
+export async function streamOf(r: Rush): Promise<{ fps: number; bitrate: number; codec: string } | null> {
+  const input = await openInput(await loadFile(r.fileKey));
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) return null;
+    const st = await track.computePacketStats(300);
+    return { fps: Math.round(st.averagePacketRate * 100) / 100, bitrate: Math.round(st.averageBitrate), codec: String(track.codec ?? "") };
+  } catch (_) {
+    return null;
+  } finally {
+    input.dispose();
+  }
+}
