@@ -325,6 +325,19 @@ const studioFinish = (id) => async (p) => {
   console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 220)).catch(() => "no result"));
 };
 
+// Rushs says when a newer version is online, and one tap reloads it (version.json made to differ from this build)
+const studioUpdate = (id) => async (p) => {
+  await p.route("**/studio/version.json*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "zzzzzzzz" }) }));
+  await p.reload();
+  const shown = await p.waitForSelector(".update", { timeout: 15000 }).then(() => true).catch(() => false);
+  console.log(`  ${id} SAYS banner: ${shown ? await p.locator(".update").innerText().then((t) => t.replace(/\s+/g, " ")) : "none"} | ${await p.locator(".home__ver").innerText().catch(() => "no version line")}`);
+  if (!shown) return;
+  const nav = p.waitForEvent("framenavigated", { timeout: 12000 }).then(() => "reloaded").catch(() => "no reload");
+  await p.getByRole("button", { name: "Mettre à jour" }).click();
+  console.log(`  ${id} SAYS after tap: ${await nav}`);
+  await p.waitForTimeout(1500);
+};
+
 const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "m-intro", ctx: mobile(false), url: "?mock&intro", intro: true },
   { id: "d-intro", ctx: desktop(false), url: "?mock&intro", intro: true },
@@ -421,6 +434,8 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "r-studio-talk", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-talk", ["rush-talk.mp4", "rush-broll.mp4"]) },
   { id: "r-studio-talk-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-talk-wk", ["rush-talk.mp4", "rush-broll.mp4"]) },
   { id: "r-studio-finish", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFinish("r-studio-finish") },
+  { id: "r-studio-update", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update") },
+  { id: "r-studio-update-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update-wk") },
   { id: "r-studio-finish-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFinish("r-studio-finish-wk") },
   // the map's loading settings (December 2026): the card, the light map, the relief up close, the diagnostic panel
   { id: "q-m-modes", ctx: mobile(false), url: "?mock", act: seq(ui("u.modesOpen.value = true"), wait(900)), noSettle: true },
