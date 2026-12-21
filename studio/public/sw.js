@@ -33,6 +33,8 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET" || req.headers.has("range")) return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || !url.href.startsWith(SCOPE)) return;
+  // what must always be the newest (which version is online, Claude's files): straight to the network
+  if (/\/(version\.json|packs\/)/.test(url.pathname)) return;
   if (req.mode === "navigate") {
     // the newest app when there is signal (quickly), else the one on the phone
     event.respondWith((async () => {
