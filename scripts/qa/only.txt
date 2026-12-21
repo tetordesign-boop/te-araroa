@@ -1,3 +1,2 @@
 r-studio-update
-r-studio-finish
-r-m-home-u
+r-m-home-t
