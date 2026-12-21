@@ -291,7 +291,14 @@ const studioFinish = (id) => async (p) => {
   const cap = (i, a, b, fr, en) => ({ id: `c${i}`, kind: "caption", text: fr, en, start: a, end: b, x: 0.5, y: 0.765, size: 0.046, anim: "none" });
   const pack = { kind: "rushs-edit", app: "Rushs", v: 1, note: "robot", edit: {
     texts: [cap(1, 0.2, 2.4, "Premier sous-titre", "First subtitle"), cap(2, 2.5, 4.8, "Me voilà à Picton", "Here I am in Picton"), cap(3, 5, 8.6, "Sur le Te Araroa", "On the Te Araroa"), { id: "h1", kind: "hook", text: "1 334 km / Te Araroa", start: 0, end: 2.3, x: 0.5, y: 0.3, size: 0.1, anim: "tube" }],
-    motion: [{ id: "m1", kind: "chip", start: 2.5, end: 4.8, x: 0.5, y: 0.18, size: 1, text: "Picton", sub: "17.12.2026" }, { id: "m2", kind: "map", start: 5, end: 8.6, x: 0.5, y: 0.5, size: 1, full: true, from: 0, to: 1334, text: "Ship Cove / → Bluff" }, { id: "m3", kind: "link", start: 8.7, end: 9.9, x: 0.5, y: 0.62, size: 1 }],
+    motion: [
+      { id: "m1", kind: "title", start: 0.1, end: 2.4, x: 0.5, y: 0.2, size: 1, text: "JOUR 2 / DAY 2 · QUEEN CHARLOTTE TRACK" },
+      { id: "m2", kind: "sticker", start: 2.5, end: 4.8, x: 0.5, y: 0.16, size: 1, text: "ALERTE POSSUM", sub: "POSSUM ALERT", icon: "alert", tone: "marker" },
+      { id: "m3", kind: "route", start: 4.9, end: 8.6, x: 0.5, y: 0.3, size: 1, text: "QUEEN CHARLOTTE TRACK", sub: "CAMP BAY → BLACK ROCK", km: 19, gain: 782,
+        path: [[174.147, -41.128], [174.12, -41.14], [174.1, -41.16], [174.09, -41.18], [174.066, -41.2]], elev: [20, 180, 400, 300, 468, 350, 420] },
+      { id: "m4", kind: "impact", start: 8.6, end: 9.3, x: 0.5, y: 0.22, size: 1, text: "1 CM", sub: "DE MA TÊTE" },
+      { id: "m5", kind: "cta", start: 9.3, end: 10, x: 0.5, y: 0.17, size: 1, text: "LIEN EN BIO · LINK IN BIO" },
+    ],
     sfx: [{ id: "s1", kind: "reverse-whoosh-short-soft", t: 0.4, gain: 0.8 }, { id: "s2", kind: "pop-medium-in", t: 2.7, gain: 0.9 }, { id: "s3", kind: "whoosh", t: 5.2, gain: 0.6 }, { id: "s4", kind: "money-register", t: 8.9, gain: 0.6 }],
   } };
   const pf = `${OUT}/${id}-pack.rushs-edit.json`;
@@ -305,10 +312,12 @@ const studioFinish = (id) => async (p) => {
     const url = await p.evaluate(() => document.querySelector(".stage__canvas")?.toDataURL("image/jpeg", 0.85) ?? "");
     if (url) writeFileSync(`${OUT}/${id}-${name}.jpg`, Buffer.from(url.split(",")[1], "base64"));
   };
+  await still(1.2, "title");
   await still(3.2, "both");
   await p.locator('.langs button:has-text("English")').click();
   await still(3.2, "en");
-  await still(6.5, "map");
+  await still(7.5, "map");
+  await still(8.9, "impact");
   await p.locator('.langs button:has-text("Les deux")').click();
   await p.getByRole("button", { name: "Exporter la vidéo" }).click();
   await p.locator(".sheet__card").getByText(/C'est prêt|L'export n'a pas marché/).first().waitFor({ timeout: 300000 });
