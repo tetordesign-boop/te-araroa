@@ -275,7 +275,9 @@ const lastMoveDay = computed<Day | null>(() => {
  * How far along the trail his points since the last day he moved on have taken him (km), or null: the furthest of
  * those on the trail (on foot within NEAR_TRAIL_M, in a vehicle within ON_TRAIL_RIDING_M), run by run (consecutive
  * points on it); a run counts if one point of it was at a walker's pace (he was there), or if it goes along the
- * trail (2 km or more of it), not just across.
+ * trail (2 km or more of it), not just across. And his newest point, when it is on the trail's line and wasn't itself
+ * taken at a vehicle's speed: a lift has dropped him there (back on the trail after a rest day off it, or a stretch
+ * hitched), he is on it now, and the kilometres up to it count as walked.
  */
 export const liveKm = computed<number | null>(() => {
   const ld = lastMoveDay.value;
@@ -301,6 +303,11 @@ export const liveKm = computed<number | null>(() => {
     run.push({ km: s.km, fast });
   }
   close();
+  const last = fixes.value[fixes.value.length - 1];
+  if (last && (!ld || afterDay(last, ld)) && !(last.speed != null && last.speed > WALK_MAX_KMH)) {
+    const s = r.nearest([last.lng, last.lat], within);
+    if (s.dist <= ON_TRAIL_RIDING_M) best = Math.max(best ?? -Infinity, s.km);
+  }
   return best;
 });
 
