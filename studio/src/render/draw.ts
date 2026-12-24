@@ -260,5 +260,5 @@ export async function fontsReady(style: Style): Promise<void> {
     `640 30px ${FONT}`,
     `italic expanded 900 64px ${FONT}`, `expanded 800 40px ${FONT}`, `italic semi-expanded 900 64px ${FONT}`, `500 40px ${FONT}`, `400 30px "Michroma"`,
   ];
-  try { await Promise.all(tries.map((f) => document.fonts.load(f.replace(/^normal /, ""), "AÉ jour"))); } catch { /* the fallback face then */ }
+  try { await Promise.all(tries.map((f) => document.fonts.load(f.replace(/^normal /, ""), "AÉ jour ā"))); } catch { /* the fallback face then */ }
 }

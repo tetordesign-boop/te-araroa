@@ -381,7 +381,9 @@ function list(c: Ctx, m: MotionLayer, t: number, len: number) {
     const w0 = easeOut((t - 0.12 - i * 0.09) / 0.3);
     c.save(); c.globalAlpha *= w0;
     face(c, `700 ${82 * S}px "Caveat"`); c.fillStyle = "#14213A"; c.fillText(a, x, y);
-    const aw = c.measureText(a).width; face(c, `700 ${50 * S}px "Caveat"`); c.fillStyle = "#6A7892"; c.fillText(b, x + aw + 22 * S, y); const bw = c.measureText(b).width;
+    // the second name stays on the paper, whatever the face
+    const aw = c.measureText(a).width; face(c, `700 ${50 * S}px "Caveat"`); const room = w / 2 - 24 * S - (x + aw + 22 * S), nat = c.measureText(b).width, bw = Math.min(nat, Math.max(40, room));
+    c.save(); c.translate(x + aw + 22 * S, y); c.scale(bw / Math.max(1, nat), 1); c.fillStyle = "#6A7892"; c.fillText(b, 0, 0); c.restore();
     c.strokeStyle = "#14213A"; c.lineWidth = 5 * S; c.lineJoin = c.lineCap = "round";
     const bx = -w / 2 + 42 * S, bY = y - 52 * S, q = 54 * S; c.beginPath(); c.moveTo(bx + 2, bY + 3); c.lineTo(bx + q, bY); c.lineTo(bx + q - 3, bY + q); c.lineTo(bx - 2, bY + q - 2); c.closePath(); c.stroke();
     c.restore();
