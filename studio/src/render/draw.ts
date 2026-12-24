@@ -258,7 +258,7 @@ export async function fontsReady(style: Style): Promise<void> {
     `${stretchKeyword(style.font.titleWidth)} ${style.font.titleWeight} 64px ${FONT}`,
     `${stretchKeyword(style.font.textWidth)} ${style.font.textWeight} 40px ${FONT}`,
     `640 30px ${FONT}`,
-    `italic expanded 900 64px ${FONT}`, `500 40px ${FONT}`, `400 30px "Michroma"`,
+    `italic expanded 900 64px ${FONT}`, `expanded 800 40px ${FONT}`, `italic semi-expanded 900 64px ${FONT}`, `500 40px ${FONT}`, `400 30px "Michroma"`,
   ];
   try { await Promise.all(tries.map((f) => document.fonts.load(f.replace(/^normal /, ""), "AÉ jour"))); } catch { /* the fallback face then */ }
 }

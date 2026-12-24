@@ -361,8 +361,23 @@ export const recentTrace = computed<LngLat[][]>(() => {
   return route.value.slice(ld.end_km, live);
 });
 
+/**
+ * The stretches of trail between two days that no day tells: he stopped at Havelock, was driven to Nelson to rest, and
+ * his next day starts at Pelorus Bridge. His rule: they count as walked, like the rest. (A stretch really skipped, by
+ * bus or hitching, is a day of its own in the Carnet, "Transfert": it has its own km, so there is no hole there.)
+ */
+export const bridged = computed<[number, number][]>(() => {
+  const out: [number, number][] = [];
+  let far: number | null = null;
+  for (const d of days.value) {
+    if (d.start_km !== null && far !== null && d.start_km - far > 0.05) out.push([far, d.start_km]);
+    for (const k of [d.start_km, d.end_km]) if (k !== null) far = Math.max(far ?? 0, k);
+  }
+  return out;
+});
+
 export const walked = computed(() => {
-  const hike: [number, number][] = [];
+  const hike: [number, number][] = [...bridged.value];
   const transfer: [number, number][] = [];
   for (const d of days.value) {
     if (d.start_km === null || d.end_km === null) continue;
@@ -396,10 +411,11 @@ export const walkedKm = computed(() => walked.value.hike.reduce((s, [a, b]) => s
 /**
  * The kilometres he really walked: each walking day's own distance (what his watch says, typed in the Carnet; the
  * trail's km between start and end when he left it blank), plus today's way along the trail since the last day's
- * end. Not the same as where he is on the trail (progressKm): detours to a camp, a hut, water, all count here.
+ * end, plus the stretches between two days that no day tells (see bridged). Not the same as where he is on the trail
+ * (progressKm): detours to a camp, a hut, water, all count here.
  */
 export const kmWalked = computed<number>(() => {
-  let sum = 0, lastEnd: number | null = null;
+  let sum = bridged.value.reduce((s, [a, b]) => s + (b - a), 0), lastEnd: number | null = null;
   for (const d of days.value) {
     if (d.kind === "hike") {
       const k = d.distance_km ?? (d.start_km !== null && d.end_km !== null ? Math.abs(d.end_km - d.start_km) : 0);

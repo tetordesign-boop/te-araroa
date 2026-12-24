@@ -119,7 +119,26 @@ export interface TextLayer {
  */
 export type MotionKind = "chip" | "count" | "map" | "profile" | "link" | "pulse" | "card" | "tube"
   // the second generation (render/motion2.ts)
-  | "title" | "stat" | "place" | "route" | "sticker" | "impact" | "cta";
+  | "title" | "stat" | "place" | "route" | "sticker" | "impact" | "cta"
+  // the third generation, scenes (render/motion3.ts)
+  | "day" | "pour" | "night" | "list" | "tape" | "wall" | "relief" | "loupe" | "fuse" | "nap" | "reboot" | "errors" | "beats" | "player" | "gauge" | "flap" | "range" | "drops" | "finder" | "badge" | "flies" | "cloche";
+
+/** A pin (or, tone "water", a name written on the water) on the relief model (motion3.ts). */
+export interface MotionPin {
+  /** [lng, lat] */
+  at: number[];
+  /** "français|english" */
+  text: string;
+  tone?: "marker" | "glacier" | "water";
+  /** when it pops, s from the scene's start */
+  t?: number;
+  /** its stick's height */
+  h?: number;
+  /** its name's side: -1 left, 0 above, 1 right */
+  side?: number;
+  /** a water name's angle, rad */
+  rot?: number;
+}
 export interface MotionLayer {
   id: string;
   kind: MotionKind;
@@ -147,6 +166,18 @@ export interface MotionLayer {
   /** route: the day's distance (km) and climb (m), counted as the line draws */
   km?: number;
   gain?: number;
+  /** scenes: their cues on the voice, s from the start */
+  marks?: number[];
+  /** scenes: their lines ("français|english", …) */
+  items?: string[];
+  /** scenes: a point of the picture they act on, 0..1 */
+  at?: number[];
+  /** scenes: numbers (relief: [lng, lat, radius km]; player: the music's bands, frame by frame, 0..100) */
+  data?: number[];
+  /** relief: the coast, rings of [lng, lat] */
+  land?: number[][][];
+  /** relief: its pins and the names on the water */
+  pins?: MotionPin[];
 }
 
 /** The subtitles' language: French, English, or both (the English under the French, smaller). */
