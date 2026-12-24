@@ -1,0 +1,41 @@
+  r-studio-vlog-wk SAYS 23 scenes drawn
+  r-studio-vlog-wk SAYS import: Importé : 0 sous-titres · 3 motions · 40 sons
+  r-studio-vlog-wk SAYS export: C'est prêt 5,3 Mo · 1080×1920 · 30 i/s Enregistrer ou partager « Enregistrer la vidéo » la met dans Photos. Ensuite, ouvre-la dans Instagram ou Edits pour ajouter un son tendance. Fermer
+r-studio-vlog-wk 93024ms ok [waited 3.2s, acted 92.9s]
+  r-studio-faces SAYS stretch true word true letter true loaded 20
+  r-studio-faces SAYS 900 100px "Archivo W62" -> 900 100px "Archivo W62" | K R 11.0 F T 11.0 space 11.0 nbsp 11.0 JOUR 201.0 Sac 133.0
+  r-studio-faces SAYS 900 100px "Archivo W112" -> 900 100px "Archivo W112" | K R 24.0 F T 24.0 space 24.0 nbsp 24.0 JOUR 341.0 Sac 228.0
+  r-studio-faces SAYS 900 100px "Archivo W125" -> 900 100px "Archivo W125" | K R 29.0 F T 29.0 space 29.0 nbsp 29.0 JOUR 370.0 Sac 250.0
+  r-studio-faces SAYS italic 900 100px "Archivo W125" -> italic 900 100px "Archivo W125" | K R 29.0 F T 29.0 space 29.0 nbsp 29.0 JOUR 370.0 Sac 250.0
+  r-studio-faces SAYS italic expanded 900 100px "Archivo Variable" -> italic 900 100px "Archivo Variable" | K R 29.0 F T 29.0 space 29.0 nbsp 29.0 JOUR 370.0 Sac 250.0
+  r-studio-faces SAYS expanded 900 100px "Archivo Variable" -> 900 100px "Archivo Variable" | K R 29.0 F T 29.0 space 29.0 nbsp 29.0 JOUR 370.0 Sac 250.0
+  r-studio-faces SAYS expanded 800 100px "Archivo Variable" -> 800 100px "Archivo Variable" | K R 30.0 F T 30.0 space 30.0 nbsp 30.0 JOUR 364.0 Sac 242.0
+  r-studio-faces SAYS italic semi-expanded 900 100px "Archivo Variable" -> italic 900 100px "Archivo Variable" | K R 24.0 F T 24.0 space 24.0 nbsp 24.0 JOUR 341.0 Sac 228.0
+  r-studio-faces SAYS italic 900 100px "Archivo Variable" -> italic 900 100px "Archivo Variable" | K R 18.0 F T 18.0 space 18.0 nbsp 18.0 JOUR 311.0 Sac 206.0
+  r-studio-faces SAYS 900 100px "Archivo Variable" -> 900 100px "Archivo Variable" | K R 18.0 F T 18.0 space 18.0 nbsp 18.0 JOUR 311.0 Sac 206.0
+  r-studio-faces SAYS 700 100px "Caveat" -> bold 100px Caveat | K R 24.0 F T 24.0 space 24.0 nbsp 24.0 JOUR 180.0 Sac 130.0
+  r-studio-faces SAYS italic 400 100px "Instrument Serif" -> italic 100px "Instrument Serif" | K R 17.0 F T 17.0 space 17.0 nbsp 17.0 JOUR 183.0 Sac 124.0
+  r-studio-faces SAYS 700 100px "Poppins" -> bold 100px Poppins | K R 21.0 F T 21.0 space 21.0 nbsp 21.0 JOUR 273.0 Sac 190.0
+  r-studio-faces SAYS 400 100px "Michroma" -> 100px Michroma | K R 28.0 F T 28.0 space 28.0 nbsp 28.0 JOUR 395.0 Sac 258.0
+r-studio-faces 1995ms ok [waited 1.8s, acted 1.8s]
+  r-studio-faces-wk SAYS stretch false word true letter true loaded 32
+  r-studio-faces-wk SAYS 900 100px "Archivo W62" -> 900 100px Archivo W62 | K R 11.0 F T 9.0 space 11.0 nbsp 11.0 JOUR 201.9 Sac 133.3
+  r-studio-faces-wk SAYS 900 100px "Archivo W112" -> 900 100px Archivo W112 | K R 19.0 F T 21.5 space 23.5 nbsp 23.5 JOUR 340.9 Sac 227.8
+  r-studio-faces-wk SAYS 900 100px "Archivo W125" -> 900 100px Archivo W125 | K R 23.0 F T 27.0 space 29.0 nbsp 29.0 JOUR 370.4 Sac 249.9
+  r-studio-faces-wk SAYS italic 900 100px "Archivo W125" -> italic 900 100px Archivo W125 | K R 23.0 F T 27.0 space 29.0 nbsp 29.0 JOUR 370.4 Sac 249.9
+  r-studio-faces-wk SAYS italic expanded 900 100px "Archivo Variable" -> italic 900 100px Archivo Variable | K R 13.0 F T 16.0 space 18.0 nbsp 18.0 JOUR 311.1 Sac 205.6
+  r-studio-faces-wk SAYS expanded 900 100px "Archivo Variable" -> 900 100px Archivo Variable | K R 15.0 F T 16.0 space 18.0 nbsp 18.0 JOUR 311.1 Sac 205.6
+  r-studio-faces-wk SAYS expanded 800 100px "Archivo Variable" -> 800 100px Archivo Variable | K R 15.0 F T 16.4 space 18.9 nbsp 18.9 JOUR 297.3 Sac 192.5
+  r-studio-faces-wk SAYS italic semi-expanded 900 100px "Archivo Variable" -> italic 900 100px Archivo Variable | K R 13.0 F T 16.0 space 18.0 nbsp 18.0 JOUR 311.1 Sac 205.6
+  r-studio-faces-wk SAYS italic 900 100px "Archivo Variable" -> italic 900 100px Archivo Variable | K R 13.0 F T 16.0 space 18.0 nbsp 18.0 JOUR 311.1 Sac 205.6
+  r-studio-faces-wk SAYS 900 100px "Archivo Variable" -> 900 100px Archivo Variable | K R 15.0 F T 16.0 space 18.0 nbsp 18.0 JOUR 311.1 Sac 205.6
+  r-studio-faces-wk SAYS 700 100px "Caveat" -> bold 100px Caveat | K R 19.6 F T 24.2 space 24.2 nbsp 24.2 JOUR 179.0 Sac 129.5
+  r-studio-faces-wk SAYS italic 400 100px "Instrument Serif" -> italic 100px Instrument Serif | K R 17.0 F T 17.0 space 17.0 nbsp 17.0 JOUR 182.7 Sac 124.9
+  r-studio-faces-wk SAYS 700 100px "Poppins" -> bold 100px Poppins | K R 21.2 F T 21.2 space 21.2 nbsp 21.2 JOUR 272.1 Sac 189.9
+  r-studio-faces-wk SAYS 400 100px "Michroma" -> 100px Michroma | K R 28.4 F T 28.4 space 28.4 nbsp 28.4 JOUR 393.9 Sac 257.5
+r-studio-faces-wk 1795ms ok [waited 1.7s, acted 1.7s]
+  r-studio-finish-wk SAYS zip: rush-talk.rushs.zip 368809 B PK=true meta=true wav=true frames=7.5
+  r-studio-finish-wk SAYS fetch before: Pas encore là : attends que je te dise que c'est prêt, puis réessaie
+  r-studio-finish-wk SAYS import: Importé : 3 sous-titres · 6 motions · 4 sons | langs Français/English/Les deux
+  r-studio-finish-wk SAYS export: C'est prêt 5,3 Mo · 1080×1920 · 30 i/s Enregistrer ou partager « Enregistrer la vidéo » la met dans Photos. Ensuite, ouvre-la dans Instagram ou Edits pour ajouter un son tendance. Fermer
+r-studio-finish-wk 51763ms ok [waited 3.4s, acted 51.6s] ERR HTTP 404 tetordesign-boop.github.io/te-araroa/studio/packs/02d74787-361.json | Failed to load resource: the server responded with a status of 404 (Not Found)

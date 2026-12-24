@@ -1,0 +1,4 @@
+r-studio-vlog-wk 93024ms ok [waited 3.2s, acted 92.9s]
+r-studio-faces 1995ms ok [waited 1.8s, acted 1.8s]
+r-studio-faces-wk 1795ms ok [waited 1.7s, acted 1.7s]
+r-studio-finish-wk 51763ms ok [waited 3.4s, acted 51.6s] ERR HTTP 404 tetordesign-boop.github.io/te-araroa/studio/packs/02d74787-361.json | Failed to load resource: the server responded with a status of 404 (Not Found)
