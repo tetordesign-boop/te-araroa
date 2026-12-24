@@ -1,0 +1,17 @@
+{
+  "name": "Rushs — montage auto",
+  "short_name": "Rushs",
+  "description": "Mes rushs du Te Araroa montés en shorts, sur le téléphone.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0C1A1E",
+  "theme_color": "#0C1A1E",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
