@@ -363,6 +363,20 @@ const studioVlog = (id, name) => async (p) => {
   console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 220)).catch(() => "no result"));
 };
 
+// what this engine does with the faces drawn on a canvas: loaded files, the width of a space
+const studioFaces = (id) => async (p) => {
+  const r = await p.evaluate(async () => {
+    const A = '"Archivo Variable"', specs = [`italic expanded 900 100px ${A}`, `expanded 900 100px ${A}`, `expanded 800 100px ${A}`, `italic semi-expanded 900 100px ${A}`, `italic 900 100px ${A}`, `900 100px ${A}`, '700 100px "Caveat"', 'italic 400 100px "Instrument Serif"', '700 100px "Poppins"', '400 100px "Michroma"'];
+    await Promise.all(specs.map((f) => document.fonts.load(f, "AÉ jour ā")));
+    const c = document.createElement("canvas").getContext("2d");
+    const out = { stretch: "fontStretch" in c, word: "wordSpacing" in c, letter: "letterSpacing" in c, loaded: [...document.fonts].filter((f) => f.status === "loaded").map((f) => `${f.family}/${f.weight}/${f.style}`).length, rows: [] };
+    for (const f of specs) { if ("fontStretch" in c) c.fontStretch = "normal"; c.font = f; const w = (s) => c.measureText(s).width; out.rows.push(`${f} -> ${c.font} | K R ${(w("K R") - w("K") - w("R")).toFixed(1)} F T ${(w("F T") - w("F") - w("T")).toFixed(1)} space ${w(" ").toFixed(1)} nbsp ${w("\u00a0").toFixed(1)} JOUR ${w("JOUR").toFixed(1)} Sac ${w("Sac").toFixed(1)}`); }
+    return out;
+  });
+  console.log(`  ${id} SAYS stretch ${r.stretch} word ${r.word} letter ${r.letter} loaded ${r.loaded}`);
+  for (const l of r.rows) console.log(`  ${id} SAYS ${l}`);
+};
+
 // Rushs says when a newer version is online, and one tap reloads it (version.json made to differ from this build)
 const studioUpdate = (id) => async (p) => {
   await p.route("**/studio/version.json*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "zzzzzzzz" }) }));
@@ -474,6 +488,8 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "r-studio-finish", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFinish("r-studio-finish") },
   { id: "r-studio-vlog", ctx: mobile(true), url: "studio/", plain: 3000, act: studioVlog("r-studio-vlog", "35dbad08-7ec") },
   { id: "r-studio-vlog-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioVlog("r-studio-vlog-wk", "35dbad08-7ec") },
+  { id: "r-studio-faces", ctx: mobile(true), url: "studio/", plain: 1500, act: studioFaces("r-studio-faces") },
+  { id: "r-studio-faces-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 1500, act: studioFaces("r-studio-faces-wk") },
   { id: "r-studio-update", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update") },
   { id: "r-studio-update-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update-wk") },
   { id: "r-studio-finish-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFinish("r-studio-finish-wk") },
