@@ -366,7 +366,7 @@ const studioVlog = (id, name) => async (p) => {
 // what this engine does with the faces drawn on a canvas: loaded files, the width of a space
 const studioFaces = (id) => async (p) => {
   const r = await p.evaluate(async () => {
-    const A = '"Archivo Variable"', specs = [`italic expanded 900 100px ${A}`, `expanded 900 100px ${A}`, `expanded 800 100px ${A}`, `italic semi-expanded 900 100px ${A}`, `italic 900 100px ${A}`, `900 100px ${A}`, '700 100px "Caveat"', 'italic 400 100px "Instrument Serif"', '700 100px "Poppins"', '400 100px "Michroma"'];
+    const A = '"Archivo Variable"', specs = ['900 100px "Archivo W62"', '900 100px "Archivo W112"', '900 100px "Archivo W125"', 'italic 900 100px "Archivo W125"', `italic expanded 900 100px ${A}`, `expanded 900 100px ${A}`, `expanded 800 100px ${A}`, `italic semi-expanded 900 100px ${A}`, `italic 900 100px ${A}`, `900 100px ${A}`, '700 100px "Caveat"', 'italic 400 100px "Instrument Serif"', '700 100px "Poppins"', '400 100px "Michroma"'];
     await Promise.all(specs.map((f) => document.fonts.load(f, "AÉ jour ā")));
     const c = document.createElement("canvas").getContext("2d");
     const out = { stretch: "fontStretch" in c, word: "wordSpacing" in c, letter: "letterSpacing" in c, loaded: [...document.fonts].filter((f) => f.status === "loaded").map((f) => `${f.family}/${f.weight}/${f.style}`).length, rows: [] };

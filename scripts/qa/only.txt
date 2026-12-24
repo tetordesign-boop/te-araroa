@@ -1,3 +1,4 @@
 r-studio-faces
 r-studio-faces-wk
 r-studio-vlog-wk
+r-studio-finish-wk
