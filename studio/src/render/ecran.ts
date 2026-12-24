@@ -14,8 +14,8 @@
 
 import type { Style, TextLayer } from "../types";
 import type { Box } from "./draw";
+import { archivo, setFace } from "./faces";
 
-const ARCHIVO = '"Archivo Variable", "Archivo", system-ui, sans-serif';
 const SCREEN = '"Michroma", "Archivo Variable", system-ui, sans-serif';
 const PINK = "rgba(255, 46, 96, 0.55)";
 const BLUE = "rgba(42, 168, 255, 0.6)";
@@ -49,16 +49,12 @@ function setLetterSpacing(ctx: Ctx, em: number, px: number) {
 }
 
 function titleFont(ctx: Ctx, px: number) {
-  ctx.font = `italic expanded 900 ${Math.round(px)}px ${ARCHIVO}`;
-  const c = ctx as Ctx & { fontStretch?: string };
-  if ("fontStretch" in c) c.fontStretch = "expanded";
+  setFace(ctx, `italic 900 ${Math.round(px)}px ${archivo(125)}`);
   setLetterSpacing(ctx, -0.02, px);
 }
 
 function plainFont(ctx: Ctx, px: number, weight = 500) {
-  ctx.font = `${weight} ${Math.round(px)}px ${ARCHIVO}`;
-  const c = ctx as Ctx & { fontStretch?: string };
-  if ("fontStretch" in c) c.fontStretch = "normal";
+  setFace(ctx, `${weight} ${Math.round(px)}px ${archivo()}`);
   setLetterSpacing(ctx, 0.008, px);
 }
 

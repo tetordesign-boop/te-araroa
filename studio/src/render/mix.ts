@@ -12,6 +12,7 @@
 
 import type { Style, TextLayer } from "../types";
 import type { Box } from "./draw";
+import { archivo } from "./faces";
 
 export type Role = "small" | "plain" | "big" | "serif" | "punch" | "hand";
 
@@ -19,7 +20,7 @@ export interface Word { text: string; role: Role; under: boolean }
 
 const SANS = '"Poppins", system-ui, sans-serif';
 const SERIF = '"Instrument Serif", Georgia, serif';
-const NARROW = '"Archivo Variable", "Archivo", system-ui, sans-serif';
+const NARROW = archivo(62);
 const HAND = '"Caveat", "Bradley Hand", cursive';
 
 /** Size of each role, relative to the layer's size (the size of a big word). */
@@ -85,7 +86,7 @@ export function fontFor(role: Role, px: number): string {
     case "plain": return `700 ${px}px ${SANS}`;
     case "big": return `800 ${px}px ${SANS}`;
     case "serif": return `italic 400 ${px}px ${SERIF}`;
-    case "punch": return `extra-condensed 900 ${px}px ${NARROW}`;
+    case "punch": return `900 ${px}px ${NARROW}`;
     case "hand": return `700 ${px}px ${HAND}`;
   }
 }
