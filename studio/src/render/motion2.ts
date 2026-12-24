@@ -9,7 +9,7 @@
 // huge word that slams in), cta (a button that gets tapped). Sizes are on the frame's short side (u = 1 for 1080).
 
 import type { MotionLayer } from "../types";
-import { FONT, stretchKeyword } from "./draw";
+import { archivo, setFace } from "./faces";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -34,9 +34,7 @@ const exitOf = (local: number, len: number, d: number) => clamp((local - (len - 
 const noise = (t: number, seed: number) => Math.sin(t * 61.7 + seed * 12.9) * 0.6 + Math.sin(t * 37.3 + seed * 4.1) * 0.4;
 
 function font(ctx: Ctx, px: number, weight: number, width = 100) {
-  const kw = stretchKeyword(width);
-  ctx.font = `${kw === "normal" ? "" : kw + " "}${Math.round(weight)} ${Math.max(1, Math.round(px))}px ${FONT}`;
-  if ("fontStretch" in ctx) ctx.fontStretch = kw as CanvasFontStretch;
+  setFace(ctx, `${Math.round(weight)} ${Math.max(1, Math.round(px))}px ${archivo(width)}`);
 }
 /** text drawn letter by letter with extra spacing (canvas letter-spacing isn't everywhere); returns its width */
 function tracked(ctx: Ctx, s: string, x: number, y: number, track: number, draw = true): number {

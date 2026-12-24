@@ -3,11 +3,11 @@
 
 import type { Segment, Style, TextLayer } from "../types";
 import { drawEcran } from "./ecran";
+import { archivo, setFace } from "./faces";
 import { drawMix } from "./mix";
 
 export const OUT_W = 1080;
 export const OUT_H = 1920;
-export const FONT = '"Archivo Variable", "Archivo", system-ui, sans-serif';
 
 export interface FrameSource {
   image: CanvasImageSource;
@@ -23,19 +23,8 @@ const smooth = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); 
 const easeOut = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
 const backOut = (x: number) => { const t = clamp(x); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
-export function stretchKeyword(width: number): string {
-  if (width <= 68) return "extra-condensed";
-  if (width <= 81) return "condensed";
-  if (width <= 94) return "semi-condensed";
-  if (width <= 106) return "normal";
-  if (width <= 118) return "semi-expanded";
-  return "expanded";
-}
-
 function setFont(ctx: CanvasRenderingContext2D, px: number, weight: number, width: number) {
-  const kw = stretchKeyword(width);
-  ctx.font = `${kw === "normal" ? "" : kw + " "}${Math.round(weight)} ${Math.round(px)}px ${FONT}`;
-  if ("fontStretch" in ctx) ctx.fontStretch = kw as CanvasFontStretch;
+  setFace(ctx, `${Math.round(weight)} ${Math.round(px)}px ${archivo(width)}`);
 }
 
 /** The picture of one segment, cropped to 9:16 around its focus, with its slow zoom and its arrival effect. */
@@ -254,11 +243,11 @@ function withAlpha(hex: string, a: number): string {
 export async function fontsReady(style: Style): Promise<void> {
   const tries = [
     `600 40px "Poppins"`, `700 40px "Poppins"`, `800 40px "Poppins"`,
-    `italic 400 40px "Instrument Serif"`, `700 40px "Caveat"`, `extra-condensed 900 40px ${FONT}`,
-    `${stretchKeyword(style.font.titleWidth)} ${style.font.titleWeight} 64px ${FONT}`,
-    `${stretchKeyword(style.font.textWidth)} ${style.font.textWeight} 40px ${FONT}`,
-    `640 30px ${FONT}`,
-    `italic expanded 900 64px ${FONT}`, `expanded 800 40px ${FONT}`, `italic semi-expanded 900 64px ${FONT}`, `500 40px ${FONT}`, `400 30px "Michroma"`,
+    `italic 400 40px "Instrument Serif"`, `700 40px "Caveat"`, `900 40px ${archivo(62)}`,
+    `${style.font.titleWeight} 64px ${archivo(style.font.titleWidth)}`,
+    `${style.font.textWeight} 40px ${archivo(style.font.textWidth)}`,
+    `640 30px ${archivo()}`, `500 40px ${archivo()}`,
+    ...[104, 112, 125].flatMap((w) => [`900 64px ${archivo(w)}`, `italic 900 64px ${archivo(w)}`]), `400 30px "Michroma"`,
   ];
-  try { await Promise.all(tries.map((f) => document.fonts.load(f.replace(/^normal /, ""), "AÉ jour ā"))); } catch { /* the fallback face then */ }
+  try { await Promise.all(tries.map((f) => document.fonts.load(f, "AÉ jour ā"))); } catch { /* the fallback face then */ }
 }

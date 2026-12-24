@@ -6,7 +6,7 @@
 // Recurring sign: the orange triangle, New Zealand's track marker.
 
 import type { MotionLayer, MotionPin } from "../types";
-import { FONT, stretchKeyword } from "./draw";
+import { archivo, setFace as face } from "./faces";
 
 type Ctx = CanvasRenderingContext2D;
 type V2 = [number, number];
@@ -52,13 +52,7 @@ const parts = (s = "") => { const [a = "", b = ""] = s.split("|"); return [a.tri
 
 // ------------------------------------------------------------------ drawing helpers
 function font(c: Ctx, px: number, weight = 900, width = 125, italic = false) {
-  const kw = stretchKeyword(width);
-  c.font = `${italic ? "italic " : ""}${kw === "normal" ? "" : kw + " "}${weight} ${Math.max(1, px).toFixed(1)}px ${FONT}`;
-  if ("fontStretch" in c) c.fontStretch = kw as CanvasFontStretch;
-}
-function face(c: Ctx, spec: string) {
-  if ("fontStretch" in c) c.fontStretch = "normal" as CanvasFontStretch;
-  c.font = spec;
+  face(c, `${italic ? "italic " : ""}${weight} ${Math.max(1, px).toFixed(1)}px ${archivo(width)}`);
 }
 function shadow(c: Ctx, color: string, blur: number, dy = 0, dx = 0) { c.shadowColor = color; c.shadowBlur = blur * U; c.shadowOffsetX = dx * U; c.shadowOffsetY = dy * U; }
 function flat(c: Ctx) { c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = 0; c.shadowOffsetY = 0; }
@@ -532,7 +526,7 @@ function textures(m: MotionLayer, x: (lng: number) => number, y: (lat: number) =
     c.restore(); c.strokeStyle = "#A9C6F2"; c.lineWidth = 3.4; c.stroke(path);
     // the names of the waters, written over everything as on a chart
     c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = "round";
-    for (const p of m.pins ?? []) if (p.tone === "water") { c.save(); c.translate(x(p.at[0]), y(p.at[1])); c.rotate(p.rot ?? 0); c.font = 'italic 400 66px "Instrument Serif"'; const s = [...p.text].join("\u200a"); c.strokeStyle = "rgba(8,40,58,0.75)"; c.lineWidth = 9; c.strokeText(s, 0, 0); c.fillStyle = "#EAFDFF"; c.fillText(s, 0, 0); c.restore(); }
+    for (const p of m.pins ?? []) if (p.tone === "water") { c.save(); c.translate(x(p.at[0]), y(p.at[1])); c.rotate(p.rot ?? 0); face(c, 'italic 400 66px "Instrument Serif"'); const s = [...p.text].join("\u200a"); c.strokeStyle = "rgba(8,40,58,0.75)"; c.lineWidth = 9; c.strokeText(s, 0, 0); c.fillStyle = "#EAFDFF"; c.fillText(s, 0, 0); c.restore(); }
   });
   const tex = { water, side, top };
   texOf.set(land, tex);
