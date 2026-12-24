@@ -2,11 +2,12 @@
 // thumbnails) and the style travel as a small JSON file that Ewan shares in our conversation. What Claude sends
 // back (a reworked montage, a new version of the style) is checked here before it touches anything.
 
-import type { Edit, MotionKind, MotionLayer, Project, Segment, SfxCue, SfxKind, Style, TextAnim, TextKind, TextLayer, Transition, VoiceClip } from "./types";
+import type { Edit, MotionKind, MotionLayer, MotionPin, Project, Segment, SfxCue, SfxKind, Style, TextAnim, TextKind, TextLayer, Transition, VoiceClip } from "./types";
 import { finishEdit, finishSize, isFinish } from "./brain/finish";
 import { picturesOf, soundOf, SPEECH_RATE, streamOf } from "./media/extract";
 import { kitId } from "./media/sfx";
 import { ICONS } from "./render/motion2";
+import { KINDS3 } from "./render/motion3";
 import { wav, zip, type ZipEntry } from "./media/zip";
 import { normalizeStyle } from "./style";
 import { uid } from "./brain/montage";
@@ -85,7 +86,7 @@ export async function makeFinishZip(project: Project, onProgress: (label: string
 }
 
 const KINDS: TextKind[] = ["hook", "caption", "label", "end"];
-const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta"];
+const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta", ...KINDS3];
 const fin = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined);
 /** a line of [lng, lat] (at most 3000 points), or undefined */
 function pathOf(v: unknown): number[][] | undefined {
@@ -98,6 +99,33 @@ function pathOf(v: unknown): number[][] | undefined {
     if (typeof lng === "number" && typeof lat === "number" && Math.abs(lng) <= 180 && Math.abs(lat) <= 90) out.push([lng, lat]);
   }
   return out.length >= 2 ? out : undefined;
+}
+/** plain numbers, at most n (a scene's cues, its music, a point) */
+function flatOf(v: unknown, n: number, lo: number, hi: number): number[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.slice(0, n).map((x) => fin(x, lo, hi)).filter((x): x is number => x !== undefined);
+  return out.length ? out : undefined;
+}
+function linesOf(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.filter((x): x is string => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 120));
+  return out.length ? out : undefined;
+}
+function landOf(v: unknown): number[][][] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.slice(0, 200).map(pathOf).filter((x): x is number[][] => !!x);
+  return out.length ? out : undefined;
+}
+function pinsOf(v: unknown): MotionPin[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: MotionPin[] = [];
+  for (const q of v.slice(0, 16)) {
+    if (!q || typeof q !== "object") continue;
+    const o = q as Record<string, unknown>, at = Array.isArray(o.at) ? pathOf([o.at, o.at])?.[0] : undefined;
+    if (!at || typeof o.text !== "string") continue;
+    out.push({ at, text: o.text.slice(0, 60), tone: o.tone === "glacier" || o.tone === "water" ? o.tone : "marker", t: fin(o.t, 0, 600), h: fin(o.h, 0, 600), side: fin(o.side, -1, 1), rot: fin(o.rot, -7, 7) });
+  }
+  return out.length ? out : undefined;
 }
 function numsOf(v: unknown): number[] | undefined {
   if (!Array.isArray(v)) return undefined;
@@ -220,6 +248,12 @@ export function sanitizeFinish(raw: unknown, project: Project): Edit {
       elev: numsOf(o.elev),
       km: fin(o.km, 0, 5000),
       gain: fin(o.gain, 0, 100000),
+      marks: flatOf(o.marks, 40, 0, 600),
+      items: linesOf(o.items),
+      at: flatOf(o.at, 2, 0, 1),
+      data: flatOf(o.data, 6000, -1000, 100000),
+      land: landOf(o.land),
+      pins: pinsOf(o.pins),
     });
   }
   const sfx: SfxCue[] = [];

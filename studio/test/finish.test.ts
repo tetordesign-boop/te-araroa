@@ -169,6 +169,38 @@ describe("second-generation motion", () => {
   });
 });
 
+describe("third-generation scenes", () => {
+  it("keeps every scene of a vlog with its moments, map and markers; drops what isn't valid", async () => {
+    const { KINDS3 } = await import("../src/render/motion3");
+    const p = project(rush(1080, 1920, 30));
+    const e = sanitizeFinish({ motion: [
+      ...KINDS3.map((kind, i) => ({ kind, start: i, end: i + 1, text: "A|B", items: ["X|Y"] })),
+      { kind: "relief", start: 40, end: 44, marks: [41, "x", 42], at: [0.3, 0.6], data: [1, 2, null, 3], land: [[[174, -41], [174.1, -41], [174.1, -41.1]]], pins: [{ at: [174.05, -41.05], text: "PICTON", t: 0.5, h: 110, tone: "glacier" }, { at: ["a"], text: "NO" }] },
+    ] }, p);
+    expect(e.motion!.slice(0, KINDS3.length).map((m) => m.kind)).toEqual([...KINDS3]);
+    const r = e.motion![KINDS3.length];
+    expect(r.marks).toEqual([41, 42]);
+    expect(r.at).toEqual([0.3, 0.6]);
+    expect(r.land).toHaveLength(1);
+    expect(r.pins!.map((q) => q.text)).toEqual(["PICTON"]);
+  });
+  it("knows every scene and every sound of the vlogs already published", async () => {
+    const { readImport } = await import("../src/claude");
+    const { KIT } = await import("../src/media/sfx-kit");
+    const packs = import.meta.glob("../public/packs/*.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    expect(Object.keys(packs).length).toBeGreaterThan(2);
+    for (const [f, text] of Object.entries(packs)) {
+      const src = JSON.parse(text).edit, r = readImport(text, project(rush(1080, 1920, 400)));
+      expect(r.type, f).toBe("edit");
+      if (r.type !== "edit") continue;
+      expect(r.unknown, f).toBe(0);
+      expect(r.edit.motion!.length, f).toBe(src.motion.length);
+      expect(r.edit.sfx!.length, f).toBe(src.sfx.length);
+      for (const c of src.sfx) if (c.kind.includes("-")) expect(KIT[c.kind], c.kind).toBeDefined();
+    }
+  });
+});
+
 describe("a file newer than the app", () => {
   it("is imported with what this version knows, and counts what it doesn't (so the update is asked for)", async () => {
     const { readImport } = await import("../src/claude");
