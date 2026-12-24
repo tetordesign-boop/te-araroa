@@ -325,6 +325,43 @@ const studioFinish = (id) => async (p) => {
   console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 220)).catch(() => "no result"));
 };
 
+// Rushs, a published vlog's real pack in this engine: each scene alone on the robot's own video, one still of each on a
+// contact sheet, then an export with a few of the heaviest
+const studioVlog = (id, name) => async (p) => {
+  const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname;
+  await p.evaluate(() => { try { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); } catch (_) {} });
+  await p.locator(".cta--ghost input[type=file]").setInputFiles(fx("rush-talk.mp4"));
+  await p.waitForSelector(".finish .step", { timeout: 120000 });
+  await p.waitForSelector(".busy", { state: "detached", timeout: 120000 }).catch(() => {});
+  const src = JSON.parse(readFileSync(new URL(`../../studio/public/packs/${name}.json`, import.meta.url), "utf8"));
+  const load = async (motion, sfx) => {
+    const pf = `${OUT}/${id}-pack.rushs-edit.json`;
+    writeFileSync(pf, JSON.stringify({ ...src, edit: { ...src.edit, texts: [], motion, sfx } }));
+    await p.locator('input[aria-label="Importer de Claude"]').setInputFiles(pf);
+    await p.waitForTimeout(350);
+  };
+  const shift = (m, t0) => { const d = t0 - m.start; return { ...m, start: t0, end: Math.min(9.9, m.end + d) }; };
+  const n = src.edit.motion.length, cols = 8;
+  await p.evaluate(([n, cols]) => { const c = document.createElement("canvas"); c.width = cols * 270; c.height = Math.ceil(n / cols) * 480; window.__sheet = c; }, [n, cols]);
+  for (const [i, m] of src.edit.motion.entries()) {
+    await load([shift(m, 0.2)], []);
+    const t = 0.2 + (m.end - m.start) * 0.62;
+    await p.evaluate((t) => { const s = document.querySelector(".scrub"); s.value = String(t); s.dispatchEvent(new Event("input", { bubbles: true })); }, t);
+    await p.waitForTimeout(650);
+    await p.evaluate(([i, cols]) => window.__sheet.getContext("2d").drawImage(document.querySelector(".stage__canvas"), (i % cols) * 270, Math.floor(i / cols) * 480, 270, 480), [i, cols]);
+  }
+  const url = await p.evaluate(() => window.__sheet.toDataURL("image/jpeg", 0.85));
+  writeFileSync(`${OUT}/${id}-scenes.jpg`, Buffer.from(url.split(",")[1], "base64"));
+  console.log(`  ${id} SAYS ${n} scenes drawn`);
+  const pick = (k, j = 0) => src.edit.motion.filter((m) => m.kind === k)[j];
+  await load([shift(pick("night"), 0.1), shift(pick("relief", 1), 2.8), shift(pick("finder"), 6.9)], src.edit.sfx.slice(0, 40).map((s, i) => ({ ...s, t: 0.2 + i * 0.24 })));
+  console.log(`  ${id} SAYS import: ${await p.locator(".toast").allInnerTexts().then((l) => l.join(" | ")).catch(() => "?")}`);
+  await p.getByRole("button", { name: "Exporter la vidéo" }).click();
+  await p.locator(".sheet__card").getByText(/C'est prêt|L'export n'a pas marché/).first().waitFor({ timeout: 300000 });
+  await p.waitForTimeout(800);
+  console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 220)).catch(() => "no result"));
+};
+
 // Rushs says when a newer version is online, and one tap reloads it (version.json made to differ from this build)
 const studioUpdate = (id) => async (p) => {
   await p.route("**/studio/version.json*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "zzzzzzzz" }) }));
@@ -434,6 +471,8 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "r-studio-talk", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-talk", ["rush-talk.mp4", "rush-broll.mp4"]) },
   { id: "r-studio-talk-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-talk-wk", ["rush-talk.mp4", "rush-broll.mp4"]) },
   { id: "r-studio-finish", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFinish("r-studio-finish") },
+  { id: "r-studio-vlog", ctx: mobile(true), url: "studio/", plain: 3000, act: studioVlog("r-studio-vlog", "35dbad08-7ec") },
+  { id: "r-studio-vlog-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioVlog("r-studio-vlog-wk", "35dbad08-7ec") },
   { id: "r-studio-update", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update") },
   { id: "r-studio-update-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update-wk") },
   { id: "r-studio-finish-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFinish("r-studio-finish-wk") },
