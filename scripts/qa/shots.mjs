@@ -328,6 +328,7 @@ const studioFinish = (id) => async (p) => {
 // Rushs, a published vlog's real pack in this engine: each scene alone on the robot's own video, one still of each on a
 // contact sheet, then an export with a few of the heaviest
 const studioVlog = (id, name) => async (p) => {
+  p.on("dialog", (d) => void d.accept()); // "Remplacer… ?" at each new import
   const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname;
   await p.evaluate(() => { try { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); } catch (_) {} });
   await p.locator(".cta--ghost input[type=file]").setInputFiles(fx("rush-talk.mp4"));
