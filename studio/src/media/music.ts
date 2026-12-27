@@ -1,8 +1,5 @@
-// A song of Ewan's own: decoded on the phone, its beat found (brain/beats.ts), and the strongest part chosen.
+// Decoding a sound file on the phone (the music Claude sends).
 
-import { analyzeBeats } from "../brain/beats";
-import { uid } from "../brain/montage";
-import type { Music } from "../types";
 import { mediabunny, openInput } from "./probe";
 
 /** Decode any sound file the phone can read, at the given sample rate. */
@@ -36,11 +33,4 @@ async function decodeWithMediabunny(blob: Blob, sampleRate: number): Promise<Aud
   } finally {
     input.dispose();
   }
-}
-
-export async function readMusic(file: Blob, name: string, fileKey: string): Promise<Music> {
-  const buf = await decodeAudio(file, 22050);
-  const channels = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
-  const beats = analyzeBeats(channels, buf.sampleRate);
-  return { id: uid(), name, fileKey, duration: buf.duration, bpm: beats.bpm, phase: beats.phase, start: beats.phase, energy: beats.energy.map((v) => Math.round(v * 1000) / 1000) };
 }

@@ -18,7 +18,7 @@ export function kitId(kind: string): string | null {
 /** how long before its moment a cue's sound starts */
 export const leadOf = (kind: string) => KIT[kitId(kind) ?? ""]?.at ?? 0;
 /** when a cue's sound starts (may be before 0: it then starts from its middle) */
-export const startOf = (c: SfxCue) => c.t - leadOf(c.kind);
+export const startOf = (c: SfxCue) => c.t - leadOf(c.kind) / (c.rate ?? 1);
 
 const bytes = new Map<string, Promise<ArrayBuffer>>();
 function load(id: string): Promise<ArrayBuffer> {
@@ -72,9 +72,10 @@ export function playCue(ctx: BaseAudioContext, dest: AudioNode, cue: SfxCue, whe
   if (!buf || offset >= buf.duration) return false;
   const src = ctx.createBufferSource();
   src.buffer = buf;
+  src.playbackRate.value = cue.rate ?? 1;
   const g = ctx.createGain();
   g.gain.value = Math.max(0, Math.min(1.5, cue.gain));
   src.connect(g).connect(dest);
-  src.start(Math.max(0, when), Math.max(0, offset));
+  src.start(Math.max(0, when), Math.max(0, offset * (cue.rate ?? 1)));
   return true;
 }

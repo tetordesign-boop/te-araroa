@@ -1,11 +1,14 @@
-// Finish mode: a video Ewan already edited in CapCut comes in whole and stays as it is (its cut, its colours, its
-// sound, its shape); Rushs only puts on it what CapCut can't do for him: the subtitles, the motion design and the
-// sound effects, which Claude writes from its sound and a few of its pictures (claude.ts, "Envoyer à Claude").
+// The video as Ewan cut it in CapCut (its cut, its colours, his voice, its shape): it stays as it is. Rushs puts on it
+// what Claude sent: subtitles, motion design, himself (the little robot), sound effects and music (claude.ts), and the
+// pauses he asked for, when the picture waits for him to finish explaining.
 
-import type { Edit, Project, Rush, Style } from "../types";
-import { uid } from "./montage";
+import type { Edit, Project, Rush, Segment, Show } from "../types";
+import { uid } from "./edit";
 
+/** the projects this version opens (the automatic montages of the first versions are only listed, to be deleted) */
 export const isFinish = (p: Project | null | undefined) => p?.mode === "finish";
+
+export const SHOW: Show = { captions: true, motion: true, sfx: true, music: true, lang: "both" };
 
 /** The size of the finished file: the video's own shape, its short side 1080 (its long side at most 1920). */
 export function finishSize(r: Pick<Rush, "width" | "height">): { w: number; h: number } {
@@ -16,36 +19,32 @@ export function finishSize(r: Pick<Rush, "width" | "height">): { w: number; h: n
   const even = (v: number) => Math.max(2, Math.round(v / 2) * 2);
   return portrait ? { w: even(short), h: even(long) } : { w: even(long), h: even(short) };
 }
-
-/** The output size of a project: its own for a finished video, else the short's 1080×1920. */
 export function outSize(p: Project): { w: number; h: number } {
-  const r = isFinish(p) ? p.rushes[0] : null;
+  const r = p.rushes[0];
   return r ? finishSize(r) : { w: 1080, h: 1920 };
 }
 
-/** The finished video as the montage: one piece, the whole of it, nothing moved; what Claude sent is kept. */
-export function finishEdit(r: Rush, prev?: Edit): Edit {
-  return {
-    segments: [{ id: uid(), rushId: r.id, in: 0, out: r.duration, zoomFrom: 1, zoomTo: 1, focusX: 0.5, enter: "cut" }],
-    texts: prev?.texts.filter((t) => t.kind !== "label") ?? [],
-    motion: prev?.motion ?? [],
-    sfx: prev?.sfx ?? [],
-    show: prev?.show ?? { captions: true, motion: true, sfx: true, lang: "both" },
-    clipVolume: 1,
-    musicVolume: 0,
-  };
+export interface Pause { at: number; len: number }
+/** The whole video, cut only by the pauses (`at`: s in the video). */
+export function piecesOf(r: Rush, pauses: Pause[] = []): Segment[] {
+  const out: Segment[] = [];
+  let from = 0;
+  for (const p of [...pauses].sort((a, b) => a.at - b.at)) {
+    const at = Math.max(0, Math.min(r.duration - 0.05, p.at));
+    if (at - from > 0.05) { out.push({ id: uid(), rushId: r.id, in: from, out: at }); from = at; }
+    out.push({ id: uid(), rushId: r.id, in: at, out: at, hold: p.len });
+  }
+  out.push({ id: uid(), rushId: r.id, in: from, out: r.duration });
+  return out;
 }
 
-/** A finished video keeps its own colours: "Ma patte"'s grade isn't applied to it. */
-export function pictureStyle(style: Style, p: Project): Style {
-  return isFinish(p) ? { ...style, grade: { contrast: 1, saturation: 1, warmth: 0 } } : style;
-}
+/** A video just added: whole, nothing on it yet. */
+export const freshEdit = (r: Rush): Edit => ({ segments: piecesOf(r), texts: [], subs: [], motion: [], sfx: [], show: { ...SHOW } });
 
-/** What is shown over the picture: in finish mode, only what's switched on, the subtitles in the language chosen
- * (French; English; or both, the English under the French). */
+/** What is shown over the picture: only what's switched on, the subtitles in the language chosen (French; English; or
+ * both, the English under the French). */
 export function visibleTexts(p: Project) {
-  const show = p.edit.show;
-  if (!isFinish(p) || !show) return p.edit.texts;
+  const show = p.edit.show ?? SHOW;
   if (!show.captions) return p.edit.texts.filter((t) => t.kind !== "caption");
   const lang = show.lang ?? "both";
   return p.edit.texts.map((t) => {
@@ -55,11 +54,15 @@ export function visibleTexts(p: Project) {
     return t;
   });
 }
+export const visibleSubs = (p: Project) => ((p.edit.show ?? SHOW).captions ? p.edit.subs ?? [] : []);
 /** whether some subtitles have their English */
-export const hasEnglish = (p: Project) => p.edit.texts.some((t) => t.kind === "caption" && !!t.en);
-export function visibleMotion(p: Project) {
-  return isFinish(p) && p.edit.show?.motion === false ? [] : p.edit.motion ?? [];
-}
-export function audibleSfx(p: Project) {
-  return isFinish(p) && p.edit.show?.sfx === false ? [] : p.edit.sfx ?? [];
+export const hasEnglish = (p: Project) => p.edit.texts.some((t) => t.kind === "caption" && !!t.en) || !!p.edit.subs?.some((s) => !!s.en);
+export const visibleMotion = (p: Project) => ((p.edit.show ?? SHOW).motion === false ? [] : p.edit.motion ?? []);
+export const audibleSfx = (p: Project) => ((p.edit.show ?? SHOW).sfx === false ? [] : p.edit.sfx ?? []);
+/** the music to play: its copy on the phone, and its volume */
+export function audibleMusic(p: Project): { key: string; gain: number } | null {
+  const m = p.edit.music;
+  if (!m?.key || (p.edit.show ?? SHOW).music === false) return null;
+  const gain = Math.max(0, Math.min(1.5, p.edit.musicGain ?? 1));
+  return gain > 0 ? { key: m.key, gain } : null;
 }

@@ -13,8 +13,8 @@
 //   Day label: Michroma, spaced out, the orange dot before it.
 
 import type { Style, TextLayer } from "../types";
-import type { Box } from "./draw";
 import { archivo, setFace } from "./faces";
+interface Box { id: string; x: number; y: number; w: number; h: number }
 
 const SCREEN = '"Michroma", "Archivo Variable", system-ui, sans-serif';
 const PINK = "rgba(255, 46, 96, 0.55)";

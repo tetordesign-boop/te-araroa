@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { shareFile } from "../claude";
 import { ExportCanceled, exportVideo, type ExportProgress, lastExportFps } from "../render/export";
-import { say, style } from "../store";
+import { say } from "../store";
 import type { Project } from "../types";
 import { outSize } from "../brain/finish";
 import { Icon } from "./bits";
@@ -21,7 +21,7 @@ export function ExportSheet({ project, onClose }: { project: Project; onClose: (
     // keep the screen awake while the phone works (iOS 16.4+)
     let lock: { release: () => Promise<void> } | null = null;
     (navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request("screen").then((l) => { lock = l; }).catch(() => {});
-    exportVideo(project, style.value, setP, ac.signal)
+    exportVideo(project, setP, ac.signal)
       .then((blob) => {
         const day = new Date().toISOString().slice(0, 10);
         const name = `${project.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "rushs"}-${day}.mp4`;
@@ -66,7 +66,7 @@ export function ExportSheet({ project, onClose }: { project: Project; onClose: (
             <button type="button" class="btn btn--primary" onClick={() => void shareFile(file, project.name).then((r) => { if (r === "downloaded") say("Vidéo téléchargée"); })}>
               <Icon name="share" size={18} />Enregistrer ou partager
             </button>
-            <p class="hint">« Enregistrer la vidéo » la met dans Photos. Ensuite, ouvre-la dans Instagram ou Edits pour ajouter un son tendance.</p>
+            <p class="hint">« Enregistrer la vidéo » la met dans Photos. Tu peux la publier telle quelle : la musique est libre de droits.</p>
             <button type="button" class="btn" onClick={onClose}>Fermer</button>
           </>
         )}

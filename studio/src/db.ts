@@ -1,7 +1,7 @@
-// The phone's own database (IndexedDB): the rushs and songs (as files), the projects and every version of the style.
+// The phone's own database (IndexedDB): the videos and the music (as files), and the projects.
 // Nothing is sent anywhere.
 
-import type { Project, Style } from "./types";
+import type { Project } from "./types";
 
 const NAME = "rushs";
 const VERSION = 1;
@@ -173,8 +173,6 @@ export const saveProject = (p: Project) => db.put("projects", p.id, JSON.parse(J
 export const loadProjects = () => db.all<Project>("projects");
 export const deleteProject = (id: string) => db.del("projects", id);
 
-export const saveStyle = (s: Style) => db.put("styles", String(s.version), s);
-export const loadStyles = () => db.all<Style>("styles");
 
 export async function storageInfo(): Promise<{ used: number; quota: number } | null> {
   try {

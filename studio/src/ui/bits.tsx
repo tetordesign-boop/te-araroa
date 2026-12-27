@@ -1,5 +1,3 @@
-import type { ComponentChildren } from "preact";
-
 export function Seg<T extends string | number>(props: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; label?: string }) {
   return (
     <div class="seg" role="radiogroup" aria-label={props.label}>
@@ -12,34 +10,11 @@ export function Seg<T extends string | number>(props: { value: T; options: { v: 
   );
 }
 
-export function Slider(props: { label: string; value: number; min: number; max: number; step: number; onInput: (v: number) => void; format?: (v: number) => string }) {
-  return (
-    <label class="slider">
-      <span class="slider__top">
-        <span>{props.label}</span>
-        <output>{props.format ? props.format(props.value) : props.value}</output>
-      </span>
-      <input type="range" min={props.min} max={props.max} step={props.step} value={props.value} onInput={(e) => props.onInput(Number((e.target as HTMLInputElement).value))} />
-    </label>
-  );
-}
-
-export function Field(props: { label: string; children: ComponentChildren; hint?: string }) {
-  return (
-    <div class="field">
-      <span class="field__label">{props.label}</span>
-      {props.children}
-      {props.hint && <span class="field__hint">{props.hint}</span>}
-    </div>
-  );
-}
-
 export const fmt = (t: number) => {
   const s = Math.max(0, t);
   const m = Math.floor(s / 60);
   return `${m}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 };
-export const fmt1 = (t: number) => `${t.toFixed(1).replace(".", ",")} s`;
 
 /** The trail's orange triangle, the app's mark. */
 export function Mark({ size = 18 }: { size?: number }) {

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { finishEdit, finishSize, outSize, visibleTexts, hasEnglish } from "../src/brain/finish";
+import { audibleMusic, finishSize, freshEdit, hasEnglish, outSize, piecesOf, visibleTexts } from "../src/brain/finish";
+import { editLength, pieceAt, timeline } from "../src/brain/edit";
+import { sayTime, syllables } from "../src/render/claude";
+import { ACTS, poseAt } from "../src/render/bot";
 import { sanitizeFinish, readImport } from "../src/claude";
 import { crc32, wav } from "../src/media/zip";
 import { kitId, leadOf, startOf } from "../src/media/sfx";
@@ -9,7 +12,7 @@ const FILES = Object.keys(import.meta.glob("../public/sfx/*.mp3", { query: "?url
 import type { Project, Rush } from "../src/types";
 
 const rush = (w: number, h: number, d = 160): Rush => ({ id: "r1", name: "v.mov", fileKey: "k", size: 1, shotAt: 0, duration: d, width: w, height: h, hasAudio: true, thumbs: [] });
-const project = (r: Rush): Project => ({ id: "p", name: "Fin", createdAt: 0, updatedAt: 0, target: 30, pace: "normal", rushes: [r], edit: finishEdit(r), styleVersion: 3, mode: "finish" });
+const project = (r: Rush): Project => ({ id: "p", name: "Fin", createdAt: 0, updatedAt: 0, rushes: [r], edit: freshEdit(r), mode: "finish" });
 
 describe("finish mode", () => {
   it("keeps the video's own shape, short side 1080", () => {
@@ -22,11 +25,21 @@ describe("finish mode", () => {
     expect(outSize(project(rush(1920, 1080)))).toEqual({ w: 1920, h: 1080 });
   });
   it("is the whole video, one piece", () => {
-    const e = finishEdit(rush(1080, 1920, 160.4));
+    const e = freshEdit(rush(1080, 1920, 160.4));
     expect(e.segments).toHaveLength(1);
-    expect(e.segments[0]).toMatchObject({ in: 0, out: 160.4, zoomFrom: 1, zoomTo: 1, enter: "cut" });
-    expect(e.musicVolume).toBe(0);
-    expect(e.show).toEqual({ captions: true, motion: true, sfx: true, lang: "both" });
+    expect(e.segments[0]).toMatchObject({ in: 0, out: 160.4 });
+    expect(e.show).toEqual({ captions: true, motion: true, sfx: true, music: true, lang: "both" });
+  });
+  it("waits at Claude's pauses: the video is all there, the timeline longer", () => {
+    const r = rush(1080, 1920, 60), segs = piecesOf(r, [{ at: 40, len: 6 }, { at: 10.5, len: 4 }]);
+    const edit = { ...freshEdit(r), segments: segs };
+    expect(segs.map((x) => [x.in, x.out, x.hold ?? 0])).toEqual([[0, 10.5, 0], [10.5, 10.5, 4], [10.5, 40, 0], [40, 40, 6], [40, 60, 0]]);
+    expect(editLength(edit)).toBeCloseTo(70);
+    expect(timeline(edit).map((x) => x.start)).toEqual([0, 10.5, 14.5, 44, 50]);
+    expect(pieceAt(edit, 12)!.seg.hold).toBe(4);
+    expect(pieceAt(edit, 15)!.seg.in).toBe(10.5);
+    // a pause on the very first picture, or past the end, still leaves the whole video
+    for (const at of [0, 99]) expect(piecesOf(r, [{ at, len: 2 }]).reduce((t, x) => t + (x.hold ? 0 : x.out - x.in), 0)).toBeCloseTo(60);
   });
   it("takes what Claude sent, made safe", () => {
     const p = project(rush(1080, 1920, 100));
@@ -48,8 +61,7 @@ describe("finish mode", () => {
   it("reads a returned file for a finished video", () => {
     const p = project(rush(1080, 1920, 50));
     const r = readImport(JSON.stringify({ kind: "rushs-edit", app: "Rushs", v: 1, edit: { texts: [{ kind: "caption", text: "Ok", start: 0, end: 1 }], sfx: [{ kind: "pop", t: 0.5, gain: 0.4 }] } }), p);
-    expect(r.type).toBe("edit");
-    if (r.type === "edit") { expect(r.edit.texts).toHaveLength(1); expect(r.edit.sfx).toHaveLength(1); expect(r.edit.segments[0].out).toBe(50); }
+    expect(r.edit.texts).toHaveLength(1); expect(r.edit.sfx).toHaveLength(1); expect(r.edit.segments[0].out).toBe(50);
   });
 });
 
@@ -191,8 +203,6 @@ describe("third-generation scenes", () => {
     expect(Object.keys(packs).length).toBeGreaterThan(2);
     for (const [f, text] of Object.entries(packs)) {
       const src = JSON.parse(text).edit, r = readImport(text, project(rush(1080, 1920, 400)));
-      expect(r.type, f).toBe("edit");
-      if (r.type !== "edit") continue;
       expect(r.unknown, f).toBe(0);
       expect(r.edit.motion!.length, f).toBe(src.motion.length);
       expect(r.edit.sfx!.length, f).toBe(src.sfx.length);
@@ -201,13 +211,52 @@ describe("third-generation scenes", () => {
   });
 });
 
+describe("Claude in the video", () => {
+  const p = () => project(rush(1080, 1920, 30));
+  it("keeps his appearances, lines and acts; drops acts he doesn't know, and counts them", () => {
+    const edit = { motion: [{ kind: "bot", start: 1, end: 9, x: 0.3, y: 0.7, enter: "left", leave: "nowhere", beats: [{ t: 1.4, act: "judge" }, { t: 0, act: "wave" }, { t: 3, act: "twerk" }], lines: [{ t: 0.6, end: 3, fr: "Salut", en: "Hi", hot: "salut" }, { t: 4, fr: "" }] }] };
+    const r = readImport(JSON.stringify({ edit }), p()), m = r.edit.motion![0];
+    expect(m.beats!.map((b) => b.act)).toEqual(["wave", "judge"]);
+    expect(m.lines).toHaveLength(1);
+    expect([m.enter, m.leave]).toEqual(["left", undefined]);
+    expect(r.unknown).toBe(1);
+  });
+  it("reads word-by-word subtitles, pauses and music, and nothing dangerous in the music's name", () => {
+    const e = sanitizeFinish({ pauses: [{ at: 10, len: 5 }], subs: [{ start: 1, end: 3, en: "There", words: [{ s: "Voilà", t: 1 }, { s: "putain", t: 1.5, k: "boom" }, { s: "x", t: 2, k: "zzz" }] }, { start: 33, end: 34.5, words: [{ s: "Fin", t: 33 }] }], music: { file: "35dbad08-7ec.m4a", title: "Barnville" } }, p());
+    expect(editLength(e)).toBeCloseTo(35);
+    expect(e.subs![0].words.map((w) => w.k)).toEqual([undefined, "boom", undefined]);
+    expect(e.subs![1].start).toBe(33); // after the pause, past the video's own length
+    expect(e.music).toEqual({ file: "35dbad08-7ec.m4a", title: "Barnville" });
+    for (const file of ["../../x.m4a", "https://x.y/z.mp3", "a.js"]) expect(sanitizeFinish({ music: { file }, sfx: [{ kind: "pop", t: 1 }] }, p()).music).toBeUndefined();
+  });
+  it("plays the music only once it is on the phone, and as loud as chosen", () => {
+    const q = p(); q.edit.music = { file: "a.m4a", title: "A" };
+    expect(audibleMusic(q)).toBeNull();
+    q.edit.music.key = "music-1"; expect(audibleMusic(q)).toEqual({ key: "music-1", gain: 1 });
+    q.edit.musicGain = 0.5; expect(audibleMusic(q)!.gain).toBe(0.5);
+    q.edit.show = { captions: true, motion: true, sfx: true, music: false }; expect(audibleMusic(q)).toBeNull();
+  });
+  it("has a pose, all finite, for every act at any moment", () => {
+    const flat = (v: unknown): number[] => (typeof v === "number" ? [v] : Array.isArray(v) ? v.flatMap(flat) : []);
+    for (const act of ACTS) for (const t of [0, 0.05, 0.4, 1.3, 7.7]) {
+      const q = poseAt([{ t: 0, act: "idle" }, { t: 0.01, act }], t, 0.5);
+      for (const v of Object.values(q)) for (const n of flat(v)) expect(Number.isFinite(n), `${act} ${t}`).toBe(true);
+    }
+  });
+  it("speaks at a steady pace: every word has its syllables, in order", () => {
+    const s = syllables("Trois jours sans douche. Je précise, au cas où, 22 km.");
+    expect(new Set(s.map((x) => x.w)).size).toBe(11);
+    for (let i = 1; i < s.length; i++) expect(s[i].t).toBeGreaterThan(s[i - 1].t);
+    expect(sayTime("Même les possums ont changé de vallée, putain.")).toBeLessThan(3);
+    expect(sayTime("")).toBe(0);
+  });
+});
+
 describe("a file newer than the app", () => {
   it("is imported with what this version knows, and counts what it doesn't (so the update is asked for)", async () => {
     const { readImport } = await import("../src/claude");
     const p = project(rush(1080, 1920, 30));
     const r = readImport(JSON.stringify({ kind: "rushs-edit", edit: { texts: [], motion: [{ kind: "sticker", start: 1, end: 2, text: "A" }, { kind: "hologram", start: 2, end: 3 }], sfx: [{ kind: "pop", t: 1, gain: 0.4 }, { kind: "laser-9000", t: 2, gain: 0.4 }] } }), p);
-    expect(r.type).toBe("edit");
-    if (r.type !== "edit") return;
     expect(r.edit.motion!.map((m) => m.kind)).toEqual(["sticker"]);
     expect(r.unknown).toBe(2);
   });

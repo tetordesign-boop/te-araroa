@@ -960,3 +960,6 @@ export function drawMotion3(c: Ctx, H: number, u: number, m: MotionLayer, local:
   return true;
 }
 export { fr as spaced };
+/** the tools of these scenes, for the full-screen ones (motion4.ts) */
+export { C, clamp, lerp, seg, easeOut, easeOutExpo, easeIn, easeInOut, spring, ring, hash, exitOf, mark, mix, parts, font, shadow, flat, rr, track, cascade, block, tri, burst, plate };
+export function units(u: number, h: number) { U = u; VH = h; }
