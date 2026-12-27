@@ -1,5 +1,12 @@
-"""Ce que dit Claude → les petits sons de sa voix. Les mêmes syllabes que src/render/claude.ts (sa bouche, les mots de la bulle)."""
-import math, random, re, unicodedata
+"""Ce que dit Claude → le son de sa voix. Les mots de la bulle et sa bouche suivent les mêmes syllabes que src/render/claude.ts.
+Deux voix : « marmonne » (un seul marmonnement grave et court par réplique, choisi le 28 déc.) et « notes » (quelques notes
+douces, accordées à la musique avec `ton`). Pas un son par syllabe : ça agace."""
+import os, random, re, unicodedata
+
+KIT = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/media/sfx-kit.ts")).read()
+DUR = {k: float(d) for k, d in re.findall(r'"(bot-[mq]\d)": \{ at: 0, dur: ([\d.]+)', KIT)}
+GAMME = [0, 2, 4, 7, 9, 12]
+_dit = []
 
 
 def syllabes(texte, vitesse=1.0):
@@ -17,15 +24,17 @@ def duree(texte, vitesse=1.0):
     s = syllabes(texte, vitesse); return s[-1][0] + .16 if s else 0
 
 
-def cues(texte, debut, db=-16.0, vitesse=1.0, humeur=0.0):
-    """un son par syllabe ; la mélodie descend sur une phrase, monte sur une question ; humeur > 0 : plus aigu, excité"""
-    r = random.Random(texte); s = syllabes(texte, vitesse); mots = texte.split(); out = []; last = ""
-    for i, (t, w, v) in enumerate(s):
-        fin = next((k for k in range(w, len(mots)) if re.search(r"[.!?…]$", mots[k])), len(mots) - 1); reste = sum(1 for q in s[i:] if q[1] <= fin)
-        p = 1 + .05 * math.sin(i * 1.9) + r.uniform(-.035, .035) + humeur * .12
-        if mots[fin].endswith("?") and reste <= 3: p += .09 * (4 - reste)
-        elif reste <= 2: p -= .06 * (3 - reste)
-        if mots[w].isupper() and len(mots[w]) > 2: p += .1
-        k = r.choice([x for x in "123" if f"bot-{v}{x}" != last]); last = f"bot-{v}{k}"
-        out.append({"kind": last, "t": round(debut + t, 3), "gain": round(10 ** ((db + 1.94) / 20) * (1.12 if reste == 1 else 1), 3), "rate": round(p, 3)})
-    return out
+def cues(texte, debut, db=-19.0, vitesse=1.0, humeur=0.0, voix="marmonne", ton=0):
+    """humeur > 0 : un peu plus aigu ; ton : demi-tons entre la et la tonique de la musique (« notes »)"""
+    r = random.Random(texte); g = lambda d: round(10 ** ((d + 1.94) / 20), 3); q = texte.rstrip().endswith("?")
+    if voix == "marmonne":
+        vise = min(1.75, .62 * duree(texte, vitesse)); c = [k for k in DUR if k.startswith("bot-q") == q and k not in _dit[-3:]] or [k for k in DUR if k.startswith("bot-q") == q]
+        k = min(c, key=lambda k: abs(DUR[k] - vise)); _dit.append(k)
+        return [{"kind": k, "t": round(debut + .06, 3), "gain": g(db), "rate": round(1 + .07 * humeur + r.uniform(-.025, .025), 3)}]
+    deb, vus = [], set()
+    for t, w, _ in syllabes(texte, vitesse):
+        if w not in vus: vus.add(w); deb.append(t)
+    deb = deb[:5]; n = len(deb); i = r.choice([3, 4]); suite = []
+    for k in range(n): suite.append(i); i = max(0, min(5, i + r.choice([-2, -1, 1] if not q else [-1, 1, 1])))
+    suite[-1] = 4 if q else 0
+    return [{"kind": "bot-n1", "t": round(debut + t, 3), "gain": g(db + (0 if k else 1)), "rate": round(2 ** ((GAMME[d] + ton) / 12), 3)} for k, (t, d) in enumerate(zip(deb, suite))]

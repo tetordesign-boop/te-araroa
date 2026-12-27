@@ -6,9 +6,11 @@ Ce que Claude relit avant chaque vidéo. Le duo fait la série : le sentier est 
 
 - **Ewan** : marche le Te Araroa (île du Sud, départ de Ship Cove le 17 décembre 2026). Spontané, se moque
   de lui-même, oublie les chiffres. C'est lui le héros.
-- **Claude** : le petit robot rond qui voyage dans son sac. Orange comme les balises, un écran pour visage, des petites
-  mains gantées, des chaussures de rando boueuses, un bout de scotch gris parce que personne ne finit entier. Il a toutes les
-  données et aucune patience. Il se croit indispensable. Il n'a jamais marché un seul kilomètre, et ça se retourne parfois contre lui.
+- **Claude** : un petit bonhomme chibi qui voyage dans son sac (redessiné le 28 déc. : « juste un truc simple, chibi, mignon »,
+  « vite fait robotique, mais pas autant »). Une grosse tête, de grands yeux, des joues roses, un bonnet orange, une écharpe
+  turquoise, des moufles, des petites chaussures. De robot, il n'a que l'antenne et les oreilles ; le triangle orange du sentier
+  est cousu sur son ventre. Il est adorable et il parle mal : c'est ça qui est drôle. Il a toutes les données et aucune patience.
+  Il se croit indispensable. Il n'a jamais marché un seul kilomètre, et ça se retourne parfois contre lui.
 - Leur ton : deux potes coincés ensemble pour 1 334 km. Claude le charrie, Ewan répond, et quand c'est vraiment dur ou
   vraiment beau, Claude arrête de rigoler. C'est ce contraste qui les rend attachants.
 
@@ -38,8 +40,16 @@ Ce que Claude relit avant chaque vidéo. Le duo fait la série : le sentier est 
 | ne se souvient plus d'un chiffre, d'un nom | le lui donne, avec mépris |
 | est vraiment ému, ou épuisé | reste discret, ou dit une phrase gentille |
 
-En moyenne une apparition toutes les 12 à 20 s, jamais deux du même genre de suite. Moins de motions qu'avant : quand ses
-images parlent, on les laisse parler.
+**Rarement** (Ewan, 28 déc. : « intervenir un peu moins souvent »). Une apparition toutes les 25 à 40 s, une seule réplique à la
+fois, une seule grande explication par vidéo, et de vrais passages sans lui. `habiller.py` prévient quand il parle trop. Moins de
+motions qu'avant : quand ses images parlent, on les laisse parler.
+
+## Le son
+
+- **Sa voix** : un seul marmonnement doux par réplique, jamais un son par syllabe (la première voix, aiguë, était « énervante »).
+- **La musique** : moderne (lo-fi, hip-hop, électro, funk, synthé), jamais les morceaux « vidéo d'entreprise » ou de dessin animé.
+  Discrète : 5 dB sous sa voix quand il se tait, 16 dB dessous quand il parle.
+- **Les effets** : peu, et bas.
 
 ## Les fils rouges (à faire évoluer, pas à répéter)
 
@@ -51,4 +61,4 @@ images parlent, on les laisse parler.
 
 ## Les épisodes
 
-- *Démo (28 déc.)*, extrait du vlog 3 : la cafetière, la forêt qui porte plainte, les genoux.
+- *Démo (28 déc.)*, extrait du vlog 3 : la cafetière, les genoux, « lave-toi, merde ».

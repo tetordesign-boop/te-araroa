@@ -1,4 +1,4 @@
-// Claude on the screen: the little robot (bot.ts) comes in, answers Ewan in a speech bubble (French, the English under
+// Claude on the screen: the little chibi (bot.ts) comes in, answers Ewan in a speech bubble (French, the English under
 // it), acts, and leaves. One motion layer of kind "bot" is one appearance: `beats` are his acts, `lines` what he says.
 // Units of a 1080-wide frame, like motion3.ts.
 
@@ -39,7 +39,8 @@ export const sayTime = (text: string, speed = 1) => { const s = syllables(text, 
 /** how open his mouth is at `t` s of a line */
 function voiceAt(text: string, t: number, speed: number): number {
   let v = 0;
-  for (const s of syllables(text, speed)) { const d = t - s.t; if (d > -0.02 && d < 0.12) v = Math.max(v, Math.sin(clamp((d + 0.02) / 0.14) * Math.PI) * ("ao".includes(s.v) ? 1 : "eu".includes(s.v) ? 0.75 : 0.55)); }
+  // (one syllable in two: at 30 frames a second, all of them would flicker)
+  syllables(text, speed).forEach((s, i) => { if (i % 2) return; const d = t - s.t + 0.05; if (d > 0 && d < 0.27) v = Math.max(v, Math.sin((d / 0.27) * Math.PI) * ("ao".includes(s.v) ? 1 : "eu".includes(s.v) ? 0.75 : 0.55)); });
   return v;
 }
 
@@ -60,9 +61,9 @@ function balance(c: Ctx, text: string, max: number): Row[] {
   return wrap(c, text, hi);
 }
 
-const PAPER = "#FFF8EA", INK = "#14213A";
+const PAPER = "#FFF8EA", INK = "#3B2317";
 /**
- * His bubble: cream paper, navy words, the English in rust under them; it swells in on a spring, its tail points at him,
+ * His bubble: cream paper with his own brown outline, the English in rust under the French; it swells in softly, its tail points at him,
  * words come up as he says them. (hx, hy): his head's top; the bubble stands above, or beside him when there is no room.
  */
 function bubble(c: Ctx, l: BotLine, t: number, len: number, hx: number, hy: number, r: number, VH: number, size: number, side: number, beside: boolean) {
@@ -82,20 +83,19 @@ function bubble(c: Ctx, l: BotLine, t: number, len: number, hx: number, hy: numb
     const s = hx < VW / 2 ? 1 : -1; x0 = s > 0 ? hx + r + 48 : hx - r - 48 - w; y0 = Math.max(hy + r * 1.35 - h * 0.62, VH * 0.674);
     const by = clamp(hy + r * 1.35, y0 + 46, y0 + h - 46), ex = s > 0 ? x0 + 2 : x0 + w - 2; tail = [ex, by - 19 * size, hx + s * (r + 12), by + 8, ex, by + 19 * size];
   }
-  const k = spring(t, 21, 0.52), out = clamp((t - (len - 0.14)) / 0.14), z = lerp(0.3, 1, k) * (1 - 0.25 * easeIn(out));
-  c.globalAlpha *= clamp(t / 0.06) * (1 - out);
-  c.translate(tail[2], tail[3]); c.scale(z, z * (1 + 0.05 * Math.sin(t * 24) * Math.exp(-7 * t))); c.rotate((side > 0 ? 1 : -1) * 0.05 * (1 - k)); c.translate(-tail[2], -tail[3]);
-  const shape = new Path2D(); shape.roundRect(x0, y0, w, h, Math.min(34 * size, h / 2.2));
+  const k = spring(t, 15, 0.68), out = clamp((t - (len - 0.2)) / 0.2), z = lerp(0.12, 1, k) * (1 - 0.9 * easeIn(out));
+  c.globalAlpha *= clamp(t / 0.04) * (1 - clamp((out - 0.8) / 0.2));
+  c.translate(tail[2], tail[3]); c.scale(z, z); c.rotate((side > 0 ? 1 : -1) * 0.05 * (1 - k)); c.translate(-tail[2], -tail[3]);
+  const shape = new Path2D(); shape.roundRect(x0, y0, w, h, Math.min(44 * size, h / 2.2));
   const tl = new Path2D(); tl.moveTo(tail[0], tail[1]); tl.quadraticCurveTo((tail[0] + tail[2]) / 2, (tail[1] + tail[3]) / 2 + (above ? 4 : 0), tail[2], tail[3]); tl.quadraticCurveTo((tail[4] + tail[2]) / 2, (tail[5] + tail[3]) / 2, tail[4], tail[5]); tl.closePath();
   const all = new Path2D(); all.addPath(shape); all.addPath(tl);
-  c.shadowColor = "rgba(5,10,22,0.42)"; c.shadowBlur = 34 * U; c.shadowOffsetY = 12 * U; c.fillStyle = PAPER; c.fill(all); c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetY = 0;
-  // an orange lip under the paper: the trail's colour
-  c.save(); c.clip(shape); const g = c.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, "#FFFDF6"); g.addColorStop(1, "#FBEBD0"); c.fillStyle = g; c.fillRect(x0, y0, w, h); c.fillStyle = "#FF6B12"; c.fillRect(x0, y0 + h - 7 * size, w, 8 * size); c.restore();
-  c.fillStyle = above ? "#FF6B12" : PAPER; c.fill(tl);
+  c.lineJoin = "round"; c.strokeStyle = "#4A2A1C"; c.lineWidth = 11 * size;
+  c.shadowColor = "rgba(20,8,2,0.32)"; c.shadowBlur = 26 * U; c.shadowOffsetY = 9 * U; c.stroke(all); c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetY = 0;
+  { const g = c.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, "#FFFDF6"); g.addColorStop(1, PAPER); c.fillStyle = g; c.fill(shape); c.fillStyle = above ? PAPER : "#FFFAF0"; c.fill(tl); }
   // the words, as he says them
   const sy = syllables(l.fr, l.speed ?? 1), at = new Map<number, number>(); for (const s of sy) if (!at.has(s.w)) at.set(s.w, s.t);
   const nf = l.fr.split(/\s+/).filter(Boolean).length, ne = l.en ? l.en.split(/\s+/).filter(Boolean).length : 1;
-  const word = (s: string, x: number, y: number, t0: number, big: number) => { const q = easeOut((t - t0) / 0.13); if (q <= 0) return; c.save(); c.globalAlpha *= q; c.translate(0, (1 - q) * big * 0.35); c.fillText(s, x, y); c.restore(); };
+  const word = (s: string, x: number, y: number, t0: number, big: number) => { const q = easeOut((t - t0) / 0.2); if (q <= 0) return; c.save(); c.globalAlpha *= q; c.translate(0, (1 - q) * big * 0.35); c.fillText(s, x, y); c.restore(); };
   const hot = new Set((l.hot ?? "").toLowerCase().split(/\s+/).filter(Boolean)), bare = (s: string) => s.toLowerCase().replace(/^[^\p{L}\d+-]+|[^\p{L}\d%]+$/gu, "");
   let y = y0 + pad * 0.72 + px * 0.86;
   ff(); for (const q of A) { for (const o of q.words) { c.fillStyle = hot.has(bare(o.s)) ? "#E9530A" : INK; word(o.s, x0 + pad + o.x, y, at.get(o.i) ?? 0, px); } y += la; }
@@ -109,34 +109,47 @@ function bubble(c: Ctx, l: BotLine, t: number, len: number, hx: number, hy: numb
 export function drawClaude(c: Ctx, H: number, u: number, m: MotionLayer, t: number, len: number) {
   c.save(); c.scale(u, u); U = u; appear(c, H / u, m, t, len); c.restore();
 }
+/** where he is at `t` of his appearance (px of the 1080 frame), his size and his squash */
+interface Spot { dx: number; dy: number; k: number; sq: number }
 function appear(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
-  const z = 1.25 * m.size, r = 100 * z, lines = m.lines ?? [], beats: Beat[] = (m.beats ?? []).map((b) => ({ t: b.t, act: b.act as Act, dir: b.dir }));
-  const X = m.x * VW, Y = m.y * VH, way = m.enter ?? "bottom", bye = m.leave ?? way, dirX = way === "left" ? -1 : 1;
+  const z = 1.12 * m.size, r = 104 * z, lines = m.lines ?? [], X = m.x * VW, Y = m.y * VH, way = m.enter ?? "bottom", bye = m.leave ?? way;
   // what he says now
   let voice = 0, now: BotLine | undefined, t0 = 0, dur = 0;
   lines.forEach((l, i) => { const e = Math.min(l.end ?? (lines[i + 1]?.t ?? len - 0.2), len); if (t >= l.t && t < e) { now = l; t0 = l.t; dur = e - l.t; } });
   if (now) voice = voiceAt(now.fr, t - t0, now.speed ?? 1);
-  // coming in, going out
-  const IN = way === "left" || way === "right" ? 0.62 : way === "fall" ? 0.42 : 0.4, OUT = 0.34, a = clamp(t / IN), o = clamp((t - (len - OUT)) / OUT);
-  let dx = 0, dy = 0, rot = 0, sq = 0, act: Beat[] = beats, k = 1;
-  const far = (w: string) => (w === "left" ? -(X + r * 1.7) : w === "right" ? VW - X + r * 1.7 : 0), below = VH - Y + r * 2.9;
-  if (way === "left" || way === "right") { dx = far(way) * (1 - easeOut(a) * 0.35 - a * 0.65); if (a < 1) act = [{ t: 0, act: "run", dir: -dirX }]; }
-  else if (way === "fall") { dy = -(Y + r) * (1 - a * a); const q = t - IN; if (q > 0) sq = 0.3 * Math.exp(-9 * q) * Math.cos(26 * q); if (a < 1) act = [{ t: 0, act: "shock" }]; }
-  else if (way === "pop") { k = spring(t, 18, 0.5); }
-  else if (way === "peek") { dy = (r * 2.7) * (1 - spring(t, 13, 0.62)); }
-  else { dy = below * (1 - spring(t, 12, 0.66)); }
-  if (o > 0) {
-    if (bye === "left" || bye === "right") { dx = far(bye) * easeIn(o) ; act = [{ t: len - OUT, act: "run", dir: bye === "left" ? -1 : 1 }]; }
-    else if (bye === "fall") dy = -(Y + r) * easeIn(o);
-    else if (bye === "pop") k = 1 - easeIn(o);
-    else dy = (bye === "peek" ? r * 2.7 : below) * easeIn(o);
+  // coming in, going out: he trots in and slows down, he goes with a little run-up
+  const side = (w: string) => w === "left" || w === "right", IN = side(way) ? 0.85 : way === "fall" ? 0.46 : 0.5, OUT = side(bye) ? 0.62 : 0.42;
+  const far = (w: string) => (w === "left" ? -(X + r * 1.8) : VW - X + r * 1.8), below = VH - Y + r * 3.1, hidden = r * 2.9;
+  const spot = (q: number): Spot => {
+    const p: Spot = { dx: 0, dy: 0, k: 1, sq: 0 }, a = clamp(q / IN), o = clamp((q - (len - OUT)) / OUT);
+    if (side(way)) p.dx = far(way) * Math.pow(1 - a, 1.9);
+    else if (way === "fall") { p.dy = -(Y + r) * (1 - a * a); const g = q - IN; if (g > 0) p.sq = 0.2 * Math.exp(-7 * g) * Math.cos(17 * g) * clamp(g / 0.03); }
+    else if (way === "pop") p.k = spring(q, 13, 0.62);
+    else p.dy = (way === "peek" ? hidden : below) * (1 - spring(q, 10, 0.74));
+    if (o > 0) {
+      const back = (x: number) => x * x * (2.4 * x - 1.4);   // (a touch the other way first)
+      if (side(bye)) p.dx = far(bye) * Math.pow(o, 1.9);
+      else if (bye === "fall") p.dy = -(Y + r) * back(o);
+      else if (bye === "pop") p.k = 1 - back(o);
+      else p.dy = (bye === "peek" ? hidden : below) * back(o);
+    }
+    return p;
+  };
+  const s = spot(t);
+  // what he does: his acts, with the trot in before them and the trot out after, one running into the next
+  let acts: Beat[] = (m.beats ?? []).map((b) => ({ t: b.t, act: b.act as Act, dir: b.dir }));
+  if (!acts.length) acts = [{ t: 0, act: "idle" }];
+  if (side(way) || way === "fall") {
+    const end = side(way) ? IN * 0.82 : IN * 0.9; let first: Beat | undefined; const rest: Beat[] = [];
+    for (const b of acts) { if (b.t <= end) first = { ...b, t: end }; else rest.push(b); }
+    acts = [{ t: 0, act: way === "fall" ? "cheer" : "run", dir: way === "right" ? -1 : 1 }, first ?? { t: end, act: "idle" }, ...rest];
   }
-  rot += (m.tilt ?? 0);
+  if (side(bye)) acts = [...acts.filter((b) => b.t < len - OUT - 0.05), { t: len - OUT - 0.05, act: "run", dir: bye === "left" ? -1 : 1 }];
   c.save();
   if (way === "peek" && m.edge !== undefined) { c.beginPath(); c.rect(0, 0, VW, m.edge * VH); c.clip(); }
-  c.translate(X + dx, Y + dy); c.rotate(rot); c.scale(z * Math.max(0.001, k) * (1 + sq * 0.6), z * Math.max(0.001, k) * (1 - sq)); c.translate(0, -FLOOR);
-  const p = poseAt(act.length ? act : [{ t: 0, act: "idle" }], t, voice);
-  drawBot(c, p, t, { sign: m.text, bust: m.bust, shadow: way === "peek" ? 0 : 1 });
+  const k = z * Math.max(0.001, s.k);
+  c.translate(X + s.dx, Y + s.dy); c.rotate(m.tilt ?? 0); c.scale(k * (1 + s.sq * 0.6), k * (1 - s.sq)); c.translate(0, -FLOOR);
+  drawBot(c, poseAt(acts, t, voice, (q) => { const p = spot(q); return [p.dx / z, p.dy / z]; }), t, { sign: m.text, bust: m.bust, shadow: way === "peek" ? 0 : 1 });
   c.restore();
-  if (now) bubble(c, now, t - t0, dur, X + dx, Y + dy - (FLOOR + 100 + (m.bust ? 40 : 62)) * z, r, VH, m.bubble ?? 1, X < VW / 2 ? 1 : -1, m.y > 0.79);
+  if (now) bubble(c, now, t - t0, dur, X + s.dx, Y + s.dy - (FLOOR + 100 + (m.bust ? 40 : 66)) * z, r, VH, m.bubble ?? 1, X < VW / 2 ? 1 : -1, m.y > 0.79);
 }

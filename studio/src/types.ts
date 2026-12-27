@@ -77,7 +77,7 @@ export type MotionKind = "chip" | "count" | "map" | "profile" | "link" | "pulse"
   | "title" | "stat" | "place" | "route" | "sticker" | "impact" | "cta"
   // the third generation, scenes (render/motion3.ts)
   | "day" | "pour" | "night" | "list" | "tape" | "wall" | "relief" | "loupe" | "fuse" | "nap" | "reboot" | "errors" | "beats" | "player" | "gauge" | "flap" | "range" | "drops" | "finder" | "badge" | "flies" | "cloche"
-  // Claude, the little robot (render/claude.ts), and his full-screen explanations (render/motion4.ts)
+  // Claude, the little chibi (render/claude.ts), and his full-screen explanations (render/motion4.ts)
   | "bot" | "brief" | "tally" | "fiche" | "freeze";
 
 /** A pin (or, tone "water", a name written on the water) on the relief model (motion3.ts). */
@@ -96,7 +96,7 @@ export interface MotionPin {
   /** a water name's angle, rad */
   rot?: number;
 }
-/** What Claude, the little robot, says (render/claude.ts). */
+/** What Claude, the little chibi, says (render/claude.ts). */
 export interface BotLine {
   /** s from his layer's start; end: when the bubble goes (default: the next line, or just before he leaves) */
   t: number;
@@ -218,8 +218,9 @@ export interface Edit {
   sfx?: SfxCue[];
   music?: Track;
   show?: Show;
-  /** the sound effects' and the music's volume, 1 = as Claude mixed them (0..1.5) */
+  /** the volumes of the sound effects, of Claude's voice and of the music, 1 = as Claude mixed them (0..1.5) */
   sfxGain?: number;
+  botGain?: number;
   musicGain?: number;
 }
 

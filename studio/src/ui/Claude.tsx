@@ -1,4 +1,4 @@
-// Claude at home: the same little robot as in the videos, on the app's own screens.
+// Claude at home: the same little chibi as in the videos, on the app's own screens.
 import { useEffect, useRef } from "preact/hooks";
 import { drawBot, poseAt, type Act } from "../render/bot";
 
