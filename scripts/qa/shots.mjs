@@ -384,8 +384,11 @@ const studioDuo = (id) => async (p) => {
   p.on("dialog", (d) => void d.accept());
   await p.evaluate(() => { try { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); } catch (_) {} });
   await p.screenshot({ path: `${OUT}/${id}-home.png` });
-  await p.route(/\/packs\/[^/]+\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: readFileSync(fx("duo.json"), "utf8") }));
-  await p.route(/\/packs\/duo\.m4a/, (r) => r.fulfill({ status: 200, contentType: "audio/mp4", body: readFileSync(fx("duo-music.m4a")) }));
+  // (answered in the page itself: with the app's service worker on, WebKit doesn't show these requests to the robot)
+  await p.evaluate(([json, music]) => {
+    const real = window.fetch, bytes = Uint8Array.from(atob(music), (c) => c.charCodeAt(0));
+    window.fetch = (u, o) => { const s = String(u?.url ?? u); return /\/packs\/duo\.m4a/.test(s) ? Promise.resolve(new Response(bytes, { headers: { "content-type": "audio/mp4", "content-length": String(bytes.length) } })) : /\/packs\/[^/]+\.json/.test(s) ? Promise.resolve(new Response(json, { headers: { "content-type": "application/json" } })) : real(u, o); };
+  }, [readFileSync(fx("duo.json"), "utf8"), readFileSync(fx("duo-music.m4a")).toString("base64")]);
   await p.locator(".cta input[type=file]").setInputFiles(fx("rush-talk.mp4"));
   await p.waitForSelector(".finish .step", { timeout: 120000 });
   await p.waitForSelector(".busy", { state: "detached", timeout: 120000 }).catch(() => {});
