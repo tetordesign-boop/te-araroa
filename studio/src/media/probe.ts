@@ -1,9 +1,8 @@
-// Reading a rush on the phone: its length, size, sound, a few thumbnails, and the measurements the montage brain
-// uses (movement, sharpness, brightness, loudness), all computed here with the phone's own video decoder.
+// Reading the video on the phone: its length, size, a few thumbnails, and how much the picture changes (its cuts), all
+// computed here with the phone's own video decoder.
 
 import type { Analysis, Rush } from "../types";
-import { uid } from "../brain/montage";
-import { VoiceMeter, VSTEP } from "./voice";
+import { uid } from "../brain/edit";
 
 export const STEP = 0.5;
 
@@ -52,19 +51,15 @@ export async function probeRush(file: Blob, name: string, shotAt: number, onProg
     const times: number[] = [];
     for (let t = 0; t < duration - 0.05; t += STEP) times.push(Math.min(duration - 0.05, t + 0.05));
     const motion: number[] = [];
-    const sharp: number[] = [];
-    const bright: number[] = [];
     let prev: Float32Array | null = null;
     let i = 0;
     for await (const wc of sink.canvasesAtTimestamps(times)) {
       i++;
-      onProgress?.(0.8 * (i / times.length));
-      if (!wc) { motion.push(motion.at(-1) ?? 0); sharp.push(sharp.at(-1) ?? 0); bright.push(bright.at(-1) ?? 0.5); continue; }
+      onProgress?.(0.9 * (i / times.length));
+      if (!wc) { motion.push(motion.at(-1) ?? 0); continue; }
       const luma = lumaOf(wc.canvas);
-      bright.push(mean(luma.data));
-      sharp.push(laplacianVar(luma.data, luma.w, luma.h));
-      motion.push(prev ? meanAbsDiff(prev, luma.data) : 0);
-      prev = luma.data;
+      motion.push(prev ? meanAbsDiff(prev, luma) : 0);
+      prev = luma;
     }
     if (motion.length > 1) motion[0] = motion[1];
 
@@ -73,51 +68,13 @@ export async function probeRush(file: Blob, name: string, shotAt: number, onProg
     const thumbTimes = [0.12, 0.32, 0.52, 0.72, 0.9].map((f) => Math.max(0, Math.min(duration - 0.05, f * duration)));
     const thumbs: string[] = [];
     for await (const wc of thumbSink.canvasesAtTimestamps(thumbTimes)) if (wc) thumbs.push(await toJpeg(wc.canvas, 0.72));
-    onProgress?.(0.9);
-
-    // the sound: loudness every STEP seconds
-    const loud: number[] = new Array(times.length).fill(0);
-    let voice: number[] | undefined;
-    if (hasAudio && audio) {
-      try {
-        const asink = new mb.AudioBufferSink(audio);
-        const sums = new Float64Array(times.length);
-        const counts = new Float64Array(times.length);
-        let meter: VoiceMeter | null = null;
-        let mono = new Float32Array(0);
-        for await (const { buffer, timestamp } of asink.buffers(0, duration)) {
-          const sr = buffer.sampleRate;
-          const ch = buffer.getChannelData(0);
-          const ch2 = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : ch;
-          // (where someone speaks: every sample, both channels together)
-          meter ??= new VoiceMeter(sr);
-          if (mono.length < ch.length) mono = new Float32Array(ch.length);
-          for (let k = 0; k < ch.length; k++) mono[k] = 0.5 * (ch[k] + ch2[k]);
-          meter.push(mono.subarray(0, ch.length), timestamp);
-          for (let k = 0; k < ch.length; k += 4) {
-            const slot = Math.floor((timestamp + k / sr) / STEP);
-            if (slot < 0 || slot >= sums.length) continue;
-            const v = 0.5 * (ch[k] + ch2[k]);
-            sums[slot] += v * v;
-            counts[slot]++;
-          }
-        }
-        for (let s = 0; s < loud.length; s++) loud[s] = counts[s] ? Math.sqrt(sums[s] / counts[s]) : 0;
-        voice = meter?.result(duration);
-      } catch {
-        /* a rush whose sound can't be read still has its picture */
-      }
-    }
     onProgress?.(1);
-    const analysis: Analysis = { step: STEP, motion: round(motion), sharp: round(sharp), bright: round(bright), loud: round(loud), ...(voice ? { vstep: VSTEP, voice } : { vstep: VSTEP, voice: [] }) };
+    const analysis: Analysis = { step: STEP, motion: motion.map((v) => Math.round(v * 10000) / 10000) };
     return { id: uid(), name, size: file.size, shotAt, duration, width, height, hasAudio, thumbs, analysis };
   } finally {
     input.dispose();
   }
 }
-
-const round = (a: number[]) => a.map((v) => Math.round(v * 10000) / 10000);
-const mean = (a: Float32Array) => { let s = 0; for (const v of a) s += v; return a.length ? s / a.length : 0; };
 
 let scratch: HTMLCanvasElement | null = null;
 function ctxFor(w: number, h: number) {
@@ -126,28 +83,12 @@ function ctxFor(w: number, h: number) {
   return scratch.getContext("2d", { willReadFrequently: true })!;
 }
 
-function lumaOf(c: HTMLCanvasElement | OffscreenCanvas): { data: Float32Array; w: number; h: number } {
-  const w = c.width, h = c.height;
-  const ctx = ctxFor(w, h);
+function lumaOf(c: HTMLCanvasElement | OffscreenCanvas): Float32Array {
+  const w = c.width, h = c.height, ctx = ctxFor(w, h);
   ctx.drawImage(c as CanvasImageSource, 0, 0);
-  const px = ctx.getImageData(0, 0, w, h).data;
-  const out = new Float32Array(w * h);
+  const px = ctx.getImageData(0, 0, w, h).data, out = new Float32Array(w * h);
   for (let i = 0, j = 0; i < px.length; i += 4, j++) out[j] = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
-  return { data: out, w, h };
-}
-
-function laplacianVar(l: Float32Array, w: number, h: number): number {
-  let s = 0, s2 = 0, n = 0;
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x;
-      const v = 4 * l[i] - l[i - 1] - l[i + 1] - l[i - w] - l[i + w];
-      s += v; s2 += v * v; n++;
-    }
-  }
-  if (!n) return 0;
-  const m = s / n;
-  return Math.min(1, Math.sqrt(Math.max(0, s2 / n - m * m)) * 4);
+  return out;
 }
 
 function meanAbsDiff(a: Float32Array, b: Float32Array): number {
@@ -166,19 +107,4 @@ async function toJpeg(c: HTMLCanvasElement | OffscreenCanvas, q: number): Promis
     r.onerror = () => reject(r.error);
     r.readAsDataURL(blob);
   });
-}
-
-/** A frame of a rush at a given time, for the cover of a project or a contact sheet. */
-export async function frameAt(blob: Blob, t: number, width: number): Promise<HTMLCanvasElement | OffscreenCanvas | null> {
-  const mb = await mediabunny();
-  const input = await openInput(blob);
-  try {
-    const v = await input.getPrimaryVideoTrack();
-    if (!v) return null;
-    const sink = new mb.CanvasSink(v, { width });
-    const wc = await sink.getCanvas(t);
-    return wc?.canvas ?? null;
-  } finally {
-    input.dispose();
-  }
 }

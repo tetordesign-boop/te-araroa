@@ -1,37 +1,19 @@
-// "Envoyer à Claude" / "Importer de Claude": the project (without the videos: only their measurements and a few
-// thumbnails) and the style travel as a small JSON file that Ewan shares in our conversation. What Claude sends
-// back (a reworked montage, a new version of the style) is checked here before it touches anything.
+// "Envoyer à Claude" / "Récupérer": the video itself never leaves the phone. Claude gets its sound and a few small
+// pictures; what he sends back (subtitles, motion design, his own lines, sound effects, music) is checked here before
+// it touches anything.
 
-import type { Edit, MotionKind, MotionLayer, MotionPin, Project, Segment, SfxCue, SfxKind, Style, TextAnim, TextKind, TextLayer, Transition, VoiceClip } from "./types";
-import { finishEdit, finishSize, isFinish } from "./brain/finish";
+import type { BotLine, BotWay, Edit, MotionKind, MotionLayer, MotionPin, Project, SfxCue, SfxKind, Sub, SubWord, TextAnim, TextKind, TextLayer, Track } from "./types";
+import { finishSize, isFinish, piecesOf, SHOW, type Pause } from "./brain/finish";
 import { picturesOf, soundOf, SPEECH_RATE, streamOf } from "./media/extract";
 import { kitId } from "./media/sfx";
 import { ICONS } from "./render/motion2";
 import { KINDS3 } from "./render/motion3";
 import { wav, zip, type ZipEntry } from "./media/zip";
-import { normalizeStyle } from "./style";
-import { uid } from "./brain/montage";
-
-export interface Pack {
-  kind: "rushs-pack" | "rushs-edit" | "rushs-style";
-  app: "Rushs";
-  v: 1;
-  style?: Style;
-  project?: Project;
-  edit?: Edit;
-  note?: string;
-}
-
-export function makePack(project: Project, style: Style): Pack {
-  return { kind: "rushs-pack", app: "Rushs", v: 1, style, project };
-}
+import { uid } from "./brain/edit";
+import { ACTS } from "./render/bot";
+import { KINDS4, PICS } from "./render/motion4";
 
 const safeName = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "projet";
-
-export function packFile(pack: Pack, name: string): File {
-  const safe = safeName(name);
-  return new File([JSON.stringify(pack)], `${safe}.rushs.json`, { type: "application/json" });
-}
 
 /** Share sheet on the phone (to send it in the Claude app), or a download elsewhere. */
 export async function shareFile(file: File, title: string): Promise<"shared" | "downloaded" | "canceled"> {
@@ -56,8 +38,7 @@ export async function shareFile(file: File, title: string): Promise<"shared" | "
 }
 
 /**
- * Finish mode: what Claude needs to write the subtitles, the motion design and the sound effects of a finished
- * video, in one .zip shared into our conversation: the sound (audio.wav, 16 kHz mono), a picture every few seconds
+ * What Claude needs to finish the video, in one .zip shared into our conversation: the sound (audio.wav, 16 kHz mono), a picture every few seconds
  * (frames/), and meta.json (its length, shape, where its cuts are). Never the video itself.
  */
 export async function makeFinishZip(project: Project, onProgress: (label: string, f: number) => void): Promise<File> {
@@ -70,8 +51,8 @@ export async function makeFinishZip(project: Project, onProgress: (label: string
   const frames = pics.map((p, i) => ({ t: p.t, file: `frames/${pad(i + 1)}_${p.t.toFixed(1)}s.jpg`, jpg: p.jpg }));
   const meta = {
     app: "Rushs", kind: "rushs-finish", v: 1,
-    note: "Une vidéo déjà montée : écris ses sous-titres, son motion design et ses effets sonores (un fichier rushs-edit en retour).",
-    project: { id: project.id, name: project.name, day: project.day ?? null },
+    note: "Un montage d'Ewan (coupes et voix off) : à toi les sous-titres FR/EN, le motion, tes répliques, les sons et la musique (un fichier rushs-edit en retour).",
+    project: { id: project.id, name: project.name, day: project.day ?? null, note: project.note ?? null },
     video: { id: r.id, name: r.name, duration: r.duration, width: r.width, height: r.height, out: finishSize(r), hasAudio: r.hasAudio, shotAt: r.shotAt, stream: await streamOf(r) },
     audio: sound ? { file: "audio.wav", rate: SPEECH_RATE, channels: 1 } : null,
     frames: frames.map(({ t, file }) => ({ t, file })),
@@ -86,7 +67,7 @@ export async function makeFinishZip(project: Project, onProgress: (label: string
 }
 
 const KINDS: TextKind[] = ["hook", "caption", "label", "end"];
-const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta", ...KINDS3];
+const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta", ...KINDS3, ...KINDS4];
 const fin = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined);
 /** a line of [lng, lat] (at most 3000 points), or undefined */
 function pathOf(v: unknown): number[][] | undefined {
@@ -108,7 +89,7 @@ function flatOf(v: unknown, n: number, lo: number, hi: number): number[] | undef
 }
 function linesOf(v: unknown): string[] | undefined {
   if (!Array.isArray(v)) return undefined;
-  const out = v.filter((x): x is string => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 120));
+  const out = v.filter((x): x is string => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 160));
   return out.length ? out : undefined;
 }
 function landOf(v: unknown): number[][][] | undefined {
@@ -133,77 +114,49 @@ function numsOf(v: unknown): number[] | undefined {
   return out.length >= 2 ? out : undefined;
 }
 const ANIMS: TextAnim[] = ["none", "pop", "rise", "type", "words", "punch", "build", "slide", "tube", "fade"];
-const TRANS: Transition[] = ["cut", "flash", "punch", "whip"];
 const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
-
-/** A montage read from a file, made safe for this project (unknown rushs dropped, times kept inside the rushs). */
-export function sanitizeEdit(raw: unknown, project: Project): Edit {
-  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const rushes = new Map(project.rushes.map((x) => [x.id, x]));
-  const segs: Segment[] = [];
-  for (const s of Array.isArray(r.segments) ? r.segments : []) {
-    if (!s || typeof s !== "object") continue;
-    const o = s as Record<string, unknown>;
-    const rush = rushes.get(String(o.rushId));
-    if (!rush) continue;
-    const a = num(o.in, 0, rush.duration - 0.1, 0);
-    const b = num(o.out, a + 0.1, rush.duration, Math.min(rush.duration, a + 1.5));
-    segs.push({
-      id: typeof o.id === "string" && o.id ? o.id : uid(),
-      rushId: rush.id,
-      in: a,
-      out: b,
-      zoomFrom: num(o.zoomFrom, 1, 1.6, 1),
-      zoomTo: num(o.zoomTo, 1, 1.6, 1),
-      focusX: num(o.focusX, 0, 1, 0.5),
-      enter: TRANS.includes(o.enter as Transition) ? (o.enter as Transition) : "cut",
-      why: typeof o.why === "string" ? o.why.slice(0, 140) : undefined,
-    });
-  }
-  if (!segs.length) throw new Error("Aucun plan de ce fichier ne correspond aux rushs de ce projet");
-  const length = segs.reduce((s, x) => s + (x.out - x.in), 0);
-  const texts: TextLayer[] = [];
-  for (const t of Array.isArray(r.texts) ? r.texts : []) {
-    if (!t || typeof t !== "object") continue;
-    const o = t as Record<string, unknown>;
-    if (typeof o.text !== "string") continue;
-    const start = num(o.start, 0, length, 0);
-    texts.push({
-      id: typeof o.id === "string" && o.id ? o.id : uid(),
-      kind: KINDS.includes(o.kind as TextKind) ? (o.kind as TextKind) : "caption",
-      text: o.text.slice(0, 200),
-      start,
-      end: num(o.end, start + 0.2, length, Math.min(length, start + 2)),
-      x: num(o.x, 0.05, 0.95, 0.5),
-      y: num(o.y, 0.04, 0.96, 0.7),
-      size: num(o.size, 0.02, 0.2, 0.055),
-      anim: ANIMS.includes(o.anim as TextAnim) ? (o.anim as TextAnim) : "none",
-    });
-  }
-  // the derushed words, if the file has them: kept only if they add up to the picture's length
-  const voice: VoiceClip[] = [];
-  for (const v of Array.isArray(r.voice) ? r.voice : []) {
-    if (!v || typeof v !== "object") continue;
-    const o = v as Record<string, unknown>;
-    const rush = rushes.get(String(o.rushId));
-    if (!rush) continue;
-    const a = num(o.in, 0, rush.duration - 0.1, 0);
-    voice.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), rushId: rush.id, in: a, out: num(o.out, a + 0.1, rush.duration, Math.min(rush.duration, a + 1)) });
-  }
-  const said = voice.reduce((s, x) => s + (x.out - x.in), 0);
-  const withVoice = voice.length && Math.abs(said - length) < 0.05 ? { voice } : {};
-  return { segments: segs, ...withVoice, texts, clipVolume: num(r.clipVolume, 0, 1, project.edit.clipVolume), musicVolume: num(r.musicVolume, 0, 1, project.edit.musicVolume) };
-}
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.slice(0, max) : undefined);
 
-/** What Claude sent for a finished video: its subtitles and titles, its motion design and its sound effects, made
- * safe (times inside the video, known kinds, sizes kept sensible); the video itself stays whole. */
+const times = (v: unknown, length: number): number => num(v, 0, length, 0);
+const list = (v: unknown, n: number): Record<string, unknown>[] => (Array.isArray(v) ? v : []).slice(0, n).filter((x): x is Record<string, unknown> => !!x && typeof x === "object");
+const WAYS: BotWay[] = ["left", "right", "bottom", "fall", "pop", "peek"];
+const wayOf = (v: unknown) => (WAYS.includes(v as BotWay) ? (v as BotWay) : undefined);
+
+/** Claude's lines and acts, in one of his appearances (times from its start) */
+function sayOf(v: unknown): BotLine[] | undefined {
+  const out = list(v, 24).filter((o) => str(o.fr, 220)).map((o) => ({ t: num(o.t, 0, 600, 0), end: fin(o.end, 0, 600), fr: str(o.fr, 220)!, en: str(o.en, 220), hot: str(o.hot, 80), speed: fin(o.speed, 0.4, 3), w: fin(o.w, 200, 980) }));
+  return out.length ? out : undefined;
+}
+function actsOf(v: unknown): { t: number; act: string; dir?: number }[] | undefined {
+  const out = list(v, 60).filter((o) => (ACTS as readonly string[]).includes(String(o.act))).map((o) => ({ t: num(o.t, 0, 600, 0), act: String(o.act), dir: o.dir === -1 ? -1 : undefined })).sort((x, y) => x.t - y.t);
+  return out.length ? out : undefined;
+}
+function subsOf(v: unknown, length: number): Sub[] {
+  const out: Sub[] = [];
+  for (const o of list(v, 800)) {
+    const start = times(o.start, length - 0.05), end = num(o.end, start + 0.1, length, Math.min(length, start + 2));
+    const words: SubWord[] = list(o.words, 40).filter((w) => str(w.s, 60)).map((w) => ({ s: str(w.s, 60)!, t: num(w.t, start - 0.2, end, start), e: fin(w.e, 0, length), k: w.k === "hot" || w.k === "big" || w.k === "boom" ? w.k : undefined }));
+    if (words.length) out.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), start, end, words, en: str(o.en, 240), y: fin(o.y, 0.05, 0.95) });
+  }
+  return out;
+}
+/** the music's file, next to the pack: a plain name, nothing else */
+function trackOf(v: unknown): Track | undefined {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return typeof o.file === "string" && /^[\w-]+\.(m4a|mp3)$/.test(o.file) ? { file: o.file, title: str(o.title, 120) ?? "Musique" } : undefined;
+}
+
+/** What Claude sent for this video, made safe: times inside it, known kinds, sizes kept sensible. The video stays
+ * whole; his pauses only make its picture wait. */
 export function sanitizeFinish(raw: unknown, project: Project): Edit {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const rush = project.rushes[0];
   if (!rush) throw new Error("Pas de vidéo dans ce projet");
-  const length = rush.duration;
+  const pauses: Pause[] = list(r.pauses, 20).filter((o) => fin(o.at, 0, rush.duration) !== undefined && fin(o.len, 0.2, 40) !== undefined).map((o) => ({ at: num(o.at, 0, rush.duration, 0), len: num(o.len, 0.2, 40, 1) }));
+  const segments = piecesOf(rush, pauses);
+  const length = segments.reduce((t, x) => t + (x.hold ?? x.out - x.in), 0);
+  const subs = subsOf(r.subs, length), music = trackOf(r.music);
   const texts: TextLayer[] = [];
   for (const t of (Array.isArray(r.texts) ? r.texts : []).slice(0, 600)) {
     if (!t || typeof t !== "object") continue;
@@ -243,7 +196,7 @@ export function sanitizeFinish(raw: unknown, project: Project): Edit {
       to: typeof o.to === "number" && Number.isFinite(o.to) ? Math.max(-1e7, Math.min(1e7, o.to)) : undefined,
       full: o.full === true ? true : undefined,
       tone: o.tone === "glacier" ? "glacier" : o.tone === "marker" ? "marker" : undefined,
-      icon: typeof o.icon === "string" && (ICONS as readonly string[]).includes(o.icon) ? o.icon : undefined,
+      icon: typeof o.icon === "string" && [...ICONS, ...PICS].includes(o.icon) ? o.icon : undefined,
       path: pathOf(o.path),
       elev: numsOf(o.elev),
       km: fin(o.km, 0, 5000),
@@ -254,19 +207,36 @@ export function sanitizeFinish(raw: unknown, project: Project): Edit {
       data: flatOf(o.data, 6000, -1000, 100000),
       land: landOf(o.land),
       pins: pinsOf(o.pins),
+      beats: actsOf(o.beats),
+      lines: sayOf(o.lines),
+      enter: wayOf(o.enter),
+      leave: wayOf(o.leave),
+      edge: fin(o.edge, 0, 1),
+      bust: o.bust === true ? true : undefined,
+      tilt: fin(o.tilt, -3.2, 3.2),
+      bubble: fin(o.bubble, 0.5, 2),
     });
   }
   const sfx: SfxCue[] = [];
-  for (const c of (Array.isArray(r.sfx) ? r.sfx : []).slice(0, 500)) {
+  for (const c of (Array.isArray(r.sfx) ? r.sfx : []).slice(0, 2500)) {
     if (!c || typeof c !== "object") continue;
     const o = c as Record<string, unknown>;
     const kind: SfxKind | null = typeof o.kind === "string" ? kitId(o.kind) : null;
     if (!kind) continue;
-    sfx.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), kind, t: num(o.t, 0, length, 0), gain: num(o.gain, 0, 1, 0.5) });
+    sfx.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), kind, t: num(o.t, 0, length, 0), gain: num(o.gain, 0, 1, 0.5), rate: fin(o.rate, 0.4, 2.5) });
   }
-  if (!texts.length && !motion.length && !sfx.length) throw new Error("Ce fichier n'a ni sous-titres, ni motion, ni sons pour cette vidéo");
-  const base = finishEdit(rush);
-  return { ...base, texts, motion, sfx, show: project.edit.show ?? base.show };
+  if (!texts.length && !subs.length && !motion.length && !sfx.length && !music) throw new Error("Ce fichier n'a rien pour cette vidéo");
+  return { segments, texts, subs, motion, sfx, music, show: { ...SHOW, ...project.edit.show } };
+}
+
+/** The music's file, downloaded from next to the pack. */
+export async function fetchMusic(t: Track, onProgress?: (f: number) => void): Promise<Blob> {
+  const r = await fetch(new URL(`packs/${encodeURIComponent(t.file)}`, new URL(import.meta.env.BASE_URL, location.href)), { cache: "no-store" });
+  // (a page instead of the file, from a hotel's or a hut's network: not the music)
+  if (!r.ok || !r.body || /html/i.test(r.headers.get("content-type") ?? "")) throw new Error(String(r.status));
+  const total = Number(r.headers.get("content-length")) || 0, parts: BlobPart[] = [], reader = r.body.getReader(); let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value as BlobPart); got += value.length; if (total) onProgress?.(Math.min(1, got / total)); }
+  return new Blob(parts, { type: /mp3$/.test(t.file) ? "audio/mpeg" : "audio/mp4" });
 }
 
 /** Claude's file for this project, put on the site (studio/packs/<project id>.json) for one tap and no file to save.
@@ -288,7 +258,7 @@ export async function fetchFinish(project: Project): Promise<string | null> {
   return text;
 }
 
-export type Imported = { type: "style"; style: Style; note: string } | { type: "edit"; edit: Edit; note: string; unknown?: number };
+export interface Imported { edit: Edit; note: string; /** pieces or sounds this version of Rushs doesn't know */ unknown: number }
 
 export function readImport(text: string, project: Project | null): Imported {
   let data: unknown;
@@ -300,20 +270,12 @@ export function readImport(text: string, project: Project | null): Imported {
   } catch {
     throw new Error("Ce n'est pas un fichier de Rushs (JSON illisible)");
   }
-  const d = data as Partial<Pack> & Record<string, unknown>;
-  const note = typeof d.note === "string" ? d.note : "";
-  if (d.kind === "rushs-style" || (!d.edit && !d.project && d.style)) {
-    return { type: "style", style: normalizeStyle(d.style ?? d), note: note || "Version proposée par Claude" };
-  }
-  const edit = d.edit ?? (d.project as Project | undefined)?.edit;
-  if (edit) {
-    if (!project) throw new Error("Ouvre d'abord le projet auquel ce montage appartient");
-    // pieces or sounds this version doesn't know: a newer Rushs made for them is online
-    const raw = edit as unknown as { motion?: unknown; sfx?: unknown };
-    const unknownMotion = Array.isArray(raw.motion) ? raw.motion.filter((m) => m && typeof m === "object" && !MOTIONS.includes((m as { kind?: MotionKind }).kind as MotionKind)).length : 0;
-    const unknownSfx = Array.isArray(raw.sfx) ? raw.sfx.filter((c) => c && typeof c === "object" && !(typeof (c as { kind?: unknown }).kind === "string" && kitId((c as { kind: string }).kind))).length : 0;
-    return { type: "edit", edit: isFinish(project) ? sanitizeFinish(edit, project) : sanitizeEdit(edit, project), note, unknown: unknownMotion + unknownSfx };
-  }
-  if (d.font || d.colors || d.caption) return { type: "style", style: normalizeStyle(d), note: note || "Version proposée par Claude" };
-  throw new Error("Rien à importer dans ce fichier");
+  const d = data as { edit?: unknown; note?: unknown };
+  if (!d.edit || typeof d.edit !== "object") throw new Error("Rien à importer dans ce fichier");
+  if (!project) throw new Error("Ouvre d'abord la vidéo à laquelle ce fichier appartient");
+  const raw = d.edit as Record<string, unknown>;
+  const unknown = list(raw.motion, 1e4).filter((m) => !MOTIONS.includes(m.kind as MotionKind)).length
+    + list(raw.motion, 1e4).flatMap((m) => list(m.beats, 1e4)).filter((x) => !(ACTS as readonly string[]).includes(String(x.act))).length
+    + list(raw.sfx, 1e4).filter((c) => !(typeof c.kind === "string" && kitId(c.kind))).length;
+  return { edit: sanitizeFinish(raw, project), note: typeof d.note === "string" ? d.note : "", unknown };
 }

@@ -4,13 +4,16 @@
 // Claude places (types.ts, MotionLayer) and that draw the same in the preview and in the export.
 // Everything is sized on the frame's short side (u = 1 for 1080), so a vertical or a horizontal video both work.
 
-import type { MotionLayer, Style, TextLayer } from "../types";
+import type { MotionLayer, TextLayer } from "../types";
 import { drawEcran } from "./ecran";
+import { STYLE } from "../style";
+import { island, type Geo } from "./island";
 import { drawMotion2 } from "./motion2";
 import { drawMotion3 } from "./motion3";
+import { drawClaude } from "./claude";
+import { covers4, drawMotion4 } from "./motion4";
 
 type Ctx = CanvasRenderingContext2D;
-interface Geo { lines: { k: number; c: number[][][] }[]; coast: number[][][]; trail: number[][][]; profile: number[]; pmax: number }
 
 const C = { night: "#030607", glacier: "#22EFC8", marker: "#FF5A0A", green: "#5BFF8A", blue: "#2AA8FF", ice: "#9FF3FF", text: "#F4FBF9" };
 const TOTAL_KM = 1334.2;
@@ -25,16 +28,6 @@ const backOut = (x: number) => { const t = clamp(x); const c = 1.7; return 1 + (
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** 30000 → "30 000" (a thin space, as the site writes numbers) */
 export const nb = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
-
-// ------------------------------------------------------------------ the island's lines (loaded once, when needed)
-let geo: Geo | null = null;
-let loading: Promise<void> | null = null;
-/** The island, the trail and its profile: a small file, loaded before the first frame that needs it. */
-export function loadMotionAssets(): Promise<void> {
-  if (geo) return Promise.resolve();
-  loading ??= import("./island.json").then((m) => { geo = (m.default ?? m) as unknown as Geo; });
-  return loading;
-}
 
 // ------------------------------------------------------------------ helpers
 const K = Math.cos((43.5 * Math.PI) / 180);
@@ -209,9 +202,9 @@ function windowOf(local: number, len: number, inLen = 0.3, outLen = 0.24) {
   return Math.min(1, local / inLen, (len - local) / outLen);
 }
 /** A title in the logo's look (drawEcran), its size given in px of a 1080-wide frame. */
-function title(ctx: Ctx, W: number, H: number, style: Style, id: string, kind: TextLayer["kind"], text: string, x: number, y: number, px: number, local: number, len: number, anim: TextLayer["anim"]) {
+function title(ctx: Ctx, W: number, H: number, id: string, kind: TextLayer["kind"], text: string, x: number, y: number, px: number, local: number, len: number, anim: TextLayer["anim"]) {
   if (local < 0 || local >= len) return;
-  drawEcran(ctx, W, H, { id, kind, text, start: 0, end: len, x, y, size: px / W, anim }, local, len, style);
+  drawEcran(ctx, W, H, { id, kind, text, start: 0, end: len, x, y, size: px / W, anim }, local, len, STYLE);
 }
 
 // ------------------------------------------------------------------ the layers
@@ -250,7 +243,7 @@ function chip(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local: 
 }
 
 /** a number counting up as it's said: ~20 steps (each a title drawn once) */
-function count(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local: number, len: number, style: Style) {
+function count(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local: number, len: number) {
   const a = m.from ?? 0, b = m.to ?? 0;
   const span = Math.abs(b - a);
   const step = span > 0 ? Math.max(1, Math.pow(10, Math.floor(Math.log10(span / 20)))) : 1;
@@ -258,11 +251,11 @@ function count(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local:
   const n = a + (b - a) * easeOut(local / run);
   const shown = local >= run ? b : Math.round(n / step) * step;
   const text = `${nb(shown)}${m.text ? ` ${m.text}` : ""}`;
-  title(ctx, W, H, style, `${m.id}-${shown}`, "hook", text, m.x, m.y, 108 * u * m.size, local, len, "none");
+  title(ctx, W, H, `${m.id}-${shown}`, "hook", text, m.x, m.y, 108 * u * m.size, local, len, "none");
 }
 
-function map(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local: number, len: number, style: Style) {
-  const g = geo;
+function map(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local: number, len: number) {
+  const g = island();
   if (!g) return;
   const from = clamp(m.from ?? 0, 0, TOTAL_KM), to = clamp(m.to ?? TOTAL_KM, 0, TOTAL_KM);
   const draw = () => {
@@ -308,7 +301,7 @@ function map(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local: n
     if (m.text) {
       // full screen, the title goes above the island: the bottom is the subtitles' (French and English)
       const ty = m.full ? Math.max(H * 0.1, box.y - 100 * u) : box.y + box.h + 70 * u * m.size;
-      if (m.full) title(ctx, W, H, style, `${m.id}-t`, "hook", m.text, m.x, ty / H, 84 * u, local - 0.5, len - 0.5, "tube");
+      if (m.full) title(ctx, W, H, `${m.id}-t`, "hook", m.text, m.x, ty / H, 84 * u, local - 0.5, len - 0.5, "tube");
       else screenText(ctx, m.text.toUpperCase(), m.x * W, ty, 22 * u * m.size, C.text, "center", 0.2, fade, false);
     }
     if (m.full) scanlines(ctx, W, H);
@@ -317,8 +310,8 @@ function map(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local: n
   else draw();
 }
 
-function profile(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local: number, len: number, style: Style) {
-  const g = geo;
+function profile(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local: number, len: number) {
+  const g = island();
   if (!g) return;
   const to = clamp(m.to ?? TOTAL_KM, 0, TOTAL_KM);
   const draw = () => {
@@ -355,7 +348,7 @@ function profile(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, loca
     glowDot(ctx, end.x, end.y, 8 * u * m.size, C.marker, fade);
     screenText(ctx, "SHIP COVE", x0, base + 40 * u * m.size, 20 * u * m.size, C.ice, "left", 0.2, fade);
     screenText(ctx, "BLUFF", x1, base + 40 * u * m.size, 20 * u * m.size, C.ice, "right", 0.2, fade);
-    if (m.text) title(ctx, W, H, style, `${m.id}-t`, "hook", m.text, m.x, (base - ph - 90 * u) / H, 92 * u * m.size, local - 0.2, len - 0.2, "tube");
+    if (m.text) title(ctx, W, H, `${m.id}-t`, "hook", m.text, m.x, (base - ph - 90 * u) / H, 92 * u * m.size, local - 0.2, len - 0.2, "tube");
     if (m.full) scanlines(ctx, W, H);
   };
   if (m.full) tube(ctx, W, H, u, windowOf(local, len), draw);
@@ -397,8 +390,8 @@ function pulse(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local:
 }
 
 const OFF = 0.62;
-function card(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local: number, len: number, style: Style) {
-  const g = geo;
+function card(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local: number, len: number) {
+  const g = island();
   const scene = () => {
     nightBg(ctx, W, H);
     ctx.save();
@@ -420,7 +413,7 @@ function card(ctx: Ctx, W: number, H: number, u: number, m: MotionLayer, local: 
       }
     }
     const tx = portrait ? 0.5 : 0.66, ty = portrait ? 0.66 : 0.46;
-    title(ctx, W, H, style, `${m.id}-end`, "end", m.text || "Te Araroa / avec moi", tx, ty, (portrait ? 113 : 96) * u, local - 0.35, len + 1, "tube");
+    title(ctx, W, H, `${m.id}-end`, "end", m.text || "Te Araroa / avec moi", tx, ty, (portrait ? 113 : 96) * u, local - 0.35, len + 1, "tube");
     if (m.sub) screenText(ctx, m.sub.toUpperCase(), tx * W, portrait ? H * 0.8 : H * 0.66, 21 * u, C.ice, "center", 0.12, clamp((local - 1.2) / 0.4));
     ctx.restore();
     scanlines(ctx, W, H);
@@ -468,23 +461,25 @@ function flash(ctx: Ctx, W: number, H: number, u: number, local: number, len: nu
 }
 
 /** All the motion layers visible at time t (the full-frame ones first, the small ones over them). */
-export function drawMotion(ctx: Ctx, W: number, H: number, layers: MotionLayer[], t: number, style: Style) {
+export function drawMotion(ctx: Ctx, W: number, H: number, layers: MotionLayer[], t: number) {
   const u = Math.min(W, H) / 1080;
   const on = layers.filter((m) => t >= m.start && t < m.end);
-  on.sort((a, b) => Number(!!b.full || b.kind === "card") - Number(!!a.full || a.kind === "card"));
+  const under = (m: MotionLayer) => Number(!!m.full || m.kind === "card" || m.kind === "freeze" || covers4(m));
+  on.sort((a, b) => under(b) - under(a));
   for (const m of on) {
     const local = t - m.start, len = m.end - m.start;
     ctx.save();
     switch (m.kind) {
       case "chip": chip(ctx, W, H, u, m, local, len); break;
-      case "count": count(ctx, W, H, u, m, local, len, style); break;
-      case "map": map(ctx, W, H, u, m, local, len, style); break;
-      case "profile": profile(ctx, W, H, u, m, local, len, style); break;
+      case "count": count(ctx, W, H, u, m, local, len); break;
+      case "map": map(ctx, W, H, u, m, local, len); break;
+      case "profile": profile(ctx, W, H, u, m, local, len); break;
       case "link": link(ctx, W, H, u, m, local, len); break;
       case "pulse": pulse(ctx, W, H, u, m, local, len); break;
-      case "card": card(ctx, W, H, u, m, local, len, style); break;
+      case "card": card(ctx, W, H, u, m, local, len); break;
       case "tube": flash(ctx, W, H, u, local, len); break;
-      default: if (!drawMotion2(ctx, W, H, u, m, local, len)) drawMotion3(ctx, H, u, m, local, len);
+      case "bot": drawClaude(ctx, H, u, m, local, len); break;
+      default: if (!drawMotion2(ctx, W, H, u, m, local, len) && !drawMotion3(ctx, H, u, m, local, len)) drawMotion4(ctx, H, u, m, local, len);
     }
     ctx.restore();
   }
@@ -492,5 +487,5 @@ export function drawMotion(ctx: Ctx, W: number, H: number, layers: MotionLayer[]
 
 /** whether a full-frame layer covers the picture at t (the video under it needn't be drawn) */
 export function coversAt(layers: MotionLayer[], t: number): boolean {
-  return layers.some((m) => t >= m.start + 0.3 && t < m.end - 0.25 && (m.kind === "card" || (m.full && (m.kind === "map" || m.kind === "profile"))));
+  return layers.some((m) => t >= m.start + 0.3 && t < m.end - 0.25 && (m.kind === "card" || (m.full && (m.kind === "map" || m.kind === "profile")) || covers4(m)));
 }

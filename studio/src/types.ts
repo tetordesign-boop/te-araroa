@@ -1,86 +1,41 @@
-// The whole app works on plain JSON-able objects: a project is saved as is in the phone's database,
-// exported as is for Claude ("Envoyer à Claude") and read back the same way ("Importer").
+// The whole app works on plain JSON-able objects: a project is saved as is in the phone's database, and what Claude
+// sends back is read into the same shapes.
 
-/** What the app measured in a rush, sampled every `step` seconds. All values are 0..1. */
+/** What the app measured in the video, sampled every `step` seconds. */
 export interface Analysis {
   step: number;
-  /** how much the picture changes from one sample to the next */
+  /** how much the picture changes from one sample to the next, 0..1 (the cuts stand out) */
   motion: number[];
-  /** how sharp the picture is (edges) */
-  sharp: number[];
-  /** mean brightness */
-  bright: number[];
-  /** loudness of the sound (RMS), one value per step */
-  loud: number[];
-  /** how much it sounds like someone speaking, one value per vstep (0.1 s); missing on rushs measured before */
-  vstep?: number;
-  voice?: number[];
 }
 
+/** The video Ewan cut in CapCut, copied on the phone. */
 export interface Rush {
   id: string;
   name: string;
   /** key of the file in the phone's database */
   fileKey: string;
   size: number;
-  /** last-modified time of the file (iPhone: when it was shot), ms */
+  /** last-modified time of the file, ms */
   shotAt: number;
   duration: number;
   /** display size, rotation already applied */
   width: number;
   height: number;
   hasAudio: boolean;
-  /** small JPEG data URLs, evenly spread over the rush */
+  /** small JPEG data URLs, evenly spread */
   thumbs: string[];
   analysis?: Analysis;
-  /** Ewan's own say on what the rush is for (else the brain decides from the speech it finds) */
-  roleSet?: RushRole;
 }
 
-/** parole: someone speaks, the sound carries the story; broll: pictures to put over it */
-export type RushRole = "parole" | "broll";
-
-/** A piece of what is said, on the montage's sound track (Edit.voice), one after the other. */
-export interface VoiceClip {
-  id: string;
-  rushId: string;
-  /** in / out points in the rush, s */
-  in: number;
-  out: number;
-}
-
-export interface Music {
-  id: string;
-  name: string;
-  fileKey: string;
-  duration: number;
-  /** beats per minute found in the file (or tapped) */
-  bpm: number;
-  /** time of the first beat, s */
-  phase: number;
-  /** where in the song the video starts, s */
-  start: number;
-  /** loudness of the song every 0.5 s (to find the strongest part) */
-  energy: number[];
-}
-
-export type Transition = "cut" | "flash" | "punch" | "whip";
-
+/** A piece of the timeline: a stretch of the video, or a pause on one of its pictures. */
 export interface Segment {
   id: string;
   rushId: string;
-  /** in / out points in the rush, s */
+  /** in / out points in the video, s */
   in: number;
   out: number;
-  /** slow start → end zoom, 1 = none (1.08 = 8 % closer) */
-  zoomFrom: number;
-  zoomTo: number;
-  /** horizontal centre of the 9:16 crop in the rush picture, 0..1 */
-  focusX: number;
-  /** how this segment arrives */
-  enter: Transition;
-  /** the brain's reason, shown to Ewan ("hook: le moment le plus fort") */
-  why?: string;
+  /** a pause: the picture at `in` stays this long, s (the video's own sound waits) */
+  hold?: number;
 }
 
 export type TextKind = "hook" | "caption" | "label" | "end";
@@ -121,7 +76,9 @@ export type MotionKind = "chip" | "count" | "map" | "profile" | "link" | "pulse"
   // the second generation (render/motion2.ts)
   | "title" | "stat" | "place" | "route" | "sticker" | "impact" | "cta"
   // the third generation, scenes (render/motion3.ts)
-  | "day" | "pour" | "night" | "list" | "tape" | "wall" | "relief" | "loupe" | "fuse" | "nap" | "reboot" | "errors" | "beats" | "player" | "gauge" | "flap" | "range" | "drops" | "finder" | "badge" | "flies" | "cloche";
+  | "day" | "pour" | "night" | "list" | "tape" | "wall" | "relief" | "loupe" | "fuse" | "nap" | "reboot" | "errors" | "beats" | "player" | "gauge" | "flap" | "range" | "drops" | "finder" | "badge" | "flies" | "cloche"
+  // Claude, the little robot (render/claude.ts), and his full-screen explanations (render/motion4.ts)
+  | "bot" | "brief" | "tally" | "fiche" | "freeze";
 
 /** A pin (or, tone "water", a name written on the water) on the relief model (motion3.ts). */
 export interface MotionPin {
@@ -139,6 +96,21 @@ export interface MotionPin {
   /** a water name's angle, rad */
   rot?: number;
 }
+/** What Claude, the little robot, says (render/claude.ts). */
+export interface BotLine {
+  /** s from his layer's start; end: when the bubble goes (default: the next line, or just before he leaves) */
+  t: number;
+  end?: number;
+  fr: string;
+  en?: string;
+  /** words set in orange, separated by spaces */
+  hot?: string;
+  /** 1 = his usual pace */
+  speed?: number;
+  /** the bubble's widest line, units of 1080 */
+  w?: number;
+}
+export type BotWay = "left" | "right" | "bottom" | "fall" | "pop" | "peek";
 export interface MotionLayer {
   id: string;
   kind: MotionKind;
@@ -178,6 +150,16 @@ export interface MotionLayer {
   land?: number[][][];
   /** relief: its pins and the names on the water */
   pins?: MotionPin[];
+  /** bot: what he does and says, how he comes and goes; x, y are his boots */
+  beats?: { t: number; act: string; dir?: number }[];
+  lines?: BotLine[];
+  enter?: BotWay;
+  leave?: BotWay;
+  /** bot: peeking, the edge he comes up from (0..1 of the height); no boots; his tilt; his bubble's size */
+  edge?: number;
+  bust?: boolean;
+  tilt?: number;
+  bubble?: number;
 }
 
 /** The subtitles' language: French, English, or both (the English under the French, smaller). */
@@ -192,129 +174,74 @@ export interface SfxCue {
   t: number;
   /** 0..1 */
   gain: number;
+  /** playback speed, 1 = as recorded (Claude's little voice goes up and down) */
+  rate?: number;
 }
+
+/** A word of a subtitle: what is written, when it is said (s on the timeline), and how it is set. */
+export interface SubWord {
+  s: string;
+  t: number;
+  /** when it ends (default: the next word) */
+  e?: number;
+  /** hot: in the trail's orange; big: larger; boom: larger, and it shakes (a swear word, a shout) */
+  k?: "hot" | "big" | "boom";
+}
+/** A subtitle: the French word by word, the English under it (render/subs.ts). */
+export interface Sub {
+  id: string;
+  start: number;
+  end: number;
+  words: SubWord[];
+  en?: string;
+  /** centre of the block, 0..1 of the height */
+  y?: number;
+}
+
+/** The music Claude chose, already cut to the video and set under the voice: one file, played from 0. */
+export interface Track {
+  title: string;
+  /** its file, next to the pack (packs/<file>) */
+  file: string;
+  /** its copy on the phone, once downloaded */
+  key?: string;
+}
+
+export interface Show { captions: boolean; motion: boolean; sfx: boolean; music?: boolean; lang?: SubLang }
 
 export interface Edit {
   segments: Segment[];
-  /**
-   * The words (derushed speech), back to back: when there are any, they are the sound of the montage and the
-   * segments are only its picture (the speaker, or B-roll over the words). Their lengths add up to the segments'.
-   */
-  voice?: VoiceClip[];
+  /** titles and plain subtitles of the first videos (render/ecran.ts) */
   texts: TextLayer[];
-  /** 0..1 */
-  clipVolume: number;
-  musicVolume: number;
-  /** finish mode: the motion design and the sound effects Claude sent back, and which of the three are shown */
+  subs?: Sub[];
   motion?: MotionLayer[];
   sfx?: SfxCue[];
-  show?: { captions: boolean; motion: boolean; sfx: boolean; lang?: SubLang };
-  /** finish mode: the sound effects' volume, 1 = as Claude mixed them (0..1.5) */
+  music?: Track;
+  show?: Show;
+  /** the sound effects' and the music's volume, 1 = as Claude mixed them (0..1.5) */
   sfxGain?: number;
+  musicGain?: number;
 }
-
-export type Pace = "calme" | "normal" | "nerveux";
 
 export interface Project {
   id: string;
   name: string;
   createdAt: number;
   updatedAt: number;
-  /** wished length of the short, s */
-  target: number;
-  pace: Pace;
+  /** the video (one; a list for the projects saved before) */
   rushes: Rush[];
-  music?: Music;
   edit: Edit;
-  /** style version the montage was last built with */
-  styleVersion: number;
-  /** day of the trek shown in the corner label, if any */
+  /** day of the trek it tells */
   day?: number;
-  /** phrases Ewan took out of the derush, as "rushId@in" (see brain/derush.ts) */
-  dropped?: string[];
-  /**
-   * finish: a video Ewan already edited (in CapCut): it stays exactly as it is, whole, with its own sound, its own
-   * colours and its own shape; only subtitles, motion design and sound effects go on it.
-   */
+  /** a word for Claude: what he should know, joke about, or explain */
+  note?: string;
+  /** "finish" for every project since December 2026; the older ones (automatic montages) have none and can't be opened */
   mode?: "finish";
 }
 
-/** "Ma patte": the look shared by every video, improved over time. */
+/** The look of the titles and plain subtitles (render/ecran.ts): the site's. */
 export interface Style {
-  version: number;
-  /**
-   * How texts are set. mix: several faces in one phrase, like the shorts Ewan likes — small Poppins for the little
-   * words, big heavy Poppins for words in CAPITALS, *a serif italic* in the accent colour with a glow, **a narrow
-   * highlight**, ~handwriting~, _underlined_ words, "/" for a new line. classic: one face (Archivo), as in v1.
-   */
-  text: {
-    /** ecran: the site's look (v3), titles like its logo and one plain cinematic subtitle; see render/ecran.ts */
-    mode: "ecran" | "mix" | "classic";
-    align: "left" | "center";
-    /** strength of the glow around coloured words, 0..1 */
-    glow: number;
-    /** big words fade from the text colour to a warm copper */
-    gradient: boolean;
-  };
-  /** what changed in this version (shown in the history) */
-  note: string;
-  updatedAt: number;
-  font: {
-    /** Archivo width axis for big titles (62 = very narrow, 125 = wide) */
-    titleWidth: number;
-    titleWeight: number;
-    textWidth: number;
-    textWeight: number;
-    uppercaseTitles: boolean;
-  };
-  colors: {
-    text: string;
-    /** highlighted word, accents */
-    accent: string;
-    /** caption background */
-    box: string;
-    /** **narrow highlight** words */
-    highlight: string;
-    stroke: string;
-  };
-  caption: {
-    /** none: text with an outline; pill: rounded background; block: tight background per line */
-    box: "none" | "pill" | "block";
-    y: number;
-    size: number;
-    anim: TextAnim;
-    maxChars: number;
-  };
-  hook: {
-    y: number;
-    size: number;
-    anim: TextAnim;
-    /** how long the hook stays on screen, s */
-    hold: number;
-  };
-  label: {
-    /** "Jour {jour} · Te Araroa" ({jour} replaced by the project's day) */
-    template: string;
-    show: boolean;
-  };
-  pacing: {
-    hookLen: number;
-    minCut: number;
-    maxCut: number;
-    /** cut every n beats when there is music */
-    beatsPerCut: number;
-  };
-  motion: {
-    /** max slow zoom per segment (0.08 = 8 %) */
-    zoom: number;
-    transition: Transition;
-    /** a short white flash on the first beat after the hook */
-    flashOnDrop: boolean;
-  };
-  grade: {
-    contrast: number;
-    saturation: number;
-    /** -1 cold .. +1 warm */
-    warmth: number;
-  };
+  text: { align: "left" | "center" };
+  font: { titleWidth: number; titleWeight: number; textWidth: number; textWeight: number; uppercaseTitles: boolean };
+  colors: { text: string; accent: string; highlight: string };
 }

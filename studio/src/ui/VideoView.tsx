@@ -1,0 +1,223 @@
+// One video: the cut Ewan made in CapCut, kept exactly as it is. Three steps on one screen: send Claude its sound and a
+// few pictures, get back everything he made (subtitles, motion, himself, sounds, music), export. Each layer can be
+// switched off, the music and the effects have their volume.
+
+import { useEffect, useRef, useState } from "preact/hooks";
+import { editLength, uid, videosOnly } from "../brain/edit";
+import { hasEnglish, SHOW } from "../brain/finish";
+import { fetchFinish, fetchMusic, makeFinishZip, readImport, shareFile } from "../claude";
+import { deleteFile, errText, saveFile } from "../db";
+import { Player } from "../render/player";
+import { busy, go, removeProject, say, setEdit, setVideo, update } from "../store";
+import type { Project, Show, SubLang, Track } from "../types";
+import { checkUpdate, updateReady } from "../update";
+import { fmt, Icon, Seg } from "./bits";
+import { ExportSheet } from "./ExportSheet";
+
+export function VideoView({ project }: { project: Project }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const playerRef = useRef<Player | null>(null);
+  const [t, setT] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [shape, setShape] = useState({ w: 9, h: 16 });
+  const video = project.rushes[0], e = project.edit, show = e.show ?? SHOW;
+  const length = editLength(e);
+  const n = {
+    captions: (e.subs?.length ?? 0) + e.texts.filter((x) => x.kind === "caption").length,
+    motion: (e.motion?.length ?? 0) + e.texts.filter((x) => x.kind !== "caption").length,
+    said: e.motion?.reduce((s, m) => s + (m.lines?.length ?? 0), 0) ?? 0,
+    sfx: e.sfx?.length ?? 0,
+  };
+  const got = n.captions + n.motion + n.sfx > 0 || !!e.music;
+
+  useEffect(() => {
+    const p = new Player(canvasRef.current!);
+    p.onTime = setT;
+    p.onPlaying = setPlaying;
+    playerRef.current = p;
+    return () => { p.destroy(); playerRef.current = null; };
+  }, []);
+  useEffect(() => {
+    const p = playerRef.current;
+    if (p) void p.setProject(project).then(() => setShape({ w: p.W, h: p.H }));
+  }, [project]);
+  const player = () => playerRef.current!;
+
+  const pick = async (files: FileList | null) => {
+    const f = videosOnly([...(files ?? [])])[0];
+    if (!f) return;
+    if (got && !confirm("Remplacer la vidéo ? Ce que Claude a fait était calé sur l'ancienne : il faudra la lui renvoyer.")) return;
+    player().pause();
+    await setVideo(project.id, f);
+  };
+
+  const send = async () => {
+    player().pause();
+    let file: File;
+    try {
+      busy.value = { label: "Je prends le son", progress: 0 };
+      file = await makeFinishZip(project, (label, f) => { busy.value = { label, progress: label.startsWith("Je prends le son") ? f * 0.6 : 0.6 + f * 0.4 }; });
+    } catch (err) {
+      say(`Pas réussi à préparer le fichier : ${errText(err)}`, 7000);
+      return;
+    } finally {
+      busy.value = null;
+    }
+    const r = await shareFile(file, project.name);
+    if (r === "downloaded") say(`Fichier enregistré (${(file.size / 1e6).toFixed(1).replace(".", ",")} Mo) : envoie-le dans notre conversation`, 6000);
+  };
+
+  /** the music's file, kept on the phone; false if it couldn't be had */
+  const getMusic = async (m: Track): Promise<boolean> => {
+    try {
+      busy.value = { label: "Je télécharge la musique", progress: 0.05 };
+      const blob = await fetchMusic(m, (f) => { busy.value = { label: "Je télécharge la musique", progress: f }; });
+      const key = `music-${uid()}`;
+      await saveFile(key, blob);
+      const old = project.edit.music?.key;
+      setEdit(project.id, (ed) => { ed.music = { ...m, key }; });
+      if (old) await deleteFile(old);
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      busy.value = null;
+    }
+  };
+
+  const fetchIt = async () => {
+    try {
+      busy.value = { label: "Je récupère ce que Claude a fait", progress: 0.5 };
+      const text = await fetchFinish(project);
+      busy.value = null;
+      if (text === null) { say("Pas encore là : attends que je te dise que c'est prêt, puis réessaie", 6000); return; }
+      await apply(text);
+    } catch (err) {
+      busy.value = null;
+      say(errText(err), 7000);
+    }
+  };
+
+  const apply = async (text: string) => {
+    try {
+      const r = readImport(text, project);
+      if (got && !confirm("Remplacer ce qui est déjà là par la dernière version de Claude ?")) return;
+      player().pause();
+      const x = r.edit;
+      setEdit(project.id, (ed) => { Object.assign(ed, { ...x, music: x.music && { ...x.music, key: undefined }, show: { ...SHOW, lang: ed.show?.lang ?? "both" } }); });
+      const music = x.music ? await getMusic(x.music) : true;
+      if (r.unknown) {
+        updateReady.value = true;
+        void checkUpdate();
+        say(`Ce fichier a ${r.unknown} éléments que ta version de Rushs ne connaît pas : touche « Mettre à jour » en haut, puis « Récupérer » à nouveau`, 10000);
+      } else if (!music) say("Tout est là sauf la musique : le réseau a lâché. Touche « Récupérer la musique »", 9000);
+      else say(`Importé : ${(x.subs?.length ?? 0) + x.texts.length} sous-titres · ${x.motion?.length ?? 0} motions · ${x.sfx?.length ?? 0} sons${x.music ? " · musique" : ""}`, 4500);
+      void player().seek(0);
+    } catch (err) {
+      say(errText(err), 7000);
+    }
+  };
+
+  const setShow = (c: Partial<Show>) => setEdit(project.id, (ed) => { ed.show = { ...SHOW, ...ed.show, ...c }; });
+  const layer = (k: "captions" | "motion" | "sfx" | "music", label: string, count: string | number, on = true) => (
+    <label class="switchrow"><span>{label}<small>{count}</small></span><input type="checkbox" role="switch" checked={show[k] !== false && on} disabled={!on} onChange={() => setShow({ [k]: show[k] === false })} /></label>
+  );
+  const volume = (k: "sfxGain" | "musicGain", label: string) => (
+    <label class="volrow">
+      <span>{label}<small>{Math.round((e[k] ?? 1) * 100)} %</small></span>
+      <input type="range" min="0" max="150" step="5" value={Math.round((e[k] ?? 1) * 100)} aria-label={label}
+        onInput={(ev) => { const v = Number((ev.target as HTMLInputElement).value) / 100; setEdit(project.id, (ed) => { ed[k] = v; }); }} />
+    </label>
+  );
+
+  return (
+    <div class="project finish">
+      <header class="bar-top">
+        <button type="button" class="iconbtn" aria-label="Retour" onClick={() => go({ name: "home" })}><Icon name="back" /></button>
+        <input class="title-input" value={project.name} aria-label="Nom de la vidéo" onChange={(ev) => update(project.id, (p) => { p.name = (ev.target as HTMLInputElement).value.trim() || p.name; })} />
+        <button type="button" class="pill pill--accent" disabled={!video} onClick={() => { player().pause(); setExporting(true); }}><Icon name="share" size={18} />Exporter</button>
+      </header>
+
+      <section class="stage">
+        <div class={`stage__frame${shape.w > shape.h ? " is-wide" : ""}`} style={{ aspectRatio: `${shape.w} / ${shape.h}` }}>
+          <canvas ref={canvasRef} class="stage__canvas" onClick={() => { if (!video) return; if (playing) player().pause(); else void player().play(); }} />
+          {!video && (
+            <label class="stage__empty">
+              <input class="file-hit" type="file" accept="video/*,.mov,.mp4,.m4v" aria-label="Choisir ma vidéo" onChange={(ev) => { void pick((ev.target as HTMLInputElement).files); (ev.target as HTMLInputElement).value = ""; }} />
+              <Icon name="plus" size={30} />
+              <strong>Ma vidéo</strong>
+              <span>Ton montage CapCut avec ta voix off.</span>
+            </label>
+          )}
+          {video && !playing && <span class="stage__play" aria-hidden="true"><Icon name="play" size={22} /></span>}
+        </div>
+        <div class="stage__time">{fmt(t)} <span>/ {fmt(length)}</span></div>
+      </section>
+      {video && (
+        <div class="scrubwrap"><input class="scrub" type="range" min={0} max={Math.max(0.01, length)} step={0.01} value={t} aria-label="Position dans la vidéo" onInput={(ev) => { player().pause(); void player().seek(Number((ev.target as HTMLInputElement).value)); }} /></div>
+      )}
+
+      {video && (
+        <section class="panel">
+          <ol class="steps">
+            <li class={`step${got ? " is-done" : ""}`}>
+              <span class="step__n" aria-hidden="true">1</span>
+              <div class="step__body">
+                <strong>Envoyer à Claude</strong>
+                <label class="note">
+                  <span>Un mot pour Claude <small>(facultatif)</small></span>
+                  <textarea class="input textarea" rows={2} maxLength={1200} placeholder="La hutte de ce soir, un truc à expliquer, une blague à caser…" value={project.note ?? ""} onInput={(ev) => { const v = (ev.target as HTMLTextAreaElement).value; update(project.id, (p) => { p.note = v || undefined; }); }} />
+                </label>
+                <label class="dayrow"><span>Jour du trek</span><input class="input" type="number" inputMode="numeric" min={1} max={200} value={project.day ?? ""} aria-label="Jour du trek" onInput={(ev) => { const v = Math.round(Number((ev.target as HTMLInputElement).value)); update(project.id, (p) => { p.day = v >= 1 && v <= 200 ? v : undefined; }); }} /></label>
+                <button type="button" class="btn btn--primary" onClick={() => void send()}><Icon name="share" size={18} />Envoyer à Claude</button>
+                <p class="muted small">Un petit .zip avec ta voix et quelques images, pas la vidéo. Envoie-le dans notre conversation.</p>
+              </div>
+            </li>
+            <li class={`step${got ? " is-done" : ""}`}>
+              <span class="step__n" aria-hidden="true">2</span>
+              <div class="step__body">
+                <strong>Récupérer</strong>
+                <p class="muted small">Quand je te dis que c'est prêt. Il faut du réseau pour la musique.</p>
+                <button type="button" class="btn btn--primary" onClick={() => void fetchIt()}><Icon name="spark" size={18} />Récupérer de Claude</button>
+                {e.music && !e.music.key && <button type="button" class="btn" onClick={() => void getMusic(e.music!).then((ok) => say(ok ? "Musique récupérée" : "Toujours pas de réseau : réessaie plus tard", 4000))}><Icon name="music" size={18} />Récupérer la musique</button>}
+                <label class="linkfile">
+                  <input class="file-hit" type="file" accept=".json,application/json,text/plain" aria-label="Importer de Claude" onChange={(ev) => { const f = (ev.target as HTMLInputElement).files?.[0]; (ev.target as HTMLInputElement).value = ""; if (f) void f.text().then(apply); }} />
+                  ou importer un fichier .json
+                </label>
+              </div>
+            </li>
+            <li class="step">
+              <span class="step__n" aria-hidden="true">3</span>
+              <div class="step__body">
+                <strong>Vérifier et exporter</strong>
+                {got ? (
+                  <div class="layers">
+                    {layer("captions", "Sous-titres", n.captions, n.captions > 0)}
+                    {hasEnglish(project) && show.captions && (
+                      <div class="langs"><Seg<SubLang> label="Langue des sous-titres" value={show.lang ?? "both"} options={[{ v: "fr", label: "Français" }, { v: "en", label: "English" }, { v: "both", label: "Les deux" }]} onChange={(lang) => setShow({ lang })} /></div>
+                    )}
+                    {layer("motion", n.said ? "Claude et ses motions" : "Motion design", n.said ? `${n.motion} · ${n.said} répliques` : n.motion, n.motion > 0)}
+                    {e.music && layer("music", "Musique", e.music.key ? e.music.title : "pas téléchargée", !!e.music.key)}
+                    {e.music?.key && show.music !== false && volume("musicGain", "Volume de la musique")}
+                    {layer("sfx", "Effets sonores", n.sfx, n.sfx > 0)}
+                    {show.sfx && n.sfx > 0 && volume("sfxGain", "Volume des effets")}
+                  </div>
+                ) : <p class="muted small">Regarde la vidéo ici (touche l'image), puis exporte : tout se fait sur ton téléphone, en pleine qualité.</p>}
+                <button type="button" class="btn" onClick={() => { player().pause(); setExporting(true); }}><Icon name="share" size={18} />Exporter la vidéo</button>
+              </div>
+            </li>
+          </ol>
+          <div class="sep" />
+          <label class="btn btn--file">
+            <input class="file-hit" type="file" accept="video/*,.mov,.mp4,.m4v" aria-label="Changer de vidéo" onChange={(ev) => { void pick((ev.target as HTMLInputElement).files); (ev.target as HTMLInputElement).value = ""; }} />
+            <Icon name="film" size={18} />Changer de vidéo
+          </label>
+          <button type="button" class="btn btn--danger" onClick={() => { if (confirm(`Supprimer « ${project.name} » ? (Ta vidéo reste dans Photos.)`)) { void removeProject(project.id); go({ name: "home" }); } }}><Icon name="trash" size={18} />Supprimer</button>
+        </section>
+      )}
+
+      {exporting && <ExportSheet project={project} onClose={() => setExporting(false)} />}
+    </div>
+  );
+}

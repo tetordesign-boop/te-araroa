@@ -1,0 +1,86 @@
+"""Habiller une vidéo d'Ewan : sous-titres, Claude, scènes, sons, musique → le fichier que Rushs récupère.
+Tous les temps donnés ici sont ceux de SA vidéo (s) ; les pauses décalent la suite toutes seules (T()). Pendant une pause,
+on écrit T(at) + n secondes, ou P(at, n)."""
+import json, os, re, sys, uuid, wave
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import musique, parle
+
+KIT = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/media/sfx-kit.ts")).read()
+SONS = set(re.findall(r'^\s*"([a-z0-9-]+)":', KIT, re.M))
+gain = lambda db: round(10 ** ((db + 1.94) / 20), 3)
+
+
+class Vlog:
+    def __init__(self, dossier, pauses=()):
+        self.d = dossier; self.meta = json.load(open(f"{dossier}/meta.json")); self.dur = self.meta["video"]["duration"]; self.pauses = sorted(pauses)
+        with wave.open(f"{dossier}/audio.wav") as w: self.voix = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+        self.E = np.array([np.sqrt(np.mean(self.voix[i:i + 160] ** 2) + 1e-12) for i in range(0, len(self.voix), 160)])
+        self.subs, self.motion, self.sfx, self.parle, self.piste = [], [], [], [], None
+        self.longueur = self.dur + sum(p[1] for p in self.pauses)
+
+    # ---- le temps
+    def T(self, s): return round(s + sum(l for a, l in self.pauses if s > a + 1e-6), 3)
+    def P(self, at, n): return round(at + sum(l for a, l in self.pauses if a < at - 1e-6) + n, 3)
+
+    def mots(self, a, b, ws):
+        """le début de chaque mot : les mots d'une phrase étalés sur ses instants sonores, selon leur longueur"""
+        fa, fb = int(a * 100), max(int(a * 100) + 1, int(b * 100)); e = self.E[fa:fb]; v = (e > max(np.median(e) * .35, .004)).astype(float); c = np.cumsum(v); tot = c[-1] if len(c) and c[-1] > 0 else 1
+        w8 = [max(1, len(re.sub(r"[^\wÀ-ÿ']", "", w))) + 1 for w in ws]; acc = np.cumsum([0] + w8[:-1]) / sum(w8); first = int(np.argmax(v > 0)) if v.any() else 0
+        return [round(a + max(first, min(int(np.searchsorted(c, f * tot)), len(e) - 1)) / 100, 2) for f in acc]
+
+    # ---- ce que dit Ewan : "deux ou trois|bouts de *phrase*" ; *orange*, ^plus gros^, !SECOUÉ!
+    def sub(self, a, b, fr, en, y=None, at=None):
+        self.parle.append((self.T(a), self.T(a) + b - a)); F, N = [x.split() for x in fr.split("|")], en.split("|"); assert len(F) == len(N), (fr, en)
+        nu = lambda w: re.sub(r"[*^!]", "", w) if re.search(r"[*^]|![^\s]+!", w) else w
+        ws = [w for x in F for w in x]; ts = at or self.mots(a, b, [nu(w) for w in ws]); i = 0
+        for k, x in enumerate(F):
+            t = ts[i:i + len(x)]; fin = ts[i + len(x)] if i + len(x) < len(ts) else b + .22; i += len(x); out = []
+            for w, q in zip(x, t):
+                o = {"s": nu(w), "t": self.T(q)}; m = re.search(r"!\w[^\s]*!", w) and "boom" or "^" in w and "big" or "*" in w and "hot"
+                if m: o["k"] = m
+                out.append(o)
+            s = {"id": f"s{len(self.subs)}", "start": max(0, self.T(t[0]) - .03), "end": round(self.T(t[0]) + max(.35, fin - t[0]), 3), "words": out, "en": N[k].strip()}
+            if y: s["y"] = y
+            if self.subs and self.subs[-1]["end"] > s["start"]: self.subs[-1]["end"] = s["start"]
+            self.subs.append(s)
+
+    # ---- les sons
+    def son(self, kind, t, db=-14.0, rate=None):
+        assert kind in SONS, kind
+        c = {"id": f"x{len(self.sfx)}", "kind": kind, "t": round(t, 3), "gain": gain(db)}
+        if rate: c["rate"] = rate
+        self.sfx.append(c)
+
+    # ---- Claude (temps de la vidéo finie). say : (t, fin, français, anglais, {hot, w, humeur, db, speed})
+    def claude(self, a, b, x=.24, y=.67, size=1.0, enter="left", leave=None, acts=((0, "idle"),), say=(), bruit=True, **kw):
+        L = []
+        for t, fin, fr, en, *o in say:
+            o = dict(o[0]) if o else {}; h, db, sp = o.pop("humeur", 0), o.pop("db", None), o.get("speed", 1); need = parle.duree(fr, sp)
+            if fin - t < need + .55: print(f"  ! trop court pour lire : {fr!r} ({fin - t:.1f} s, il en faut {need + .55:.1f})")
+            if db is None: db = -15 if any(x < t + need and y > t for x, y in self.parle) else -9.5  # plus bas s'il coupe la parole
+            L.append({"t": round(t - a, 3), "end": round(fin - a, 3), "fr": fr, "en": en, **o})
+            if bruit: self.sfx += [{"id": f"v{len(self.sfx)}-{i}", **c} for i, c in enumerate(parle.cues(fr, t, db, sp, h))]
+            self.son("pop-small-in", t + .02, -19)
+        m = {"id": f"c{len(self.motion)}", "kind": "bot", "start": a, "end": b, "x": x, "y": y, "size": size, "enter": enter, "leave": leave or enter, "beats": [{"t": round(q[0] - a, 3) if q[0] else 0, "act": q[1], **({"dir": q[2]} if len(q) > 2 else {})} for q in acts], "lines": L, **kw}
+        self.motion.append(m)
+        if enter in ("left", "right"):
+            for i in range(5): self.son("foley-wood-touch" if "foley-wood-touch" in SONS else "click-tap-soft", a + .1 + i * .105, -21)
+        elif enter == "fall": self.son("whoosh-fast-soft", a + .3, -17); self.son("impact-medium-soft", a + .42, -11)
+        else: self.son("move-spring" if enter == "pop" else "swish-soft", a + .08, -19)
+
+    def scene(self, kind, a, b, **kw):
+        self.motion.append({"id": f"m{len(self.motion)}", "kind": kind, "start": a, "end": b, "x": .5, "y": .5, "size": 1, **kw})
+        if kind in ("brief", "tally", "fiche"): self.son("whoosh-medium-soft", a + .28, -14); self.son("boom-hit-soft", a + .5, -13); self.son("reverse-whoosh-short-soft", b, -16)
+
+    def musique(self, plan, dossier, volume=None, creux=-11.5):
+        """au niveau de la voix quand il se tait, 12 dB dessous quand il parle"""
+        if volume is None: volume = round(musique.lufs(f"{self.d}/audio.wav") + 3 - .5, 1); print("musique à", volume, "LUFS")
+        self.piste = (plan, dossier, volume, creux)
+
+    def ecrire(self, sortie, nom, note="", titre=None):
+        self.sfx.sort(key=lambda c: c["t"]); e = {"pauses": [{"at": a, "len": l} for a, l in self.pauses], "subs": self.subs, "motion": self.motion, "sfx": self.sfx}
+        if self.piste:
+            plan, dos, vol, creux = self.piste; r = musique.bande(plan, self.longueur, f"{sortie}/{nom}.m4a", dos, self.parle, vol, creux); e["music"] = {"file": f"{nom}.m4a", "title": titre or " + ".join(dict.fromkeys(p["m"] for p in plan))}; print("musique", r)
+        json.dump({"kind": "rushs-edit", "app": "Rushs", "v": 1, "note": note, "edit": e}, open(f"{sortie}/{nom}.json", "w"), ensure_ascii=False, separators=(",", ":"))
+        print(f"{nom} : {self.longueur:.1f} s, {len(self.subs)} sous-titres, {len(self.motion)} motions, {len(self.sfx)} sons, {os.path.getsize(f'{sortie}/{nom}.json') // 1000} Ko")
