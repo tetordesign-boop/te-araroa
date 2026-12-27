@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audibleMusic, finishSize, freshEdit, hasEnglish, outSize, piecesOf, visibleTexts } from "../src/brain/finish";
+import { audibleMusic, audibleSfx, finishSize, freshEdit, hasEnglish, outSize, piecesOf, visibleTexts } from "../src/brain/finish";
 import { editLength, pieceAt, timeline } from "../src/brain/edit";
 import { sayTime, syllables } from "../src/render/claude";
 import { ACTS, poseAt } from "../src/render/bot";
@@ -242,6 +242,19 @@ describe("Claude in the video", () => {
       const q = poseAt([{ t: 0, act: "idle" }, { t: 0.01, act }], t, 0.5);
       for (const v of Object.values(q)) for (const n of flat(v)) expect(Number.isFinite(n), `${act} ${t}`).toBe(true);
     }
+  });
+  it("moves smoothly: nothing on him jumps from one frame to the next, whatever he does after what", () => {
+    const acts = ACTS.filter((a) => a !== "run" && a !== "dead"), beats = acts.map((act, i) => ({ t: i * 0.9, act }));
+    let prev: number[] | undefined;
+    for (let f = 0; f < acts.length * 27; f++) {
+      const q = poseAt(beats, f / 30), now = [q.x, q.y, (q.rot + q.nod) * 110, q.yaw * 60, q.l[0], q.l[1], q.r[0], q.r[1], q.ant * 40];
+      if (prev) now.forEach((v, i) => expect(Math.abs(v - prev![i]), `${acts[Math.floor(f / 27)]} ${i} ${f}`).toBeLessThan(42));
+      prev = now;
+    }
+  });
+  it("has his own volume: his voice can be cut, the other sounds stay", () => {
+    const p = { edit: { sfx: [{ id: "a", kind: "bot-m1", t: 1, gain: 0.5 }, { id: "b", kind: "swish-soft", t: 2, gain: 0.5 }], botGain: 0, sfxGain: 0.5 } } as unknown as Project;
+    expect(audibleSfx(p).map((c) => [c.id, c.gain])).toEqual([["b", 0.2]]);
   });
   it("speaks at a steady pace: every word has its syllables, in order", () => {
     const s = syllables("Trois jours sans douche. Je précise, au cas où, 22 km.");

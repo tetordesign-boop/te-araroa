@@ -1,29 +1,28 @@
-"""La bibliothèque de musiques de Claude (domaine public, CC0 : freepd.com, copie github.com/0lhi/FreePD) et la bande
-musicale d'une vidéo.
-  python3 musique.py catalogue <dossier des mp3>          mesure les morceaux choisis → musique.json
-  python3 musique.py morceaux <copie du dépôt> <dossier>  sort les mp3 du dépôt (git clone --filter=blob:none --no-checkout)
+"""La bibliothèque de musiques de Claude et la bande musicale d'une vidéo. Que du moderne (demandé par Ewan le 28 déc. :
+lo-fi, hip-hop, électro, funk, synthé), instrumental, domaine public (CC0) : HoliznaCC0, Loyalty Freak Music, Soft and Furious,
+Twelvety9, Zane Little, Rafael Archangel, publiés sur freemusicarchive.org ; copie : github.com/SoundSafari/CC0-1.0-Music.
+  python3 musique.py morceaux <dossier du dépôt> <dossier des mp3>   prend seulement les morceaux choisis (clone partiel)
+  python3 musique.py catalogue <dossier des mp3>                     les mesure → musique.json
 Depuis un script : bande(plan, voix, longueur, sortie), voir plus bas."""
-import json, os, re, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 import numpy as np
 
 ICI = os.path.dirname(os.path.abspath(__file__)); SR = 48000
-# humeur → morceaux (le nom du fichier dans le dépôt)
+# style → morceaux (« artiste - titre », comme dans le dépôt). lofi : le quotidien, le bivouac ; hip-hop : ça avance ; électro, funk :
+# bonne humeur ; synthé : route, nuit ; émotion : les vrais moments ; intense : montée, galère, accéléré
 HUMEURS = {
-    "marche": ["Be Chillin", "City Sunshine", "Sunny Rasta", "Sunday Dub", "Be Jammin", "Trip Up North", "River Meditation", "Study and Relax"],
-    "joyeux": ["Ukulele Song", "Happy Whistling Ukulele", "Funshine", "Pickled Pink", "Hopeful", "And Just Like That", "Still Pickin"],
-    "drôle": ["Barnville", "Busybody", "Going Bananas", "Comic Game Loop - Mischief", "Wakka Wakka", "Llama in Pajama", "Silly Intro", "Drunken Party", "Spring Chicken", "Lurking Sloth", "Baltic Levity", "Improved Ice Cream Truck"],
-    "groove": ["Funkeriffic", "Funky Energy Loop", "Gotta Keep On Movin", "Downtown Boogie", "Patron Saint of Heists", "Take the Ride", "Hold on a Sec", "Beat Thee", "Hippety Hop", "Limit 70", "Groovin"],
-    "western": ["Hillbilly Swing", "Jethro on the Run", "Lukewarm Banjo", "Murder On The Bayou", "Ambush in Rattlesnake Gulch", "Del Rio Bravo"],
-    "épique": ["Heroic Adventure", "Epic Blockbuster 2", "Emotional Blockbuster 2", "Adventure", "Honor Bound", "Strength of the Titans", "Epic Boss Battle", "Kings Trailer", "Fanfare X"],
-    "suspense": ["Find Them", "Guerilla Tactics", "Footsteps in the Attic", "Horror Suspense", "Mind Chaos", "Creepy Comedy"],
-    "émotion": ["Relaxing Ballad", "Journey of Hope", "Lonely Mountain", "The Story", "Go On Without Me", "Motions", "Novus Initium", "Finally See The Light"],
-    "nuit": ["Forest Night", "Space Ambience", "Nordic Wist", "Infinite Peace", "Icicles Melting"],
-    "ailleurs": ["Windy Old Weather", "Le Baguette", "Village Tarantella", "Bonfire", "Cumbish", "The Entertainer"],
+    "lofi": ["HoliznaCC0 - Mushrooms", "HoliznaCC0 - Kids", "HoliznaCC0 - Spring At Last", "HoliznaCC0 - Sense Of Purpose", "HoliznaCC0 - Vintage", "HoliznaCC0 - Laundry On The Wire", "HoliznaCC0 - Blue Skies", "HoliznaCC0 - Ramen", "HoliznaCC0 - Cellar Door", "HoliznaCC0 - Morning Coffee", "HoliznaCC0 - Something In the Air", "HoliznaCC0 - On Foot", "HoliznaCC0 - Credit Cards", "HoliznaCC0 - Day Trips", "HoliznaCC0 - Relax A While", "HoliznaCC0 - Quiet Houses", "HoliznaCC0 - First Snow", "HoliznaCC0 - Not It (Lofi)", "HoliznaCC0 - Unwind"],
+    "hip-hop": ["HoliznaCC0 - Bikini Bottom", "HoliznaCC0 - Legends", "HoliznaCC0 - Remember When", "HoliznaCC0 - Coins", "HoliznaCC0 - Never Giving Up", "HoliznaCC0 - Endless Grind", "HoliznaCC0 - Movement", "HoliznaCC0 - Good Vibes", "HoliznaCC0 - Mercury", "Loyalty Freak Music - Walking Shoes", "Loyalty Freak Music - Sunglasses", "Loyalty Freak Music - Take A Break", "Loyalty Freak Music - Friend to friend", "Rafael Archangel - Distant", "Rafael Archangel - Smoke"],
+    "électro": ["HoliznaCC0 - Happy Dance", "HoliznaCC0 - Drama", "HoliznaCC0 - Love Love Love", "HoliznaCC0 - transcendental earth people", "HoliznaCC0 - Lost In The City", "HoliznaCC0 - Lost In Thought", "Soft and Furious - Shake me, Baby", "Soft and Furious - Morph", "Soft and Furious - Granular Dreams", "Twelvety9 - Touch The Sky", "Twelvety9 - Unknown Angel", "Loyalty Freak Music - Talk to me"],
+    "funk": ["HoliznaCC0 - Make Funk", "HoliznaCC0 - There Ain't Nothin", "HoliznaCC0 - Make Money", "HoliznaCC0 - Breath", "Loyalty Freak Music - Dance Robot ACTIVATE", "Loyalty Freak Music - Dirty shoes blues", "Loyalty Freak Music - Last Energy For The Day", "Loyalty Freak Music - Monarch of the street", "Zane Little - Midnight Cruiser", "Zane Little - Freeway Fumes", "Zane Little - Drive", "Zane Little - Detour", "Zane Little - Barriers", "Zane Little - Empty Stretch"],
+    "synthé": ["HoliznaCC0 - Back In The 80s", "HoliznaCC0 - Retro Synths", "HoliznaCC0 - Night Driving", "HoliznaCC0 - Day Dreams", "HoliznaCC0 - Earth", "Twelvety9 - Memories", "Loyalty Freak Music - Once more with you", "Loyalty Freak Music - Sensual Melancholia"],
+    "émotion": ["Soft and Furious - You're no good but I love you", "Soft and Furious - Superconnected sleep", "Soft and Furious - Melancholic Ending", "Soft and Furious - Comfortably loved", "Soft and Furious - Hyper Staying", "Loyalty Freak Music - Hope and Love", "Loyalty Freak Music - Static Shoes", "HoliznaCC0 - Winter Blues", "HoliznaCC0 - Fire Place"],
+    "intense": ["HoliznaCC0 - Hard Mode", "HoliznaCC0 - Dear Mr Super Computer", "Twelvety9 - Next Step", "Twelvety9 - N00b (remix)", "Loyalty Freak Music - Let's be serious a second", "Loyalty Freak Music - I'M ON FIRE"],
 }
 
 
 def lire(f, sr=SR, ch=2):
-    n = int(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=channels", "-of", "csv=p=0", f], capture_output=True, text=True).stdout.strip() or 1)
+    n = int(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=channels", "-of", "csv=p=0", f], capture_output=True, text=True).stdout.strip(", \n") or 1)
     r = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-ar", str(sr), "-f", "f32le", "-"], capture_output=True, check=True).stdout; x = np.frombuffer(r, np.float32).reshape(-1, n)
     # (comme Web Audio : un son mono sort tel quel des deux côtés, sans les 3 dB que ffmpeg enlève)
     return x.mean(1) if ch == 1 else np.repeat(x, 2, 1) if n == 1 else x[:, :2]
@@ -54,16 +53,18 @@ def catalogue(dossier):
         for nom in noms:
             f = f"{dossier}/{nom}.mp3"; x = lire(f, 22050, 1); bpm, p0 = tempo(x[:22050 * 150]); e = np.array([np.sqrt(np.mean(x[i:i + 22050] ** 2)) for i in range(0, len(x) - 22050, 22050)])
             fort = int(np.argmax(np.convolve(e, np.ones(12) / 12, "valid"))) if len(e) > 12 else 0
-            out[nom] = {"humeur": h, "bpm": bpm, "temps1": p0, "duree": round(len(x) / 22050, 1), "lufs": lufs(f), "fort": fort, "energie": [int(round(v)) for v in 100 * e / e.max()][::2]}
-            print(nom, out[nom]["humeur"], bpm, p0, out[nom]["duree"], out[nom]["lufs"], fort, flush=True)
+            out[nom] = {"style": h, "bpm": bpm, "temps1": p0, "duree": round(len(x) / 22050, 1), "lufs": lufs(f), "fort": fort, "energie": [int(round(v)) for v in 100 * e / e.max()][::2]}
+            print(nom, h, bpm, p0, out[nom]["duree"], out[nom]["lufs"], fort, flush=True)
     json.dump(out, open(f"{ICI}/musique.json", "w"), ensure_ascii=False, indent=0, separators=(",", ":"))
 
 
 def morceaux(depot, dossier):
-    noms = subprocess.run(["git", "-C", depot, "ls-tree", "-r", "--name-only", "-z", "HEAD"], capture_output=True, text=True).stdout.split("\0"); os.makedirs(dossier, exist_ok=True)
-    for nom in [n for v in HUMEURS.values() for n in v]:
-        c = [x for x in noms if x.endswith(f"/{nom}.mp3")]; c.sort(key=lambda x: x.startswith("Zoned"))
-        with open(f"{dossier}/{nom}.mp3", "wb") as f: subprocess.run(["git", "-C", depot, "cat-file", "blob", f"HEAD:{c[0]}"], stdout=f, check=True)
+    """clone partiel : seuls les morceaux choisis sont téléchargés (environ 500 Mo)"""
+    g = lambda *a: subprocess.run(["git", "-C", depot, "-c", "core.quotepath=off", *a], capture_output=True, text=True, check=True).stdout
+    if not os.path.isdir(f"{depot}/.git"): subprocess.run(["git", "clone", "-q", "--filter=blob:none", "--no-checkout", "--depth", "1", "https://github.com/SoundSafari/CC0-1.0-Music.git", depot], check=True)
+    noms = [n for n in g("ls-tree", "-r", "--name-only", "-z", "HEAD").split("\0") if n.startswith("freemusicarchive.org/")]; nu = lambda n: re.sub(r"(\.mp3)+$", "", n.split("/", 1)[1], flags=re.I); d = {nu(n): n for n in noms}; choix = [n for v in HUMEURS.values() for n in v]
+    g("sparse-checkout", "set", "--no-cone", *["/" + re.sub(r"([\[\]*?!#])", r"\\\1", d[n]) for n in choix]); g("checkout", "-q", "HEAD"); os.makedirs(dossier, exist_ok=True)
+    for n in choix: shutil.copy(f"{depot}/{d[n]}", f"{dossier}/{n}.mp3")
 
 
 def niveau_voix(voix, sr=16000, pas=.05):

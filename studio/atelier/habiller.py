@@ -16,7 +16,7 @@ class Vlog:
         self.d = dossier; self.meta = json.load(open(f"{dossier}/meta.json")); self.dur = self.meta["video"]["duration"]; self.pauses = sorted(pauses)
         with wave.open(f"{dossier}/audio.wav") as w: self.voix = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
         self.E = np.array([np.sqrt(np.mean(self.voix[i:i + 160] ** 2) + 1e-12) for i in range(0, len(self.voix), 160)])
-        self.subs, self.motion, self.sfx, self.parle, self.piste = [], [], [], [], None
+        self.subs, self.motion, self.sfx, self.parle, self.piste = [], [], [], [], None; self.voix_claude, self.ton = "marmonne", 0
         self.longueur = self.dur + sum(p[1] for p in self.pauses)
 
     # ---- le temps
@@ -58,29 +58,32 @@ class Vlog:
         for t, fin, fr, en, *o in say:
             o = dict(o[0]) if o else {}; h, db, sp = o.pop("humeur", 0), o.pop("db", None), o.get("speed", 1); need = parle.duree(fr, sp)
             if fin - t < need + .55: print(f"  ! trop court pour lire : {fr!r} ({fin - t:.1f} s, il en faut {need + .55:.1f})")
-            if db is None: db = -15 if any(x < t + need and y > t for x, y in self.parle) else -9.5  # plus bas s'il coupe la parole
+            if db is None: db = -18 if any(x < t + need and y > t for x, y in self.parle) else -13  # plus bas s'il coupe la parole
             L.append({"t": round(t - a, 3), "end": round(fin - a, 3), "fr": fr, "en": en, **o})
-            if bruit: self.sfx += [{"id": f"v{len(self.sfx)}-{i}", **c} for i, c in enumerate(parle.cues(fr, t, db, sp, h))]
-            self.son("pop-small-in", t + .02, -19)
+            if bruit: self.sfx += [{"id": f"v{len(self.sfx)}-{i}", **c} for i, c in enumerate(parle.cues(fr, t, db, sp, h, self.voix_claude, self.ton))]
         m = {"id": f"c{len(self.motion)}", "kind": "bot", "start": a, "end": b, "x": x, "y": y, "size": size, "enter": enter, "leave": leave or enter, "beats": [{"t": round(q[0] - a, 3) if q[0] else 0, "act": q[1], **({"dir": q[2]} if len(q) > 2 else {})} for q in acts], "lines": L, **kw}
         self.motion.append(m)
         if enter in ("left", "right"):
-            for i in range(5): self.son("foley-wood-touch" if "foley-wood-touch" in SONS else "click-tap-soft", a + .1 + i * .105, -21)
-        elif enter == "fall": self.son("whoosh-fast-soft", a + .3, -17); self.son("impact-medium-soft", a + .42, -11)
-        else: self.son("move-spring" if enter == "pop" else "swish-soft", a + .08, -19)
+            for i in range(3): self.son("click-tap-soft", a + .2 + i * .24, -27)   # (ses petits pas, à peine)
+        elif enter == "fall": self.son("whoosh-fast-soft", a + .3, -22); self.son("impact-medium-soft", a + .46, -16)
+        else: self.son("swish-soft", a + .08, -25)
 
     def scene(self, kind, a, b, **kw):
         self.motion.append({"id": f"m{len(self.motion)}", "kind": kind, "start": a, "end": b, "x": .5, "y": .5, "size": 1, **kw})
         if kind in ("brief", "tally", "fiche"): self.son("whoosh-medium-soft", a + .28, -14); self.son("boom-hit-soft", a + .5, -13); self.son("reverse-whoosh-short-soft", b, -16)
 
     def musique(self, plan, dossier, volume=None, creux=-11.5):
-        """au niveau de la voix quand il se tait, 12 dB dessous quand il parle"""
-        if volume is None: volume = round(musique.lufs(f"{self.d}/audio.wav") + 3 - .5, 1); print("musique à", volume, "LUFS")
+        """5 dB sous la voix quand il se tait, 16 dB dessous quand il parle (Ewan la veut discrète, 28 déc.)"""
+        if volume is None: volume = round(musique.lufs(f"{self.d}/audio.wav") + 3 - 5, 1); print("musique à", volume, "LUFS")
         self.piste = (plan, dossier, volume, creux)
 
     def ecrire(self, sortie, nom, note="", titre=None):
         self.sfx.sort(key=lambda c: c["t"]); e = {"pauses": [{"at": a, "len": l} for a, l in self.pauses], "subs": self.subs, "motion": self.motion, "sfx": self.sfx}
         if self.piste:
             plan, dos, vol, creux = self.piste; r = musique.bande(plan, self.longueur, f"{sortie}/{nom}.m4a", dos, self.parle, vol, creux); e["music"] = {"file": f"{nom}.m4a", "title": titre or " + ".join(dict.fromkeys(p["m"] for p in plan))}; print("musique", r)
+        # Claude trop bavard ? (Ewan, 28 déc. : « intervenir un peu moins souvent »)
+        ap = [m for m in self.motion if m["kind"] == "bot"]; dit = sum(len(m["lines"]) for m in ap)
+        if len(ap) > 2 + self.longueur / 20: print(f"  ! Claude apparaît {len(ap)} fois en {self.longueur:.0f} s : trop")
+        if dit > 3 + self.longueur / 15: print(f"  ! Claude dit {dit} répliques : trop")
         json.dump({"kind": "rushs-edit", "app": "Rushs", "v": 1, "note": note, "edit": e}, open(f"{sortie}/{nom}.json", "w"), ensure_ascii=False, separators=(",", ":"))
         print(f"{nom} : {self.longueur:.1f} s, {len(self.subs)} sous-titres, {len(self.motion)} motions, {len(self.sfx)} sons, {os.path.getsize(f'{sortie}/{nom}.json') // 1000} Ko")

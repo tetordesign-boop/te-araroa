@@ -1,8 +1,8 @@
 // The video as Ewan cut it in CapCut (its cut, its colours, his voice, its shape): it stays as it is. Rushs puts on it
-// what Claude sent: subtitles, motion design, himself (the little robot), sound effects and music (claude.ts), and the
+// what Claude sent: subtitles, motion design, himself (the little chibi), sound effects and music (claude.ts), and the
 // pauses he asked for, when the picture waits for him to finish explaining.
 
-import type { Edit, Project, Rush, Segment, Show } from "../types";
+import type { Edit, Project, Rush, Segment, SfxCue, Show } from "../types";
 import { uid } from "./edit";
 
 /** the projects this version opens (the automatic montages of the first versions are only listed, to be deleted) */
@@ -58,11 +58,19 @@ export const visibleSubs = (p: Project) => ((p.edit.show ?? SHOW).captions ? p.e
 /** whether some subtitles have their English */
 export const hasEnglish = (p: Project) => p.edit.texts.some((t) => t.kind === "caption" && !!t.en) || !!p.edit.subs?.some((s) => !!s.en);
 export const visibleMotion = (p: Project) => ((p.edit.show ?? SHOW).motion === false ? [] : p.edit.motion ?? []);
-export const audibleSfx = (p: Project) => ((p.edit.show ?? SHOW).sfx === false ? [] : p.edit.sfx ?? []);
+const vol = (v: number | undefined) => Math.max(0, Math.min(1.5, v ?? 1));
+/** Claude's voice: its cues are the kit's "bot-…" */
+export const isVoice = (c: SfxCue) => c.kind.startsWith("bot-");
+/** the sounds to play, at their final gain (the effects' volume, or Claude's voice's) */
+export function audibleSfx(p: Project): SfxCue[] {
+  if ((p.edit.show ?? SHOW).sfx === false) return [];
+  const fx = 0.8 * vol(p.edit.sfxGain), bot = 0.8 * vol(p.edit.botGain);
+  return (p.edit.sfx ?? []).map((c) => ({ ...c, gain: c.gain * (isVoice(c) ? bot : fx) })).filter((c) => c.gain > 0);
+}
 /** the music to play: its copy on the phone, and its volume */
 export function audibleMusic(p: Project): { key: string; gain: number } | null {
   const m = p.edit.music;
   if (!m?.key || (p.edit.show ?? SHOW).music === false) return null;
-  const gain = Math.max(0, Math.min(1.5, p.edit.musicGain ?? 1));
+  const gain = vol(p.edit.musicGain);
   return gain > 0 ? { key: m.key, gain } : null;
 }

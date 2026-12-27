@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { editLength, uid, videosOnly } from "../brain/edit";
-import { hasEnglish, SHOW } from "../brain/finish";
+import { hasEnglish, isVoice, SHOW } from "../brain/finish";
 import { fetchFinish, fetchMusic, makeFinishZip, readImport, shareFile } from "../claude";
 import { deleteFile, errText, saveFile } from "../db";
 import { Player } from "../render/player";
@@ -28,6 +28,7 @@ export function VideoView({ project }: { project: Project }) {
     motion: (e.motion?.length ?? 0) + e.texts.filter((x) => x.kind !== "caption").length,
     said: e.motion?.reduce((s, m) => s + (m.lines?.length ?? 0), 0) ?? 0,
     sfx: e.sfx?.length ?? 0,
+    voice: e.sfx?.filter(isVoice).length ?? 0,
   };
   const got = n.captions + n.motion + n.sfx > 0 || !!e.music;
 
@@ -123,7 +124,7 @@ export function VideoView({ project }: { project: Project }) {
   const layer = (k: "captions" | "motion" | "sfx" | "music", label: string, count: string | number, on = true) => (
     <label class="switchrow"><span>{label}<small>{count}</small></span><input type="checkbox" role="switch" checked={show[k] !== false && on} disabled={!on} onChange={() => setShow({ [k]: show[k] === false })} /></label>
   );
-  const volume = (k: "sfxGain" | "musicGain", label: string) => (
+  const volume = (k: "sfxGain" | "botGain" | "musicGain", label: string) => (
     <label class="volrow">
       <span>{label}<small>{Math.round((e[k] ?? 1) * 100)} %</small></span>
       <input type="range" min="0" max="150" step="5" value={Math.round((e[k] ?? 1) * 100)} aria-label={label}
@@ -201,7 +202,8 @@ export function VideoView({ project }: { project: Project }) {
                     {e.music && layer("music", "Musique", e.music.key ? e.music.title : "pas téléchargée", !!e.music.key)}
                     {e.music?.key && show.music !== false && volume("musicGain", "Volume de la musique")}
                     {layer("sfx", "Effets sonores", n.sfx, n.sfx > 0)}
-                    {show.sfx && n.sfx > 0 && volume("sfxGain", "Volume des effets")}
+                    {show.sfx && n.sfx > n.voice && volume("sfxGain", "Volume des effets")}
+                    {show.sfx && n.voice > 0 && volume("botGain", "Voix de Claude")}
                   </div>
                 ) : <p class="muted small">Regarde la vidéo ici (touche l'image), puis exporte : tout se fait sur ton téléphone, en pleine qualité.</p>}
                 <button type="button" class="btn" onClick={() => { player().pause(); setExporting(true); }}><Icon name="share" size={18} />Exporter la vidéo</button>
