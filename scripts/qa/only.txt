@@ -1,4 +1,3 @@
-r-studio-faces
-r-studio-faces-wk
-r-studio-vlog-wk
-r-studio-finish-wk
+r-studio-duo
+r-studio-duo-wk
+r-studio-home

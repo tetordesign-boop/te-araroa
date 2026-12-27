@@ -377,6 +377,40 @@ const studioFaces = (id) => async (p) => {
   for (const l of r.rows) console.log(`  ${id} SAYS ${l}`);
 };
 
+// Rushs with Claude: the video in, the .zip out, his pack and its music fetched (served here, from the fixtures), the
+// scenes on a contact sheet, a few seconds played across his pause, the export
+const studioDuo = (id) => async (p) => {
+  const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname;
+  p.on("dialog", (d) => void d.accept());
+  await p.evaluate(() => { try { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); } catch (_) {} });
+  await p.screenshot({ path: `${OUT}/${id}-home.png` });
+  await p.route(/\/packs\/[^/]+\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: readFileSync(fx("duo.json"), "utf8") }));
+  await p.route(/\/packs\/duo\.m4a/, (r) => r.fulfill({ status: 200, contentType: "audio/mp4", body: readFileSync(fx("duo-music.m4a")) }));
+  await p.locator(".cta input[type=file]").setInputFiles(fx("rush-talk.mp4"));
+  await p.waitForSelector(".finish .step", { timeout: 120000 });
+  await p.waitForSelector(".busy", { state: "detached", timeout: 120000 }).catch(() => {});
+  await p.locator(".note textarea").fill("Vanne-moi sur mes pieds.");
+  await p.getByRole("button", { name: "Récupérer de Claude" }).click();
+  await p.waitForTimeout(3500);
+  console.log(`  ${id} SAYS import: ${await p.locator(".toast").allInnerTexts().then((l) => l.join(" | ")).catch(() => "?")} / ${await p.locator(".stage__time").innerText().catch(() => "?")}`);
+  await p.screenshot({ path: `${OUT}/${id}-view.png` });
+  const ts = [1.6, 2.5, 3.2, 4.4, 5.6, 6.6, 8.2, 10.6, 12.6, 14, 15.6, 17, 18.9, 20.6], cols = 7;
+  await p.evaluate(([n, cols]) => { const c = document.createElement("canvas"); c.width = cols * 300; c.height = Math.ceil(n / cols) * 533; window.__sheet = c; }, [ts.length, cols]);
+  for (const [i, t] of ts.entries()) {
+    await p.evaluate((t) => { const s = document.querySelector(".scrub"); s.value = String(t); s.dispatchEvent(new Event("input", { bubbles: true })); }, t);
+    await p.waitForTimeout(700);
+    await p.evaluate(([i, cols]) => { const c = document.querySelector(".stage__canvas"), h = Math.min(533, (300 * c.height) / c.width); window.__sheet.getContext("2d").drawImage(c, (i % cols) * 300, Math.floor(i / cols) * 533, 300, h); }, [i, cols]);
+  }
+  writeFileSync(`${OUT}/${id}-scenes.jpg`, Buffer.from((await p.evaluate(() => window.__sheet.toDataURL("image/jpeg", 0.88))).split(",")[1], "base64"));
+  await p.evaluate(() => { const s = document.querySelector(".scrub"); s.value = "3"; s.dispatchEvent(new Event("input", { bubbles: true })); });
+  await p.waitForTimeout(500); await p.locator(".stage__canvas").click(); await p.waitForTimeout(3000);
+  console.log(`  ${id} SAYS playing: ${await p.locator(".stage__time").innerText()} video paused: ${await p.evaluate(() => document.querySelector("video")?.paused)}`);
+  await p.locator(".stage__canvas").click(); await p.waitForTimeout(300);
+  await p.getByRole("button", { name: "Exporter la vidéo" }).click();
+  await p.locator(".sheet__card").getByText(/C'est prêt|L'export n'a pas marché/).first().waitFor({ timeout: 330000 });
+  console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 200)).catch(() => "no result"));
+};
+
 // Rushs says when a newer version is online, and one tap reloads it (version.json made to differ from this build)
 const studioUpdate = (id) => async (p) => {
   await p.route("**/studio/version.json*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "zzzzzzzz" }) }));
@@ -479,20 +513,13 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   // device (H.264 + AAC through WebCodecs, the AAC encoder's WebAssembly worker under the page's security policy)
   // (no probes here: the editor's security policy forbids the eval they use; what it says is read with locators)
   { id: "r-studio-home", ctx: mobile(true), url: "studio/", plain: 4000, act: async (p) => { console.log("  r-studio-home SAYS", await p.locator(".brand").innerText().catch(() => "no brand")); } },
-  { id: "r-studio-style", ctx: mobile(true), url: "studio/#style", plain: 5000, act: async (p) => { console.log("  r-studio-style SAYS", await p.locator(".bar-top__title").innerText().catch(() => "no title"), "|", await p.locator(".history li").allInnerTexts().then((l) => l.join(" ; ")).catch(() => "")); } },
-  { id: "r-studio-export", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-export") },
-  { id: "r-studio-export-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-export-wk") },
   // a rush where someone speaks and a B-roll: the derush (the words as the sound, B-roll over them)
-  { id: "r-studio-talk", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-talk", ["rush-talk.mp4", "rush-broll.mp4"]) },
-  { id: "r-studio-talk-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioExport("r-studio-talk-wk", ["rush-talk.mp4", "rush-broll.mp4"]) },
-  { id: "r-studio-finish", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFinish("r-studio-finish") },
-  { id: "r-studio-vlog", ctx: mobile(true), url: "studio/", plain: 3000, act: studioVlog("r-studio-vlog", "35dbad08-7ec") },
-  { id: "r-studio-vlog-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioVlog("r-studio-vlog-wk", "35dbad08-7ec") },
   { id: "r-studio-faces", ctx: mobile(true), url: "studio/", plain: 1500, act: studioFaces("r-studio-faces") },
   { id: "r-studio-faces-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 1500, act: studioFaces("r-studio-faces-wk") },
+  { id: "r-studio-duo", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDuo("r-studio-duo") },
+  { id: "r-studio-duo-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDuo("r-studio-duo-wk") },
   { id: "r-studio-update", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update") },
   { id: "r-studio-update-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update-wk") },
-  { id: "r-studio-finish-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFinish("r-studio-finish-wk") },
   // the map's loading settings (December 2026): the card, the light map, the relief up close, the diagnostic panel
   { id: "q-m-modes", ctx: mobile(false), url: "?mock", act: seq(ui("u.modesOpen.value = true"), wait(900)), noSettle: true },
   { id: "q-m-modes-light", ctx: mobile(false), url: "?mock", pre: prefs({ base: "explore", contours: true, sun: false, relief3d: true, quality: "light" }), act: seq(ui("u.modesOpen.value = true"), wait(900)), noSettle: true },
