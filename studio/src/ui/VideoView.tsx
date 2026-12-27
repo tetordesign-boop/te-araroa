@@ -167,9 +167,9 @@ export function VideoView({ project }: { project: Project }) {
                 <strong>Envoyer à Claude</strong>
                 <label class="note">
                   <span>Un mot pour Claude <small>(facultatif)</small></span>
-                  <textarea class="input textarea" rows={2} maxLength={1200} placeholder="La hutte de ce soir, un truc à expliquer, une blague à caser…" value={project.note ?? ""} onChange={(ev) => update(project.id, (p) => { p.note = (ev.target as HTMLTextAreaElement).value.trim() || undefined; })} />
+                  <textarea class="input textarea" rows={2} maxLength={1200} placeholder="La hutte de ce soir, un truc à expliquer, une blague à caser…" value={project.note ?? ""} onInput={(ev) => { const v = (ev.target as HTMLTextAreaElement).value; update(project.id, (p) => { p.note = v || undefined; }); }} />
                 </label>
-                <label class="dayrow"><span>Jour du trek</span><input class="input" type="number" inputMode="numeric" min={1} max={200} value={project.day ?? ""} aria-label="Jour du trek" onChange={(ev) => { const v = Math.round(Number((ev.target as HTMLInputElement).value)); update(project.id, (p) => { p.day = v >= 1 && v <= 200 ? v : undefined; }); }} /></label>
+                <label class="dayrow"><span>Jour du trek</span><input class="input" type="number" inputMode="numeric" min={1} max={200} value={project.day ?? ""} aria-label="Jour du trek" onInput={(ev) => { const v = Math.round(Number((ev.target as HTMLInputElement).value)); update(project.id, (p) => { p.day = v >= 1 && v <= 200 ? v : undefined; }); }} /></label>
                 <button type="button" class="btn btn--primary" onClick={() => void send()}><Icon name="share" size={18} />Envoyer à Claude</button>
                 <p class="muted small">Un petit .zip avec ta voix et quelques images, pas la vidéo. Envoie-le dans notre conversation.</p>
               </div>

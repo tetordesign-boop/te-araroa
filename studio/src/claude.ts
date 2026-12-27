@@ -232,7 +232,8 @@ export function sanitizeFinish(raw: unknown, project: Project): Edit {
 /** The music's file, downloaded from next to the pack. */
 export async function fetchMusic(t: Track, onProgress?: (f: number) => void): Promise<Blob> {
   const r = await fetch(new URL(`packs/${encodeURIComponent(t.file)}`, new URL(import.meta.env.BASE_URL, location.href)), { cache: "no-store" });
-  if (!r.ok || !r.body) throw new Error(String(r.status));
+  // (a page instead of the file, from a hotel's or a hut's network: not the music)
+  if (!r.ok || !r.body || /html/i.test(r.headers.get("content-type") ?? "")) throw new Error(String(r.status));
   const total = Number(r.headers.get("content-length")) || 0, parts: BlobPart[] = [], reader = r.body.getReader(); let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value as BlobPart); got += value.length; if (total) onProgress?.(Math.min(1, got / total)); }
   return new Blob(parts, { type: /mp3$/.test(t.file) ? "audio/mpeg" : "audio/mp4" });
