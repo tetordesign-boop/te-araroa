@@ -18,5 +18,5 @@ for arg in sys.argv[2:]:
         for k, x in X.items():
             seg = x[int(a * SR): int(b * SR)]
             seg = seg / max(1e-3, np.max(np.abs(seg))) * 0.9
-            s = recs[lg].create_stream(); s.accept_waveform(SR, seg); recs[lg].decode_stream(s)
+            s = recs[lg].create_stream(); s.set_option("max_tokens_per_second", "14"); s.accept_waveform(SR, seg); recs[lg].decode_stream(s)
             print(f"{a:6.1f}-{b:6.1f} {lg} {k:5s} | {s.result.text.strip()}", flush=True)
