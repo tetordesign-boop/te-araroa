@@ -27,6 +27,7 @@ function save() {
 export async function bootReels() {
   try { const all = await db.get<Reel[]>("meta", KEY); if (Array.isArray(all)) reels.value = all; } catch { /* the projects' own message says it */ }
   try { account.value = JSON.parse(localStorage.getItem(ACCOUNT) ?? "null"); } catch { /* asked again */ }
+  settle(); document.addEventListener("visibilitychange", () => { if (!document.hidden) settle(); });
   if (reels.value.some((r) => r.job && !r.job.error)) void run();
   if (session.value) void refresh();
   window.addEventListener("online", () => { if (session.value) void refresh(); });
@@ -234,7 +235,11 @@ export async function removeReel(id: string) {
   await save();
   if (r.fileKey) await deleteFile(r.fileKey);
 }
-/** shared by hand from the phone, and ticked off */
-export function byHand(id: string, n: Net, done: boolean) {
-  change(id, (r) => { r.posts = { ...r.posts }; if (done) r.posts[n] = { id: "", status: "sent", hand: true }; else delete r.posts[n]; });
+/** handed to the network's own app, which posts it at the hour he gave it, or right away; null: not done after all */
+export function byHand(id: string, n: Net, how: "scheduled" | "sent" | null) {
+  change(id, (r) => { r.posts = { ...r.posts }; if (how) r.posts[n] = { id: "", status: how, hand: true }; else delete r.posts[n]; });
+}
+/** the ones an app was to post by itself: their hour has passed, they're out */
+function settle() {
+  for (const r of reels.value) if (r.at && r.at < Date.now() && Object.values(r.posts ?? {}).some((p) => p.hand && p.status === "scheduled")) { change(r.id, (x) => { for (const p of Object.values(x.posts!)) if (p.hand && p.status === "scheduled") p.status = "sent"; }); void after(r.id); }
 }

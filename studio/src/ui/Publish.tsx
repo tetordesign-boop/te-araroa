@@ -42,9 +42,7 @@ export function Publish() {
     <div class="home pub">
       <header class="pub__head">
         <div class="brand"><Mark size={22} /><h1>Publier</h1></div>
-        <button type="button" class={`pub__acc${ok ? " is-ok" : ""}`} onClick={() => go({ name: "accounts" })}>
-          <i />{ok ? `${open.length} réseau${open.length > 1 ? "x" : ""}` : "Connecter"}
-        </button>
+        {ok && <button type="button" class="pub__acc is-ok" onClick={() => go({ name: "accounts" })}><i />{`${open.length} réseau${open.length > 1 ? "x" : ""}`}</button>}
       </header>
 
       <section class="cal" aria-label="Calendrier des réels">
@@ -75,7 +73,7 @@ export function Publish() {
         <Icon name="plus" size={22} /><span>{day && day >= today ? `Un réel pour le ${Number(day.slice(8))}` : "Ajouter un réel"}</span>
       </label>
 
-      {!all.length && <p class="hint">Choisis une vidéo finie, écris sa légende une fois, donne une date : elle part sur tous tes réseaux.</p>}
+      {!all.length && <p class="hint">Choisis une vidéo finie, écris sa légende une fois, donne une date : je te guide dans chaque appli.</p>}
       {groups.map(([title, list]) => (list.length > 0 || day) && (
         <section class="pub__group" key={title}>
           <h2>{title}{day && <button type="button" onClick={() => setDay(null)}>Tout voir</button>}</h2>

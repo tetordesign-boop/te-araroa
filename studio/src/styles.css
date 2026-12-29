@@ -248,9 +248,11 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .rv__foot .row .btn { flex: 1; }
 .rv__go { min-height: 58px; font-size: 17px; }
 .rv__going { font-weight: 700; }
-.handrow { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
-.handrow label { display: flex; align-items: center; gap: 12px; min-height: 44px; flex: 1; font-weight: 700; }
-.handrow input { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
+.hand { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 6px; border-radius: 16px; background: var(--panel); }
+.hand__top { display: flex; align-items: center; gap: 10px; min-height: 44px; } .hand__top strong { flex: 1; font-size: 17px; } .hand__top span { color: #8fe3b0; font-size: 14px; font-weight: 700; }
+.hand p { margin: 0; font-size: 14px; color: var(--muted); } .hand p.rv__warn { color: var(--accent); }
+.hand__more { display: flex; justify-content: space-between; gap: 12px; }
+.rv__buffer { align-self: center; color: var(--muted); }
 .rv__form { display: flex; flex-direction: column; gap: 10px; }
 .rv__steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .rv .row { align-items: center; justify-content: space-between; }

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { loadFile } from "../db";
 import { shareFile } from "../claude";
-import { blocking, captionFor, fromField, here, inFrance, missing, moments, netName, NETS, stateOf, TITLE_MAX, titleFor, toField, when, type Net, type Reel } from "../publish/model";
+import { blocking, captionFor, fromField, here, inFrance, missing, moments, NATIVE, netName, NETS, stateOf, TITLE_MAX, titleFor, toField, when, type Net, type Reel } from "../publish/model";
 import { account, byHand, change, going, halt, handOnly, launch, linked, removeReel, todo, unschedule } from "../publish/reels";
 import { session } from "../publish/server";
 import { go, say } from "../store";
@@ -20,24 +20,27 @@ export function ReelView({ reel: r }: { reel: Reel }) {
   const [own, setOwn] = useState<Net | null>(null);
   const [hand, setHand] = useState(false);
   const [url, setUrl] = useState("");
+  const file = useRef<File | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     let u = "";
-    if (r.fileKey) void loadFile(r.fileKey).then((b) => { u = URL.createObjectURL(b.type ? b : new Blob([b], { type: "video/mp4" })); setUrl(u); }).catch(() => {});
+    if (r.fileKey) void loadFile(r.fileKey).then((b) => { file.current = new File([b], "reel.mp4", { type: "video/mp4" }); u = URL.createObjectURL(file.current); setUrl(u); }).catch(() => {});
     return () => { if (u) URL.revokeObjectURL(u); };
   }, [r.fileKey]);
-  const set = (f: (x: Reel) => void) => change(r.id, f);
+  const set = (f: (x: Reel) => void) => change(r.id, f), later = !!r.at && r.at > Date.now() + 15 * 60_000;
   const words = missing(r), stops = blocking(r), tab: Net | "all" = own && r.nets.includes(own) ? own : "all";
   const byHandNow = manual.length > 0 && s !== "posted" && (auto || hand || Object.values(r.posts ?? {}).some((p) => p.hand));
 
+  // (the share sheet only opens straight after a tap: the video is ready beforehand, the caption copied on the way; the
+  // networks drop the text that comes with a video)
   const share = async (n: Net) => {
-    if (!r.fileKey) { say("La vidéo n'est plus sur le téléphone"); return; }
-    // (the caption first: the share sheet takes the screen, and networks drop the text that comes with a video)
-    await navigator.clipboard?.writeText(n === "youtube" ? `${titleFor(r)}\n\n${captionFor(r, n)}` : captionFor(r, n)).then(() => say("Légende copiée : colle-la dans l'appli", 4000), () => {});
-    const b = await loadFile(r.fileKey);
-    const how = await shareFile(new File([b], `${r.name.replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() || "reel"}.mp4`, { type: "video/mp4" }), r.name);
-    if (how === "shared") byHand(r.id, n, true);
+    const f = file.current && new File([file.current], `${r.name.normalize("NFD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "reel"}.mp4`, { type: "video/mp4" });
+    if (!f) { say(r.fileKey ? "Une seconde, je prépare la vidéo" : "La vidéo n'est plus sur le téléphone"); return; }
+    void navigator.clipboard?.writeText(n === "youtube" ? `${titleFor(r)}\n\n${captionFor(r, n)}` : captionFor(r, n)).then(() => say(`Légende copiée : colle-la dans ${NATIVE[n].app}`, 5000), () => {});
+    const how = await shareFile(f, r.name);
+    if (how === "shared") byHand(r.id, n, later ? "scheduled" : "sent");
   };
+  const copy = (n: Net) => void navigator.clipboard?.writeText(n === "youtube" ? `${titleFor(r)}\n\n${captionFor(r, n)}` : captionFor(r, n)).then(() => say("Légende copiée"), () => say("Ton navigateur refuse la copie"));
   const remove = async () => {
     if (!confirm(open ? "Retirer ce réel du calendrier et l'effacer d'ici ?" : "Effacer ce réel d'ici ? (La vidéo reste dans Photos.)")) return;
     if (open && !(await unschedule(r.id))) return;
@@ -46,7 +49,7 @@ export function ReelView({ reel: r }: { reel: Reel }) {
   };
 
   // (once it's on its way, how it's doing comes before the words)
-  const first = locked || !!r.job;
+  const first = locked || !!r.job || s === "scheduled";
   const foot = (
     <footer class="rv__foot">
         {r.job?.error ? (
@@ -61,7 +64,8 @@ export function ReelView({ reel: r }: { reel: Reel }) {
             <p class="hint">Garde Rushs ouvert. Si tu le fermes, l'envoi reprend où il en était.</p>
             <button type="button" class="btn" onClick={() => halt(r.id)}>Arrêter</button>
           </>
-        ) : s === "posted" ? <p class="rv__going">C'est en ligne partout.</p>
+        ) : s === "posted" ? <p class="rv__going">C'est publié partout.</p>
+          : s === "scheduled" && !open ? <p class="rv__going">{r.nets.every((n) => r.posts?.[n]) ? `Tout est programmé pour ${when(r.at ?? Date.now())}. Ton téléphone peut rester éteint.` : `Reste ${r.nets.filter((n) => !r.posts?.[n]).map(netName).join(" et ")}.`}</p>
           : open ? (
             <>
               <p class="rv__going">Programmé pour {when(r.at!)}{next.length ? `, sauf ${next.map(netName).join(" et ")}` : ". Ton téléphone peut rester éteint"}.</p>
@@ -78,8 +82,8 @@ export function ReelView({ reel: r }: { reel: Reel }) {
             </>
           ) : auto ? null : (
             <>
-              {!byHandNow && <button type="button" class="btn btn--primary rv__go" disabled={!!stops.length} onClick={() => setHand(true)}>Publier à la main</button>}
-              <button type="button" class="btn" onClick={() => go({ name: "accounts" })}>Connecter mes réseaux pour programmer</button>
+              {!byHandNow && <button type="button" class="btn btn--primary rv__go" disabled={!!stops.length} onClick={() => setHand(true)}>{later ? `Programmer pour ${when(r.at!)}` : "Publier maintenant"}</button>}
+              <button type="button" class="link rv__buffer" onClick={() => go({ name: "accounts" })}>Tout envoyer d'un coup avec Buffer (facultatif)</button>
             </>
           )}
       </footer>
@@ -104,7 +108,7 @@ export function ReelView({ reel: r }: { reel: Reel }) {
             return (
               <label key={n.id} class={`net${on ? " is-on" : ""}`}>
                 <input type="checkbox" checked={on} onChange={() => set((x) => { x.nets = NETS.map((m) => m.id).filter((m) => (m === n.id ? !on : x.nets.includes(m))); })} />
-                <span>{n.name}<small>{p ? { scheduled: "programmé", sending: "en route", sent: "en ligne", error: "refusé" }[p.status] : auto && on && !linked(n.id) ? "à la main" : ""}</small></span>
+                <span>{n.name}<small>{p ? { scheduled: "programmé", sending: "en route", sent: p.hand ? "publié" : "en ligne", error: "refusé" }[p.status] : auto && on && !linked(n.id) ? "à la main" : ""}</small></span>
               </label>
             );
           })}
@@ -149,14 +153,16 @@ export function ReelView({ reel: r }: { reel: Reel }) {
 
       {byHandNow && (
         <section class="rv__box">
-          <h2>À la main</h2>
-          <p class="hint">La légende se copie toute seule, puis tu choisis l'appli dans la feuille de partage.</p>
+          <h2>{later ? "Programmer dans chaque appli" : "Publier dans chaque appli"}</h2>
+          <p class="hint">{later ? <>Donne-leur la même heure : <strong>{when(r.at!)}</strong>. Elles publient toutes seules, téléphone éteint.</> : "La légende se copie toute seule : tu n'as plus qu'à la coller."}</p>
           {manual.map((n) => {
-            const ok = r.posts?.[n]?.status === "sent";
+            const p = r.posts?.[n], g_ = NATIVE[n], far = later && r.at! > Date.now() + g_.days * 86400000;
             return (
-              <div key={n} class="handrow">
-                <label><input type="checkbox" checked={ok} onChange={() => byHand(r.id, n, !ok)} />{netName(n)}</label>
-                <button type="button" class="btn btn--small" onClick={() => void share(n)}><Icon name="share" size={16} />{ok ? "Repartager" : "Partager"}</button>
+              <div key={n} class={`hand${p ? " is-done" : ""}`}>
+                <div class="hand__top"><strong>{netName(n)}</strong>{p && <span>{p.status === "scheduled" ? "programmé" : "publié"}</span>}<button type="button" class={`btn btn--small${p ? "" : " btn--primary"}`} disabled={!!stops.length} onClick={() => void share(n)}><Icon name="share" size={16} />{p ? "Refaire" : "Partager"}</button></div>
+                {!p && <p>{later ? g_.steps : "Colle la légende et publie."}{later && g_.need ? ` ${g_.need}` : ""}</p>}
+                {!p && far && <p class="rv__warn">Trop loin pour {g_.app} : {g_.days} jours maximum.</p>}
+                <div class="hand__more"><button type="button" class="link" onClick={() => copy(n)}>Copier la légende</button><button type="button" class="link" onClick={() => byHand(r.id, n, p ? null : later ? "scheduled" : "sent")}>{p ? "Pas fait, finalement" : "C'est déjà fait"}</button></div>
               </div>
             );
           })}
