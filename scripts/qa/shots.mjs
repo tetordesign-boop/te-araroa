@@ -383,18 +383,16 @@ const studioFaces = (id) => async (p) => {
 const studioPublier = (id) => async (p) => {
   const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname, says = (...a) => console.log(`  ${id} SAYS`, ...a);
   p.on("dialog", (d) => void d.accept());
-  await p.getByRole("button", { name: "Publier", exact: true }).click(); await p.waitForTimeout(700); await p.screenshot({ path: `${OUT}/${id}-1.png` });
+  await p.evaluate(() => { Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true }); Object.defineProperty(navigator, "share", { value: async (d) => { (window.__s ??= []).push(`${d.files[0].name} ${d.files[0].size}`); }, configurable: true }); });
+  await p.getByRole("button", { name: "Publier", exact: true }).click(); await p.waitForTimeout(700);
   await p.locator(".pub__cta input[type=file]").setInputFiles(fx("rush-talk.mp4"));
-  await p.waitForSelector(".rv__video video", { timeout: 90000 });
-  await p.locator(".rv__text").fill("28 kilomètres et une rivière jusqu'aux genoux."); await p.locator(".chips button").last().click(); await p.waitForTimeout(500);
-  says("date", await p.inputValue('input[type="datetime-local"]'), "|", await p.locator(".rv__box .hint").first().innerText(), "|", await p.locator(".rv__info").innerText());
-  await p.screenshot({ path: `${OUT}/${id}-2.png`, fullPage: true });
-  await p.getByRole("button", { name: "Publier à la main" }).click(); await p.waitForTimeout(300);
-  await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async (d) => { window.__shared = `${d.files[0].name} ${d.files[0].size} ${d.files[0].type}`; }; });
-  await p.locator(".handrow button").first().click(); await p.waitForTimeout(900); says("shared", await p.evaluate(() => window.__shared), "ticked", await p.locator(".handrow input").first().isChecked());
-  await p.getByRole("button", { name: "Connecter mes réseaux pour programmer" }).click(); await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}/${id}-3.png` });
-  await p.getByRole("button", { name: "Retour" }).click(); await p.waitForTimeout(400); await p.reload(); await p.waitForTimeout(3500);
-  says("after a reload", await p.locator(".reel").allInnerTexts().then((l) => l.join(" / ").replace(/\s+/g, " ")), "| wide", await p.evaluate(() => document.documentElement.scrollWidth)); await p.screenshot({ path: `${OUT}/${id}-4.png` });
+  await p.waitForSelector(".rv__video video", { timeout: 90000 }); await p.waitForTimeout(500);
+  await p.locator(".rv__text").fill("28 kilomètres et une rivière jusqu'aux genoux."); await p.locator(".chips button", { hasText: "Soir en France" }).click(); await p.waitForTimeout(300);
+  says("button", await p.locator(".rv__go").innerText(), "|", await p.locator(".rv__box .hint").first().innerText()); await p.locator(".rv__go").click(); await p.waitForTimeout(400);
+  const n = await p.locator(".hand").count(); for (let i = 0; i < n; i++) { await p.locator(".hand__top button").nth(i).click(); await p.waitForTimeout(600); }
+  says("shared", await p.evaluate(() => (window.__s ?? []).join(", ")), "|", await p.locator(".rv__going").first().innerText().catch(() => "?")); await p.screenshot({ path: `${OUT}/${id}-1.png`, fullPage: true });
+  await p.getByRole("button", { name: "Retour" }).click(); await p.waitForTimeout(500); await p.reload(); await p.waitForTimeout(3500);
+  says("after a reload", await p.locator(".reel").allInnerTexts().then((l) => l.join(" / ").replace(/\s+/g, " ")), "| wide", await p.evaluate(() => document.documentElement.scrollWidth)); await p.screenshot({ path: `${OUT}/${id}-2.png` });
 };
 // the figurine in Safari's engine: is the 3D there, and does she move?
 const studioFig = (id) => async (p) => {
