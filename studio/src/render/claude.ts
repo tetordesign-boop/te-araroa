@@ -1,5 +1,5 @@
-// Claude on the screen: the little chibi (bot.ts) comes in, answers Ewan in a speech bubble (French, the English under
-// it), acts, and leaves. One motion layer of kind "bot" is one appearance: `beats` are his acts, `lines` what he says.
+// Claude on the screen: the little chibi (bot.ts) comes in, says something to Ewan (his handwriting on the picture, the
+// English under it), acts, and leaves. One motion layer of kind "bot" is one appearance: `beats` are his acts, `lines` what he says.
 // Units of a 1080-wide frame, like motion3.ts.
 
 import type { BotLine, MotionLayer } from "../types";
@@ -64,58 +64,47 @@ function balance(c: Ctx, text: string, max: number): Row[] {
   return wrap(c, text, hi);
 }
 
-const PAPER = "#FFF8EA", INK = "#3B2317";
+const INK = "#1F1712", HAND = (px: number) => `700 ${px.toFixed(1)}px "Caveat", cursive`;
 /**
- * His bubble: cream paper with his own brown outline, the English in rust under the French; it swells in softly, its tail points at him,
- * words come up as he says them. (hx, hy): his head's top; the bubble stands above, or beside him when there is no room.
+ * What he says: no bubble, only his handwriting beside him, on the picture, the English small and plain under it. Three
+ * little strokes of the marker go from him to his words, which come up as he says them. (hx, hy): the middle of his
+ * head; `r` half its width.
  */
-function bubble(c: Ctx, l: BotLine, t: number, len: number, hx: number, hy: number, r: number, VH: number, size: number, side: number, beside: boolean) {
-  const shout = l.fr === l.fr.toUpperCase() && /\p{L}{3}/u.test(l.fr), px = (shout ? 56 : 45) * size, pe = 31 * size, max = Math.min((l.w ?? 640) * size, beside ? Math.max(260, (hx < VW / 2 ? 960 - hx : hx - 60) - r - 48 - 60 * size) : 1e9);
-  c.save(); c.textBaseline = "alphabetic"; c.textAlign = "left";
-  const ff = () => face(c, `${shout ? 900 : 800} ${px.toFixed(1)}px ${archivo(112)}`), fe = () => face(c, `650 ${pe.toFixed(1)}px ${archivo(104)}`);
-  ff(); const A = balance(c, l.fr, max); fe(); const B = l.en ? balance(c, l.en, max) : [];
-  const la = px * 1.12, le = pe * 1.2, pad = 30 * size, gap = B.length ? 13 * size : 0;
-  const w = Math.max(...A.map((q) => q.w), ...B.map((q) => q.w), 90) + pad * 2, h = A.length * la + gap + B.length * le + pad * 1.55;
-  // where: above his head, kept inside the frame; else beside his face
-  const top = VH * 0.055, above = !beside && hy - 26 * size - h >= top;
-  let x0: number, y0: number, tail: [number, number, number, number, number, number];
-  if (above) {
-    x0 = clamp(hx - w * (side > 0 ? 0.26 : 0.74), 44, VW - 44 - w); y0 = hy - 30 * size - h;
-    const bx = clamp(hx, x0 + 58, x0 + w - 58); tail = [bx - 21 * size, y0 + h - 2, lerp(bx, hx, 0.7), hy - 2, bx + 21 * size, y0 + h - 2];
-  } else {
-    const s = hx < VW / 2 ? 1 : -1; x0 = s > 0 ? hx + r + 48 : hx - r - 48 - w; y0 = Math.max(hy + r * 1.35 - h * 0.62, VH * 0.674);
-    const by = clamp(hy + r * 1.35, y0 + 46, y0 + h - 46), ex = s > 0 ? x0 + 2 : x0 + w - 2; tail = [ex, by - 19 * size, hx + s * (r + 12), by + 8, ex, by + 19 * size];
-  }
-  const k = spring(t, 15, 0.68), out = clamp((t - (len - 0.2)) / 0.2), z = lerp(0.12, 1, k) * (1 - 0.9 * easeIn(out));
-  c.globalAlpha *= clamp(t / 0.04) * (1 - clamp((out - 0.8) / 0.2));
-  c.translate(tail[2], tail[3]); c.scale(z, z); c.rotate((side > 0 ? 1 : -1) * 0.05 * (1 - k)); c.translate(-tail[2], -tail[3]);
-  const shape = new Path2D(); shape.roundRect(x0, y0, w, h, Math.min(44 * size, h / 2.2));
-  const tl = new Path2D(); tl.moveTo(tail[0], tail[1]); tl.quadraticCurveTo((tail[0] + tail[2]) / 2, (tail[1] + tail[3]) / 2 + (above ? 4 : 0), tail[2], tail[3]); tl.quadraticCurveTo((tail[4] + tail[2]) / 2, (tail[5] + tail[3]) / 2, tail[4], tail[5]); tl.closePath();
-  const all = new Path2D(); all.addPath(shape); all.addPath(tl);
-  c.lineJoin = "round"; c.strokeStyle = "#4A2A1C"; c.lineWidth = 11 * size;
-  c.shadowColor = "rgba(20,8,2,0.32)"; c.shadowBlur = 26 * U; c.shadowOffsetY = 9 * U; c.stroke(all); c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetY = 0;
-  { const g = c.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, "#FFFDF6"); g.addColorStop(1, PAPER); c.fillStyle = g; c.fill(shape); c.fillStyle = above ? PAPER : "#FFFAF0"; c.fill(tl); }
-  // the words, as he says them
-  const sy = syllables(l.fr, l.speed ?? 1), at = new Map<number, number>(); for (const s of sy) if (!at.has(s.w)) at.set(s.w, s.t);
-  const nf = wordsIn(l.fr).length, ne = l.en ? wordsIn(l.en).length : 1;
-  const word = (s: string, x: number, y: number, t0: number, big: number) => { const q = easeOut((t - t0) / 0.2); if (q <= 0) return; c.save(); c.globalAlpha *= q; c.translate(0, (1 - q) * big * 0.35); c.fillText(s, x, y); c.restore(); };
-  const hot = new Set((l.hot ?? "").toLowerCase().split(/\s+/).filter(Boolean)), bare = (s: string) => s.toLowerCase().replace(/^[^\p{L}\d+-]+|[^\p{L}\d%]+$/gu, "");
-  let y = y0 + pad * 0.72 + px * 0.86;
-  ff(); for (const q of A) { for (const o of q.words) { c.fillStyle = hot.has(bare(o.s)) ? "#E9530A" : INK; word(o.s, x0 + pad + o.x, y, at.get(o.i) ?? 0, px); } y += la; }
-  y += gap - la + le * 0.98 + px * 0.1;
-  fe(); c.fillStyle = "#A2592B"; for (const q of B) { for (const o of q.words) word(o.s, x0 + pad + o.x, y, (at.get(Math.min(nf - 1, Math.floor((o.i / ne) * nf))) ?? 0) + 0.03, pe); y += le; }
+function words(c: Ctx, l: BotLine, t: number, len: number, hx: number, hy: number, r: number, VH: number, size: number) {
+  const s = hx < VW / 2 ? 1 : -1, px = 70 * size, pe = 29 * size, room = (s > 0 ? VW - 54 - hx : hx - 54) - r - 62, max = Math.min((l.w ?? 520) * size, room);
+  c.save(); c.textBaseline = "alphabetic"; c.textAlign = "left"; c.lineJoin = c.lineCap = "round";
+  const ff = () => face(c, HAND(px)), fe = () => face(c, `600 ${pe.toFixed(1)}px ${archivo(100)}`);
+  ff(); const A = balance(c, l.fr, max); fe(); const B = l.en ? balance(c, l.en, max * 0.92) : [];
+  const la = px * 0.86, le = pe * 1.22, w = Math.max(...A.map((q) => q.w), ...B.map((q) => q.w)), h = A.length * la + (B.length ? 10 * size + B.length * le : 0);
+  const x0 = s > 0 ? hx + r + 62 : hx - r - 62 - w, y0 = clamp(hy - h / 2, VH * 0.05, VH * 0.83 - h), out = clamp((t - (len - 0.16)) / 0.16);
+  c.globalAlpha *= 1 - out;
+  const shadow = (col: string, blur: number, dy: number) => { c.shadowColor = col; c.shadowBlur = blur * U; c.shadowOffsetY = dy * U; };
+  // the three strokes
+  for (let i = -1; i <= 1; i++) { const q = easeOut((t - 0.03 * (i + 1)) / 0.16), a = i * 0.5 + 0.03 * Math.sin(Math.floor(t * 7) * 2.1 + i), d0 = r + 6, d1 = d0 + (i ? 15 : 20) * q; if (q <= 0) continue; c.beginPath(); c.moveTo(hx + s * Math.cos(a) * d0, hy + Math.sin(a) * d0); c.lineTo(hx + s * Math.cos(a) * d1, hy + Math.sin(a) * d1); c.strokeStyle = INK; c.lineWidth = 11; c.stroke(); c.strokeStyle = "#FFF9EC"; c.lineWidth = 5; c.stroke(); }
+  const sy = syllables(l.fr, l.speed ?? 1), at = new Map<number, number>(); for (const q of sy) if (!at.has(q.w)) at.set(q.w, q.t);
+  const nf = wordsIn(l.fr).length, ne = l.en ? wordsIn(l.en).length : 1, hot = new Set(wordsIn((l.hot ?? "").toLowerCase())), bare = (q: string) => q.toLowerCase().replace(/^[^\p{L}\d+-]+|[^\p{L}\d%]+$/gu, "");
+  const word = (q: string, x: number, y: number, t0: number, big: number, col: string, hand: boolean) => {
+    const k = easeOut((t - t0) / 0.18); if (k <= 0) return;
+    c.save(); c.globalAlpha *= clamp(k * 1.4); c.translate(x, y + (1 - k) * big * 0.25); if (hand) c.rotate((1 - k) * -0.05);
+    if (hand) { shadow("rgba(10,6,4,0.4)", 7, 2); c.strokeStyle = INK; c.lineWidth = big * 0.105; c.strokeText(q, 0, 0); shadow("transparent", 0, 0); } else { shadow("rgba(5,10,22,0.8)", 9, 2); c.strokeStyle = "rgba(8,14,28,0.55)"; c.lineWidth = 4.5; c.strokeText(q, 0, 0); shadow("transparent", 0, 0); }
+    c.fillStyle = col; c.fillText(q, 0, 0); c.restore();
+  };
+  let y = y0 + px * 0.66;
+  ff(); for (const q of A) { for (const o of q.words) word(o.s, x0 + o.x, y, at.get(o.i) ?? 0, px, hot.has(bare(o.s)) ? "#FF9A4D" : "#FFF9EC", true); y += la; }
+  y += (B.length ? 10 * size : 0) - la + le + px * 0.12;
+  fe(); for (const q of B) { for (const o of q.words) word(o.s, x0 + o.x + 3, y, (at.get(Math.min(nf - 1, Math.floor((o.i / ne) * nf))) ?? 0) + 0.03, pe, "#FFFFFF", false); y += le; }
   c.restore();
 }
 
-/** One appearance of Claude. x, y: his boots on the frame (0..1); size 1: his body is 250 wide. Low in the frame
- * (y > 0.79, the full-screen explanations), his bubble is beside him rather than over his head. */
+/** One appearance of Claude. x, y: his boots on the frame (0..1); size 1: his head is 160 wide. He stays small: one more
+ * thing on the picture, never the picture. */
 export function drawClaude(c: Ctx, H: number, u: number, m: MotionLayer, t: number, len: number) {
   c.save(); c.scale(u, u); U = u; appear(c, H / u, m, t, len); c.restore();
 }
 /** where he is at `t` of his appearance (px of the 1080 frame), his size and his squash */
 interface Spot { dx: number; dy: number; k: number; sq: number }
 function appear(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
-  const z = 1.12 * m.size, r = 104 * z, lines = m.lines ?? [], X = m.x * VW, Y = m.y * VH, way = m.enter ?? "bottom", bye = m.leave ?? way;
+  const z = 0.84 * m.size, r = 98 * z, lines = m.lines ?? [], X = m.x * VW, Y = m.y * VH, way = m.enter ?? "bottom", bye = m.leave ?? way;
   // what he says now
   let voice = 0, now: BotLine | undefined, t0 = 0, dur = 0;
   lines.forEach((l, i) => { const e = Math.min(l.end ?? (lines[i + 1]?.t ?? len - 0.2), len); if (t >= l.t && t < e) { now = l; t0 = l.t; dur = e - l.t; } });
@@ -154,5 +143,5 @@ function appear(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
   c.translate(X + s.dx, Y + s.dy); c.rotate(m.tilt ?? 0); c.scale(k * (1 + s.sq * 0.6), k * (1 - s.sq)); c.translate(0, -FLOOR);
   drawBot(c, poseAt(acts, t, voice, (q) => { const p = spot(q); return [p.dx / z, p.dy / z]; }), t, { sign: m.text, bust: m.bust, shadow: way === "peek" ? 0 : 1 });
   c.restore();
-  if (now) bubble(c, now, t - t0, dur, X + s.dx, Y + s.dy - (FLOOR + 100 + (m.bust ? 40 : 66)) * z, r, VH, m.bubble ?? 1, X < VW / 2 ? 1 : -1, m.y > 0.79);
+  if (now) words(c, now, t - t0, dur, X + s.dx, Y + s.dy - (FLOOR + 9) * z, r, VH, m.bubble ?? 1);
 }

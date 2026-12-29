@@ -81,6 +81,7 @@ class Vlog:
         for t, fin, fr, en, *o in say:
             o = dict(o[0]) if o else {}; h, db, sp = o.pop("humeur", 0), o.pop("db", None), o.get("speed", 1); need = parle.duree(fr, sp)
             if fin - t < need + .55: print(f"  ! trop court pour lire : {fr!r} ({fin - t:.1f} s, il en faut {need + .55:.1f})")
+            if any(x < fin - .1 and q > t + .1 for x, q in self.parle): print(f"  ! deux textes à la fois : {fr!r} pendant qu'Ewan parle. Une mimique sans texte, ou une pause.")
             if db is None: db = -18 if any(x < t + need and y > t for x, y in self.parle) else -13  # plus bas s'il coupe la parole
             L.append({"t": round(t - a, 3), "end": round(fin - a, 3), "fr": fr, "en": en, **o})
             if bruit: self.sfx += [{"id": f"v{len(self.sfx)}-{i}", **c} for i, c in enumerate(parle.cues(fr, t, db, sp, h, self.voix_claude, self.ton))]
