@@ -1,5 +1,5 @@
 // Claude, the little one who travels in Ewan's backpack and answers him: a doodle, drawn with a marker over the picture.
-// A big round head, two dots for eyes, a docker's beanie, an oversized hoodie, big shoes. Only just a robot: a small
+// A big round head, two big eyes under heavy lids, a docker's beanie, an oversized hoodie, big shoes. Only just a robot: a small
 // antenna, two round ears. The trail's orange marker is on his chest and on the label of his beanie.
 // Every pose is a function of time alone, so a frame can be drawn on its own (preview, scrub and export are the same).
 // Drawn in units: (0, 0) is his middle, the boots stand at y = FLOOR, the head is about 220 wide.
@@ -105,7 +105,7 @@ function pose(act: Act, t: number, dir = 1): Partial<Pose> {
     case "love": return { l: [-20, 92, 0.6], r: [20, 92, -0.6], eye: "heart", mc: 1, mw: 0.2, blush: 1, nod: 0.09 * s(t * 2.4), y: -3 * Math.abs(s(t * 2.4)) };
     case "cry": return { eye: "tear", tilt: -0.35, mc: -0.8, mw: 0.19, mo: 0.4 + 0.12 * s(t * 9), brow: 1, browTilt: -0.5, browY: 0.04, pitch: 0.06, l: [-72, 62, 0.8], r: [72, 62, -0.8], lh: "fist", rh: "fist", y: 1.5 * s(t * 9), nod: 0.04 * s(t * 3), blush: 0.9 };
     case "angry": return { tilt: 0.5, lid: 0.15, mc: -0.7, mw: 0.18, mo: 0.18, brow: 1, browTilt: 0.5, browY: -0.05, l: [-74, 92, -0.3], r: [74, 92, 0.3], lh: "fist", rh: "fist", x: 1.8 * s(t * 22), vein: 1, pitch: -0.08, blush: 1, sy: 1 + 0.02 * s(t * 7) };
-    case "nose": return { l: [-92, 76, -0.8], lh: "open", r: [12, 30, -0.5], rh: "hold", prop: "peg", lid: 0.35, tilt: -0.2, mc: -0.5, mw: 0.15, yaw: -0.12, nod: -0.1, brow: 1, browTilt: -0.25, browY: 0.1, sweat: 0.6 };
+    case "nose": return { l: [-92, 76, -0.8], lh: "open", r: [15, 42, -0.5], rh: "hold", prop: "peg", lid: 0.35, tilt: -0.2, mc: -0.5, mw: 0.15, yaw: -0.12, nod: -0.1, brow: 1, browTilt: -0.25, browY: 0.1, sweat: 0.6 };
     case "salute": return { r: [92, -16, -0.85], rh: "open", mc: 0.5, mw: 0.16, nod: 0.03, sy: 1.02, brow: 1, browY: 0.04 };
     case "thumb": return { r: [70 + 26 * k, 90 - 24 * k, 0.1], rh: "thumb", eye: t > 0.3 && t < 1.7 ? "happy" : "open", mc: 1, mw: 0.23, nod: 0.09 * k, yaw: 0.08 };
     case "load": return { eye: "load", mw: 0.1, mc: 0, nod: 0.05 * s(t * 1.8) };
@@ -182,14 +182,8 @@ export function poseAt(beats: Beat[], t: number, voice = 0, carry?: (t: number) 
 // pen's pressure, that trembles a little, overshoots where it closes, and is redrawn seven times a second (it "boils",
 // like a drawn cartoon) while the movement itself stays smooth. The colours are flat and laid slightly beside the line.
 const INK = "#1F1712", PAPER = "#FFF9EC", ORANGE = "#FF7A29";
-/** his colours: skin, cheeks, beanie (and its ribs), hoodie (and its shade), trousers */
-export const COLOURS = [
-  { skin: "#86D3C8", cheek: "#F0705A", hat: "#272A30", rib: "#5B616C", hood: "#E8D2A6", trousers: "#3C424D" },   // glacier
-  { skin: "#F2B57E", cheek: "#E4573D", hat: "#2F4A40", rib: "#6E9181", hood: "#EDE3D0", trousers: "#3B3A3F" },   // sable
-  { skin: "#B7A6EE", cheek: "#F0705A", hat: "#272A30", rib: "#5B616C", hood: "#F0B73F", trousers: "#3C424D" },   // lilas
-  { skin: "#F4CB57", cheek: "#EE6A45", hat: "#2B3A5C", rib: "#6D80AE", hood: "#D9DEE4", trousers: "#37404F" },   // soleil
-];
-let K = COLOURS[0];
+/** his colours (Ewan's choice, 29 Dec): electric violet, a black beanie, a black hoodie; `seam`: the lines that show on black */
+const K = { skin: "#7B5BE0", cheek: "#FFB3C9", hat: "#25272D", rib: "#626975", hood: "#2D3037", seam: "#7C8493", trousers: "#565D6B" };
 /** the drawing being shown (three of them take turns) and the line's own number */
 let BOIL = 0, NTH = 0;
 /** the first pass: every line wider and the colour of paper, so he reads on a night sky as on a white one */
@@ -232,16 +226,19 @@ function thing(c: Ctx, pts: Pts, col: string, w = 6) { flat(c, pts, col); ink(c,
 function headPts(): Pts { const n = 2.18; return [...Array(65)].map((_, i) => { const a = (i / 64) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), y = Math.sign(sa) * Math.abs(sa) ** (2 / n), x = Math.sign(ca) * Math.abs(ca) ** (2 / n) * (1 + 0.05 * y); return [x * RX, y * RY] as V2; }); }
 const HEAD = headPts();
 
+/** a finger: skin inside its line */
+function finger(c: Ctx, p: Pts) { ink(c, p, 15, { taper: 1 }); if (!EDGE) ink(c, p, 6.5, { col: K.skin, taper: 1 }); }
+
 /** an arm: one line, bent where it falls, and a small mitten */
 function limb(c: Ctx, h: [number, number, number], shape: Hand, side: number, held?: () => void) {
   const sx = side * 29, sy = 86, a = h[2], wx = h[0] - Math.sin(a) * 9, wy = h[1] + Math.cos(a) * 9, dx = wx - sx, dy = wy - sy, d = Math.hypot(dx, dy) || 1, slack = Math.max(0, 46 - d) * 0.5 + 7;
   const ex = (sx + wx) / 2 + (-dy / d) * slack * side * (dx * side > 0 ? 1 : -1), ey = (sy + wy) / 2 + 5 + Math.abs(dx / d) * slack;
   const sleeve = bez([sx, sy], [lerp(sx, ex, 0.66), lerp(sy, ey, 0.66)], [lerp(wx, ex, 0.66), lerp(wy, ey, 0.66)], [wx, wy]);
-  ink(c, sleeve, 25, { taper: 1 }); if (!EDGE) ink(c, sleeve, 14.5, { col: K.hood, taper: 1 });
+  ink(c, sleeve, 25, { taper: 1 }); if (!EDGE) { ink(c, sleeve, 17, { col: K.seam, taper: 1 }); ink(c, sleeve, 13.5, { col: K.hood, taper: 1 }); }
   held?.();
   c.save(); c.translate(h[0], h[1]); c.rotate(a); c.scale(-side, 1);
-  if (shape === "point") { ink(c, [[-2, -6], [-3, -30]], 8, { taper: 4 }); thing(c, ell(0, 0, 11.5, 11), K.skin, 5.5); }
-  else if (shape === "thumb") { ink(c, [[1, -8], [2, -27]], 9, { taper: 4 }); thing(c, ell(0, 1, 12, 11.5), K.skin, 5.5); }
+  if (shape === "point") { finger(c, [[-2, -6], [-3, -27]]); thing(c, ell(0, 0, 11.5, 11), K.skin, 5.5); }
+  else if (shape === "thumb") { finger(c, [[1, -8], [2, -24]]); thing(c, ell(0, 1, 12, 11.5), K.skin, 5.5); }
   else if (shape === "open") { thing(c, [...bez([-10, 9], [-15, -6], [-11, -22], [-1, -22]), ...bez([-1, -22], [8, -22], [10, -10], [8, -3]), ...bez([8, -3], [16, -12], [22, -4], [15, 3]), ...bez([15, 3], [10, 9], [6, 11], [-10, 9])], K.skin, 5.5); }
   else thing(c, ell(0, 0, 12, 12.5), K.skin, 5.5);
   c.restore();
@@ -268,22 +265,26 @@ function prop(c: Ctx, p: Pose, t: number, text = "") {
   c.restore();
 }
 
+/** how far his eyes are from the middle of his face */
+const EU = 22;
 function eyes(c: Ctx, X: (u: number) => number, y0: number, p: Pose, t: number) {
   for (const s of [-1, 1]) {
-    const x = X(s * 33) + p.lx * 6, y = y0 + p.ly * 5, k = clamp(1 - Math.max(0, s * p.yaw) * 0.55, 0.45, 1);
+    const x = X(s * EU) + p.lx * 3, y = y0 + p.ly * 2, k = clamp(1 - Math.max(0, s * p.yaw) * 0.55, 0.45, 1);
     c.save(); c.translate(x, y); c.scale(k, 1);
     if (p.eye === "open" || p.eye === "tear" || p.eye === "wide") {
-      const lid = clamp(p.lid);
-      if (p.eye === "wide" && lid < 0.8) { thing(c, ell(0, -1, 16, 18), "#FFFFFF", 5); c.fillStyle = INK; c.beginPath(); c.arc(p.lx * 3, p.ly * 3 - 1, 4.6, 0, 7); c.fill(); c.restore(); continue; }
-      if (lid > 0.8) ink(c, bez([-10, 0], [-5, 4], [5, 4], [10, 0]), 5.5);
-      else {
-        // a dot, a heavy lid over it when he judges or schemes
-        const cut = lid > 0.02 || Math.abs(p.tilt) > 0.05, drop = lerp(-12, 6, lid) + Math.abs(p.tilt) * 9, sl = p.tilt * 13 * -s; c.save(); if (cut) { c.beginPath(); c.moveTo(-30, drop - sl); c.lineTo(30, drop + sl); c.lineTo(30, 30); c.lineTo(-30, 30); c.closePath(); c.clip(); }
-        flat(c, ell(0, 0, 7.6, 10.5, 0, Math.PI * 2, 0, 20), INK); c.restore(); if (cut) ink(c, [[-13, drop - sl * 0.45], [13, drop + sl * 0.45]], 5.2);
-        if (p.eye === "tear") { const f = (t * 0.95 + (s > 0 ? 0.45 : 0)) % 1; c.save(); c.translate(s * 5, 14 + f * 34); c.globalAlpha *= clamp((1 - f) * 3); thing(c, [...bez([0, -10], [8, 2], [6, 8], [0, 8]), ...bez([0, 8], [-6, 8], [-8, 2], [0, -10])], "#8FDDF5", 3.4); c.restore(); }
-      }
+      // two big eyes side by side under heavy lids: he's seen it all. Raised brows open them, a shock opens them wide
+      const wide = p.eye === "wide", shut = wide ? clamp(p.lid) : clamp(Math.max(0, 0.3 - p.brow * Math.max(0, p.browY) * 1.7) + clamp(p.lid) * 0.72);
+      if (shut > 0.9) { ink(c, bez([-17, 1], [-8, 8], [8, 8], [17, 1]), 6); c.restore(); continue; }
+      const o = ell(0, 0, 18.5, wide ? 23 : 21), cut = lerp(-22, 20, shut), sl = p.tilt * 13 * -s, tear = p.eye === "tear";
+      flat(c, o, "#FFFFFF"); c.save(); c.beginPath(); o.forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b))); c.closePath(); c.clip();
+      flat(c, wide ? ell(p.lx * 5, p.ly * 5, 5, 5.6, 0, 7, 0, 18) : ell(-s * 3 + p.lx * 6, 4 + p.ly * 9, 7.4, 9, 0, 7, 0, 20), INK);
+      if (tear) { flat(c, ell(0, 21 + 1.5 * Math.sin(t * 9 + s), 24, 11, 0, 7, 0, 20), "#9BE2F7"); ink(c, bez([-19, 11], [-8, 8], [8, 8], [19, 11]), 3); }
+      if (shut > 0.02 || Math.abs(p.tilt) > 0.05) { flat(c, [[-30, -40], [30, -40], [30, cut + sl], [-30, cut - sl]], K.skin); ink(c, [[-30, cut - sl], [30, cut + sl]], 5.5); }
+      c.restore(); ink(c, o, 5.5, { close: true });
+      if (tear) { const f = (t * 0.95 + (s > 0 ? 0.45 : 0)) % 1; c.save(); c.translate(s * 10, 24 + f * 30); c.globalAlpha *= clamp((1 - f) * 3); thing(c, [...bez([0, -10], [8, 2], [6, 8], [0, 8]), ...bez([0, 8], [-6, 8], [-8, 2], [0, -10])], "#8FDDF5", 3.4); c.restore(); }
       c.restore(); continue;
     }
+    c.scale(1.22, 1.22);
     switch (p.eye) {
       case "happy": ink(c, bez([-12, 5], [-6, -11], [6, -11], [12, 5]), 6); break;
       case "closed": ink(c, bez([-12, -2], [-6, 7], [6, 7], [12, -2]), 6); break;
@@ -297,7 +298,7 @@ function eyes(c: Ctx, X: (u: number) => number, y0: number, p: Pose, t: number) 
     c.restore();
   }
   if (p.brow > 0.05) for (const s of [-1, 1]) {
-    const x = X(s * 33) + p.lx * 3, y = y0 - 22 - p.browY * 40 - (s > 0 ? p.browSkew : -p.browSkew * 0.4) * 46, a = -p.browTilt * 0.8 * s;
+    const x = X(s * (EU + 1)) + p.lx * 3, y = y0 - 28 - p.browY * 40 - (s > 0 ? p.browSkew : -p.browSkew * 0.4) * 46, a = -p.browTilt * 0.8 * s;
     c.save(); c.globalAlpha *= clamp(p.brow); c.translate(x, y); c.rotate(a); ink(c, bez([-10, 2], [-4, -2], [4, -2], [10, 2]), 5); c.restore();
   }
 }
@@ -309,10 +310,10 @@ function mouth(c: Ctx, X: (u: number) => number, y0: number, p: Pose) {
   c.restore();
 }
 
-export interface Look { sign?: string; bust?: boolean; shadow?: number; colour?: number }
+export interface Look { sign?: string; bust?: boolean; shadow?: number }
 /** Him, standing at (0, FLOOR). */
 export function drawBot(c: Ctx, p: Pose, t: number, look: Look = {}) {
-  BOIL = Math.floor(t * 7) % 3; K = COLOURS[look.colour ?? 0] ?? COLOURS[0];
+  BOIL = Math.floor(t * 7) % 3;
   for (const edge of [true, false]) { EDGE = edge; NTH = 0; figure(c, p, t, look); }
 }
 function figure(c: Ctx, p: Pose, t: number, look: Look) {
@@ -329,19 +330,19 @@ function figure(c: Ctx, p: Pose, t: number, look: Look) {
   c.translate(0, p.y + 140); c.rotate(p.rot); c.scale(p.sx, p.sy); c.translate(0, -140);
   // an oversized hoodie: its hood folded behind the neck, a pocket, two strings, the trail's marker on the chest
   thing(c, [...bez([-27, 62], [-41, 84], [-50, 112], [-42, 133]), ...bez([-42, 133], [-26, 141], [26, 141], [42, 133]), ...bez([42, 133], [50, 112], [41, 84], [27, 62])], K.hood, 6.5);
-  { const u = p.yaw * 10; if (!EDGE) { ink(c, bez([-40, 126], [-20, 133], [20, 133], [40, 126]), 3.6); ink(c, [...bez([u - 25, 129], [u - 22, 116], [u - 17, 110], [u - 13, 108], 8), ...bez([u - 13, 108], [u - 4, 107], [u + 4, 107], [u + 13, 108], 6), ...bez([u + 13, 108], [u + 17, 110], [u + 22, 116], [u + 25, 129], 8)], 4); } flat(c, [[u, 87], [u + 8, 101], [u - 8, 101]], ORANGE, 1, 1); }
+  { const u = p.yaw * 10; if (!EDGE) { ink(c, bez([-37, 125], [-20, 131], [20, 131], [37, 125]), 3.2, { col: K.seam }); ink(c, [...bez([u - 25, 129], [u - 22, 116], [u - 17, 110], [u - 13, 108], 8), ...bez([u - 13, 108], [u - 4, 107], [u + 4, 107], [u + 13, 108], 6), ...bez([u + 13, 108], [u + 17, 110], [u + 22, 116], [u + 25, 129], 8)], 3.6, { col: K.seam }); } flat(c, [[u, 87], [u + 8, 101], [u - 8, 101]], ORANGE, 1, 1); }
   const right = () => limb(c, p.r, p.rh, 1, p.prop !== "none" && p.prop !== "map" && p.prop !== "bag" ? () => prop(c, p, t, look.sign) : undefined), front = (h: [number, number, number]) => h[1] < 92 || Math.abs(h[0]) < 34;
   if (!front(p.l)) limb(c, p.l, p.lh, -1);
   if (!front(p.r) && p.prop === "none") right();
   thing(c, [...bez([-46, 66], [-40, 88], [40, 88], [46, 66]), ...bez([46, 66], [30, 56], [-30, 56], [-46, 66])], K.hood, 6);
-  if (!EDGE) for (const s of [-1, 1]) { const x = s * 13 + p.yaw * 8, w = p.tail * 5; ink(c, bez([x, 80], [x + w * 0.3, 88], [x + w * 0.7, 94], [x + w + s, 101]), 3.6); }
+  if (!EDGE) for (const s of [-1, 1]) { const x = s * 13 + p.yaw * 8, w = p.tail * 5; ink(c, bez([x, 80], [x + w * 0.3, 88], [x + w * 0.7, 94], [x + w + s, 101]), 3.8, { col: PAPER }); }
   // ---- the head
   c.save(); c.translate(p.hx, NECK + p.hy); c.rotate(p.nod); c.scale(2 - p.hs, p.hs); c.translate(0, HY - NECK);
   { const ax = 5 + p.yaw * -14, ay = -RY - 21, L = 23, a = p.ant, tx = ax + Math.sin(a) * L, ty = ay - Math.cos(a) * L; ink(c, bez([ax, ay], [ax, ay - L * 0.45], [tx - Math.sin(a) * 8, ty + 8], [tx, ty]), 6, { taper: 2 }); thing(c, ell(tx, ty - 6, 8.5, 8.5), "#FFC23D", 5); }
   for (const s of [-1, 1]) { const x = s * (RX - 1) - p.yaw * 10; thing(c, ell(x, 14, 10 - s * p.yaw * 5, 15), K.skin, 5.5); }
   flat(c, HEAD, K.skin); ink(c, HEAD, 7, { close: true });
   // a docker's beanie: short, worn high, a thick cuff with a woven label, the crown a little slouched
-  { const lift = -p.pitch * 34, mid = p.yaw * 0.4, low = (x: number) => -21 - 24 * Math.cos(clamp((x / RX - mid) * 1.25, -1.8, 1.8)) + lift, W = 91, H = 27, xs = [...Array(23)].map((_, i) => -W + (2 * W * i) / 22);
+  { const lift = -p.pitch * 34, mid = p.yaw * 0.4, low = (x: number) => -20 - 26 * Math.cos(clamp((x / RX - mid) * 1.25, -1.8, 1.8)) + lift, W = 91, H = 27, xs = [...Array(23)].map((_, i) => -W + (2 * W * i) / 22);
     const L: V2 = [-W + 9, low(-W + 9) - H + 4], R: V2 = [W - 9, low(W - 9) - H + 4], sl = 7 - p.yaw * 12 + p.ant * -8;
     thing(c, [...bez(L, [-W + 8, -96 + lift * 0.4], [-52 + sl, -110 + lift * 0.3], [2 + sl, -109 + lift * 0.3]), ...bez([2 + sl, -109 + lift * 0.3], [50 + sl, -109 + lift * 0.3], [W - 4, -92 + lift * 0.4], R), ...xs.slice().reverse().map((x) => [x * 0.92, low(x) - H + 5] as V2)], K.hat, 6.5);
     if (!EDGE) { ink(c, bez([-34 + sl, -101 + lift * 0.3], [-20 + sl, -94 + lift * 0.3], [2 + sl, -94 + lift * 0.3], [18 + sl, -99 + lift * 0.3]), 3.6, { col: K.rib }); ink(c, bez([44 + sl, -96 + lift * 0.3], [52 + sl, -86 + lift * 0.3], [56 + sl, -80 + lift * 0.3], [56 + sl, -72 + lift * 0.4]), 3.4, { col: K.rib }); }
@@ -350,9 +351,9 @@ function figure(c: Ctx, p: Pose, t: number, look: Look) {
       const lx = 37 + p.yaw * 22; c.save(); c.translate(lx, low(lx) - H / 2); c.rotate(0.13); thing(c, [[-14, -9], [0, -9.4], [14, -9], [14.4, 0], [14, 9], [0, 9.4], [-14, 9], [-14.4, 0], [-14, -9]], ORANGE, 4); flat(c, [[0, -5], [5.5, 4], [-5.5, 4]], PAPER); c.restore(); }
   }
   if (!EDGE) {
-  const X = (u: number) => u * (1 - 0.12 * Math.abs(p.yaw)) + p.yaw * 48, fy = 12 - p.pitch * 34;
-  for (const s of [-1, 1]) { const x = X(s * 58), o = clamp(0.35 + 0.65 * p.blush); if (Math.abs(x) > RX * 0.92) continue; c.save(); c.globalAlpha *= o; for (const q of [-5, 2, 9]) ink(c, [[x + q + 3, fy + 15], [x + q - 3, fy + 25]], 3.8, { col: K.cheek }); c.restore(); }
-  eyes(c, X, fy, p, t); mouth(c, X, fy + 25, p);
+  const X = (u: number) => u * (1 - 0.12 * Math.abs(p.yaw)) + p.yaw * 48, fy = 6 - p.pitch * 34;
+  for (const s of [-1, 1]) { const x = X(s * 63), o = clamp(0.35 + 0.65 * p.blush); if (Math.abs(x) > RX * 0.92) continue; c.save(); c.globalAlpha *= o; for (const q of [-5, 2, 9]) ink(c, [[x + q + 3, fy + 15], [x + q - 3, fy + 25]], 3.8, { col: K.cheek }); c.restore(); }
+  eyes(c, X, fy, p, t); mouth(c, X, fy + 37, p);
   if (p.sweat > 0.02) { const f = (t * 0.55) % 1; c.save(); c.globalAlpha *= p.sweat * clamp((1 - f) * 4); c.translate(76, -8 + f * 26); thing(c, [...bez([0, -11], [9, 2], [7, 9], [0, 9]), ...bez([0, 9], [-7, 9], [-9, 2], [0, -11])], "#9BE2F7", 3.6); c.restore(); }
   if (p.vein > 0.02) { c.save(); c.globalAlpha *= p.vein; c.translate(94, -84); for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); ink(c, bez([4, 15], [4, 6], [6, 4], [15, 4]), 5.4, { col: "#E8402F" }); } c.restore(); }
   }
