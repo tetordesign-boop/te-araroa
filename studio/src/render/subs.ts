@@ -1,5 +1,5 @@
 // The subtitles: Ewan's French comes up word by word as he says it, heavy and wide, an orange strip (the trail's tape)
-// sliding from word to word; the English sits under it in a light italic. Some words are set louder (SubWord.k), some
+// sliding from word to word; the English sits under it, small and plain. Some words are set louder (SubWord.k), some
 // take the shape of what they say (SubWord.fx, mots.ts), some fly off with their strip and become a label (SubWord.pin).
 // Units of a 1080-wide frame; a frame depends on the time alone.
 
@@ -15,7 +15,7 @@ const easeOut = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
 const spring = (t: number, w = 22, z = 0.52) => { if (t <= 0) return 0; const d = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(d * t) + ((z * w) / d) * Math.sin(d * t)); };
 const backOut = (x: number) => { const t = clamp(x), c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
-const PX = 63, EN = 53, MAX = 880, SIZE = { "": 1, hot: 1, big: 1.26, boom: 1.42 } as const;
+const PX = 51, EN = 32, MAX = 740, SIZE = { "": 1, hot: 1, big: 1.26, boom: 1.42 } as const;
 
 interface Placed { w: SubWord; i: number; x: number; y: number; width: number; px: number; row: number; hero?: boolean }
 interface Layout { words: Placed[]; rows: number; h: number; en: { s: string; w: number }[]; top: number }
@@ -34,9 +34,9 @@ function even(widths: number[], gaps: number, max: number): number[][] {
 }
 
 const setFr = (c: Ctx, px: number) => face(c, `900 ${px.toFixed(1)}px ${archivo(112)}`);
-const setEn = (c: Ctx) => face(c, `italic 400 ${EN}px "Instrument Serif", Georgia, serif`);
+const setEn = (c: Ctx) => face(c, `600 ${EN}px ${archivo(100)}`);
 
-const HERO = 184, HMAX = 880;
+const HERO = 122, HMAX = 660;
 function layout(c: Ctx, s: Sub, words: SubWord[], en: string, y: number, VH: number): Layout {
   const key = `${s.id}|${s.look ?? ""}|${words.map((w) => w.s + (w.k ?? "") + (w.fx ?? "")).join(" ")}|${en}|${y}|${VH}`, hit = cache.get(key);
   if (hit) return hit;
@@ -51,15 +51,15 @@ function layout(c: Ctx, s: Sub, words: SubWord[], en: string, y: number, VH: num
     if (s.look === "pile") {
       const sum = ids.reduce((a, i) => a + wd[i] + sp, -sp), want = Math.max(1, Math.min(4, Math.round(Math.sqrt(sum / 190))));
       let rows = rowsOf(ids.map((i) => wd[i]), sp, 1e9); for (let m = sum; rows.length < Math.min(want, ids.length) && m > 60; m *= 0.94) rows = rowsOf(ids.map((i) => wd[i]), sp, m);
-      for (const r of rows) { const w = r.reduce((a, j) => a + wd[ids[j]], 0) + sp * (r.length - 1), k = Math.min(760 / w, 2.35); lines.push({ ids: r.map((j) => ids[j]), k, gap: sp * k, up: 0, down: 0 }); }
+      for (const r of rows) { const w = r.reduce((a, j) => a + wd[ids[j]], 0) + sp * (r.length - 1), k = Math.min(560 / w, 2.35); lines.push({ ids: r.map((j) => ids[j]), k, gap: sp * k, up: 0, down: 0 }); }
     } else for (const r of even(ids.map((i) => wd[i] * fit), sp, MAX)) lines.push({ ids: r.map((j) => ids[j]), k: fit, gap: sp, up: 0, down: 0 });
     run = [];
   };
   words.forEach((w, i) => { if (!w.fx) { run.push(i); return; } close(); heroFont(c, 100); const w1 = c.measureText(w.s).width / 100, px = Math.min(HERO, HMAX / w1), [u, d] = ROOM[w.fx] ?? [0, 0]; pxs[i] = px; wd[i] = w1 * px; lines.push({ ids: [i], k: 1, gap: 0, up: u * px * (w.fx === "monte" || w.fx === "descend" ? Math.min(1, wd[i] / 700) : 1), down: d * px, hero: true }); });
   close();
   setEn(c); const ew = en ? en.split(/\s+/).filter(Boolean) : [], es = c.measureText(" ").width;
-  const er = en ? even(ew.map((x) => c.measureText(x).width), es, 800).map((r) => { const t = r.map((i) => ew[i]).join(" "); return { s: t, w: c.measureText(t).width }; }) : [];
-  const tight = s.look === "pile" ? 0.98 : 1.17, rh = lines.map((l) => (l.hero ? pxs[l.ids[0]] * 1.02 + l.up + l.down + 14 : Math.max(...l.ids.map((i) => pxs[i] * l.k)) * tight)), h = rh.reduce((a, b) => a + b, 0) + (er.length ? 12 + er.length * EN * 1.06 : 0);
+  const er = en ? even(ew.map((x) => c.measureText(x).width), es, 640).map((r) => { const t = r.map((i) => ew[i]).join(" "); return { s: t, w: c.measureText(t).width }; }) : [];
+  const tight = s.look === "pile" ? 0.98 : 1.17, rh = lines.map((l) => (l.hero ? pxs[l.ids[0]] * 1.02 + l.up + l.down + 14 : Math.max(...l.ids.map((i) => pxs[i] * l.k)) * tight)), h = rh.reduce((a, b) => a + b, 0) + (er.length ? 13 + er.length * EN * 1.2 : 0);
   // (the block grows upwards: never under what the apps put at the bottom of the frame)
   const top = Math.min(y * VH - h / 2, 0.83 * VH - h); const out: Placed[] = []; let yy = top;
   lines.forEach((l, k) => {
@@ -86,7 +86,7 @@ function strip(c: Ctx, w: number, px: number) {
 }
 const shadowOf = (c: Ctx, U: number) => (col: string, blur: number, dy: number) => { c.shadowColor = col; c.shadowBlur = blur * U; c.shadowOffsetY = dy * U; };
 const wordsOf = (s: Sub, lang: SubLang) => (lang === "en" && s.en ? timed(s.en, s.start, s.end) : s.words);
-const layoutOf = (c: Ctx, s: Sub, lang: SubLang, VH: number) => layout(c, s, wordsOf(s, lang), lang === "both" ? s.en ?? "" : "", s.y ?? 0.715, VH);
+const layoutOf = (c: Ctx, s: Sub, lang: SubLang, VH: number) => layout(c, s, wordsOf(s, lang), lang === "both" ? s.en ?? "" : "", s.y ?? 0.6, VH);
 /** when a word that becomes a label takes off */
 const leaves = (w: SubWord) => w.t + 0.5;
 
@@ -117,22 +117,22 @@ function draw(c: Ctx, U: number, VH: number, s: Sub, t: number, lang: SubLang) {
       c.restore(); continue;
     }
     if (a < 0) { // not said yet: there, in the shade, so the eye can read ahead
-      const k = easeOut((t - s.start - p.row * 0.04) / 0.14); c.save(); c.globalAlpha *= 0.42 * k; c.translate(0, (1 - k) * 14); setFr(c, p.px); c.lineJoin = "round"; c.lineWidth = p.px * 0.11; c.strokeStyle = "rgba(8,14,28,0.7)"; c.strokeText(p.w.s, p.x, p.y); c.fillStyle = "#DCE6F6"; c.fillText(p.w.s, p.x, p.y); c.restore(); continue;
+      const k = easeOut((t - s.start - p.row * 0.04) / 0.14); c.save(); c.globalAlpha *= 0.5 * k; c.translate(0, (1 - k) * 10); setFr(c, p.px); shadow("rgba(5,10,22,0.8)", 10, 2); c.fillStyle = "#FFFFFF"; c.fillText(p.w.s, p.x, p.y); c.restore(); continue;
     }
     // said: it jumps up on a spring, turned a little one way or the other
-    const boom = p.w.k === "boom", k = spring(a, 23, 0.5), z = p.w.k === "big" || boom ? lerp(boom ? 1.75 : 1.42, 1, backOut(a / 0.22)) : lerp(0.84, 1, k), on = p.i === now && !(p.w.pin && t >= leaves(p.w));
+    const boom = p.w.k === "boom", k = spring(a, 23, 0.5), z = p.w.k === "big" || boom ? lerp(boom ? 1.75 : 1.42, 1, backOut(a / 0.22)) : lerp(0.84, 1, k), on = (p.i === now || (p.i === now - 1 && t - words[now].t < 0.13)) && !(p.w.pin && t >= leaves(p.w));
     c.save(); c.globalAlpha *= lerp(0.42, 1, clamp(a / 0.05)) * (1 - o);
     c.translate(p.x + p.width / 2, p.y - p.px * 0.35 + (1 - k) * p.px * 0.26 - 0.3 * p.px * o); c.rotate((1 - k) * (p.i % 2 ? 0.1 : -0.1));
     if (boom) { const j = Math.exp(-6 * a) * 16; c.translate(Math.sin(a * 91) * j, Math.cos(a * 77) * j * 0.6); c.rotate(Math.sin(a * 63) * 0.05 * Math.exp(-6 * a)); }
     c.scale(z * (1 - 0.2 * o), z * (1 - 0.2 * o)); c.translate(-p.width / 2, p.px * 0.35); setFr(c, p.px);
     const loud = p.w.k && !on; c.fillStyle = loud ? (boom ? "#FF7A45" : "#FFB35C") : "#FFFFFF";
-    c.lineJoin = "round"; c.lineWidth = p.px * 0.13; c.strokeStyle = on ? "rgba(120,38,0,0.35)" : "rgba(8,14,28,0.78)";
+    c.lineJoin = "round"; c.lineWidth = p.px * 0.1; c.strokeStyle = on ? "rgba(120,38,0,0.35)" : "rgba(8,14,28,0.78)";
     if (!on) { shadow("rgba(5,10,22,0.55)", 16, 5); c.strokeText(p.w.s, 0, 0); shadow("transparent", 0, 0); }
     c.fillText(p.w.s, 0, 0); c.restore();
   }
   if (l.en.length) {
-    const k = easeOut((t - s.start - 0.08) / 0.25); c.globalAlpha *= k * (1 - gone(n - 1)); setEn(c); c.textAlign = "center"; let y = l.top + l.h - (l.en.length - 1) * EN * 1.06 - EN * 0.22;
-    for (const r of l.en) { c.lineJoin = "round"; c.lineWidth = 7.5; c.strokeStyle = "rgba(8,14,28,0.82)"; shadow("rgba(5,10,22,0.7)", 14, 4); c.strokeText(r.s, 540, y); shadow("transparent", 0, 0); c.fillStyle = "#FFEBCB"; c.fillText(r.s, 540, y); y += EN * 1.06; }
+    const k = easeOut((t - s.start - 0.08) / 0.25); c.globalAlpha *= k * (1 - gone(n - 1)); setEn(c); c.textAlign = "center"; let y = l.top + l.h - (l.en.length - 1) * EN * 1.2 - EN * 0.28;
+    for (const r of l.en) { c.lineJoin = "round"; c.lineWidth = 4.5; c.strokeStyle = "rgba(8,14,28,0.55)"; shadow("rgba(5,10,22,0.8)", 9, 2); c.strokeText(r.s, 540, y); shadow("transparent", 0, 0); c.fillStyle = "#FFFFFF"; c.fillText(r.s, 540, y); y += EN * 1.2; }
   }
   c.restore();
 }
@@ -144,10 +144,10 @@ function pins(c: Ctx, U: number, VH: number, s: Sub, t: number, lang: SubLang) {
     const q = w.pin; if (!q || w.fx || t < leaves(w) || t >= q.until) continue;
     const p = layoutOf(c, s, lang, VH).words.find((x) => x.w === w); if (!p) continue;
     const a = t - leaves(w), k = spring(a, 9.5, 0.72), f = clamp(k), out = clamp((t - (q.until - 0.3)) / 0.3), e = out * out * (2.6 * out - 1.6), X = q.x * 1080, Y = q.y * VH, x0 = p.x + p.width / 2, y0 = p.y - p.px * 0.345, shadow = shadowOf(c, U);
-    const px = lerp(p.px, 58, f), z = lerp(1, 58 / p.px, f), wd = p.width * z, land = clamp((a - 0.42) / 0.3), en = lang === "both" ? q.en ?? "" : "";
+    const px = lerp(p.px, 46, f), z = lerp(1, 46 / p.px, f), wd = p.width * z, land = clamp((a - 0.42) / 0.3), en = lang === "both" ? q.en ?? "" : "";
     c.save(); c.translate(lerp(x0, X, k), lerp(y0, Y, k) - Math.sin(f * Math.PI) * 70); c.rotate(-0.16 * Math.sin(f * Math.PI) - 0.02 * f + 0.02 * Math.sin(t * 1.9) * land); { const h = Math.max(0.001, 1 - e); c.scale(h, h); }
     if (en && land > 0) { // the English, a tab that slides out from under the strip
-      face(c, `700 31px ${archivo(104)}`); const ew = c.measureText(en).width + 40, d = easeOut(land); c.save(); c.translate(-wd / 2 + ew / 2 + 6, lerp(6, 53, d)); shadow("rgba(5,10,22,0.45)", 16, 6); c.fillStyle = "#101B31"; c.beginPath(); c.roundRect(-ew / 2, -23, ew, 46, 11); c.fill(); shadow("transparent", 0, 0); c.textAlign = "center"; c.textBaseline = "alphabetic"; c.fillStyle = "#5CD6E6"; c.globalAlpha *= d; c.fillText(en, 0, 11); c.restore();
+      face(c, `700 26px ${archivo(104)}`); const ew = c.measureText(en).width + 40, d = easeOut(land); c.save(); c.translate(-wd / 2 + ew / 2 + 6, lerp(6, 53, d)); shadow("rgba(5,10,22,0.45)", 16, 6); c.fillStyle = "#101B31"; c.beginPath(); c.roundRect(-ew / 2, -23, ew, 46, 11); c.fill(); shadow("transparent", 0, 0); c.textAlign = "center"; c.textBaseline = "alphabetic"; c.fillStyle = "#5CD6E6"; c.globalAlpha *= d; c.fillText(en, 0, 11); c.restore();
     }
     // the pin under the label: the trail's marker, upside down, pointing at the place
     shadow("rgba(5,10,22,0.45)", 20, 8); c.fillStyle = "#EC5203"; if (!en && land > 0) { c.save(); c.translate(0, px * 0.45); c.scale(easeOut(land), easeOut(land)); c.beginPath(); c.moveTo(-20, 0); c.lineTo(20, 0); c.lineTo(0, 34); c.closePath(); c.fill(); c.restore(); }

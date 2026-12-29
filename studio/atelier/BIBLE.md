@@ -6,11 +6,11 @@ Ce que Claude relit avant chaque vidéo. Le duo fait la série : le sentier est 
 
 - **Ewan** : marche le Te Araroa (île du Sud, départ de Ship Cove le 17 décembre 2026). Spontané, se moque
   de lui-même, oublie les chiffres. C'est lui le héros.
-- **Claude** : un petit bonhomme chibi qui voyage dans son sac (redessiné le 28 déc. : « juste un truc simple, chibi, mignon »,
-  « vite fait robotique, mais pas autant »). Une grosse tête, de grands yeux, des joues roses, un bonnet orange, une écharpe
-  turquoise, des moufles, des petites chaussures. De robot, il n'a que l'antenne et les oreilles ; le triangle orange du sentier
-  est cousu sur son ventre. Il est adorable et il parle mal : c'est ça qui est drôle. Il a toutes les données et aucune patience.
-  Il se croit indispensable. Il n'a jamais marché un seul kilomètre, et ça se retourne parfois contre lui.
+- **Claude** : un petit bonhomme dessiné au feutre, comme griffonné sur l'image (29 déc. : le chibi lisse et brillant « faisait
+  trop IA »). Grosse tête ronde, deux points pour les yeux, un bonnet orange, une antenne et deux oreilles pour le côté robot,
+  des bras et des jambes d'un trait. Le trait tremble et change de dessin sept fois par seconde ; à-plats, jamais de dégradé, de
+  reflet ni de contour parfait. Il est adorable et il parle mal : c'est ça qui est drôle. Il a toutes les données et aucune
+  patience. Il se croit indispensable. Il n'a jamais marché un seul kilomètre, et ça se retourne parfois contre lui.
 - **« Maître »** (Ewan, 29 déc.) : Claude joue le petit serviteur sournois. Il l'appelle maître, se courbe, se frotte les moufles
   (`serve`), puis pense tout haut des horreurs avec un sourire en coin (`sly`). Poli devant, vache derrière : la chute vient de là.
   Il garde aussi un trésor, le sac de semoule, qu'il ne partage pas (`hoard`). C'est un type vieux comme le conte, et Claude
@@ -35,13 +35,21 @@ Ce que Claude relit avant chaque vidéo. Le duo fait la série : le sentier est 
   blessure ou d'un vrai coup de moins bien : là, il aide ou il se tait.
 - Parler par-dessus Ewan pour un détail, couvrir son visage, ou se mettre sur ce qu'il montre.
 
+## Un seul texte à la fois (Ewan, 29 déc. : « sinon ça fera trop de données sur l'écran »)
+
+- Quand Ewan parle, Claude se tait : au mieux une mimique, petit, sans texte. Il ne parle que dans un silence ou pendant une pause
+  (`pauses=`, l'image attend). `habiller.py` prévient quand deux textes se croisent.
+- Pas de bulle, pas de fond blanc : son écriture à la main, à côté de lui, sur l'image.
+- Il reste petit (`size` autour de 1, 1,4 au plus quand il arrête la bande). C'est un élément en plus, jamais l'image.
+- Le texte est vers le milieu de l'écran (`y` = .6), petit, l'anglais dessous en lettres droites, jamais en italique.
+
 ## Quand il apparaît
 
 | Ewan… | Claude… |
 | --- | --- |
 | montre quelque chose (« regardez l'eau », une vue, un animal) | **ne fait rien.** Sous-titres et musique seulement. Au mieux il revient après. |
 | l'appelle (« vas-y Claude », « Claude vous dira ») | arrête la bande (`freeze`) ou prend tout l'écran (`brief`, `tally`, `fiche`), 8 à 15 s, avec les vraies données |
-| se vante, se plaint, dit n'importe quoi | une réplique, 2 à 4 s, sur le côté |
+| se vante, se plaint, dit n'importe quoi | une mimique sans texte, 2 à 4 s, sur le côté ; la réplique au prochain silence |
 | ne se souvient plus d'un chiffre, d'un nom | le lui donne, avec mépris |
 | est vraiment ému, ou épuisé | reste discret, ou dit une phrase gentille |
 
@@ -51,7 +59,7 @@ motions qu'avant : quand ses images parlent, on les laisse parler.
 
 ## Les sous-titres
 
-Même dessin que les motions, et ils bougent avec elles (Ewan, 29 déc.). Une phrase sur trois ou quatre, un mot prend la forme de
+Même dessin que les motions, et ils bougent avec elles (Ewan, 29 déc.). Deux ou trois fois par minute, un mot prend la forme de
 ce qu'il dit (`<eau:l'eau>`, `<casse:PÉTÉ>`, `<monte:MONTÉE>`…) ou s'envole pour devenir une étiquette posée sur l'image
 (`<pin:spot>`). Pas plus : le reste doit se lire sans y penser. Quand il montre quelque chose, un mot au plus, et rien d'autre.
 Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phrase va trop vite. Jamais sur son visage (`y=`).

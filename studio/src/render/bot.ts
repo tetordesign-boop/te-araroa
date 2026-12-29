@@ -1,17 +1,17 @@
-// Claude, the little one who travels in Ewan's backpack and answers him. A chibi: a head as soft as a mochi, twice the
-// size of his body, big shiny eyes, pink cheeks, mittens, tiny boots. Only just a robot: an antenna with a little light,
-// two round ears. On his belly, a patch: the trail's orange marker.
+// Claude, the little one who travels in Ewan's backpack and answers him: a doodle, drawn with a marker over the picture.
+// A big round head, two dots for eyes, an orange hat, a body like a bean, arms and legs of one line each. Only just a
+// robot: a small antenna, two round ears. On his belly, the trail's orange marker.
 // Every pose is a function of time alone, so a frame can be drawn on its own (preview, scrub and export are the same).
 // Drawn in units: (0, 0) is his middle, the boots stand at y = FLOOR, the head is about 220 wide.
 
-import { setFace as face, archivo } from "./faces";
+import { setFace as face } from "./faces";
 
 type Ctx = CanvasRenderingContext2D;
 type V2 = [number, number];
 
 export const FLOOR = 158;
 /** the head: its middle and its half sizes */
-const HY = -20, RX = 108, RY = 88;
+const HY = -9, RX = 96, RY = 80;
 const NECK = 66;
 
 export type Eye = "open" | "happy" | "closed" | "x" | "heart" | "star" | "load" | "dizzy" | "money" | "wide" | "tear";
@@ -178,203 +178,172 @@ export function poseAt(beats: Beat[], t: number, voice = 0, carry?: (t: number) 
 }
 
 // ------------------------------------------------------------------ drawing
-/** device pixels per unit: a canvas' shadows don't follow its scale */
-let PX = 1;
-const INK = "#4A2A1C", CREAM = "#FFF4E2", CREAM2 = "#F3DABA", ORANGE = "#FF8A3C", ORANGE2 = "#EE6A1B", TEAL = "#3FB6B0", TEAL2 = "#2A8C8C", EYE = "#33201A", LINE = 5;
+// By hand, with a marker: no gradient, no gloss, no perfect curve. Each line is a ribbon whose width breathes like a
+// pen's pressure, that trembles a little, overshoots where it closes, and is redrawn seven times a second (it "boils",
+// like a drawn cartoon) while the movement itself stays smooth. The colours are flat and laid slightly beside the line.
+const INK = "#1F1712", PAPER = "#FFF9EC", ORANGE = "#FF7A29", PINK = "#FF8F6B";
+/** the drawing being shown (three of them take turns) and the line's own number */
+let BOIL = 0, NTH = 0;
+/** the first pass: every line wider and the colour of paper, so he reads on a night sky as on a white one */
+let EDGE = false;
+type Pts = V2[];
 
-/** a point of the head (u: longitude, v: latitude, from the middle of the face), as drawn; z > 0 = facing us */
-type Ball = (u: number, v: number) => [number, number, number];
-const ball = (yaw: number, pitch: number): Ball => (u, v) => {
-  const cv = Math.cos(v), x = Math.sin(u + yaw) * cv, y0 = Math.sin(v), z0 = Math.cos(u + yaw) * cv;
-  const cp = Math.cos(pitch), sp = Math.sin(pitch);
-  return [x * RX, -(y0 * cp + z0 * sp) * RY, z0 * cp - y0 * sp];
-};
-
-/** the head: a mochi, a little wider at the cheeks than on top */
-function headPath(grow = 0): Path2D {
-  const p = new Path2D(), n = 2.45;
-  for (let i = 0; i <= 72; i++) { const a = (i / 72) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), y = Math.sign(sa) * Math.abs(sa) ** (2 / n), x = Math.sign(ca) * Math.abs(ca) ** (2 / n) * (1 + 0.055 * y); if (i) p.lineTo(x * (RX + grow), y * (RY + grow)); else p.moveTo(x * (RX + grow), y * (RY + grow)); }
-  p.closePath(); return p;
+const ell = (x: number, y: number, rx: number, ry: number, a0 = 0, a1 = Math.PI * 2, rot = 0, n = 40): Pts => [...Array(n + 1)].map((_, i) => { const a = a0 + ((a1 - a0) * i) / n, px = Math.cos(a) * rx, py = Math.sin(a) * ry; return [x + px * Math.cos(rot) - py * Math.sin(rot), y + px * Math.sin(rot) + py * Math.cos(rot)]; });
+const bez = (a: V2, b: V2, d: V2, e: V2, n = 18): Pts => [...Array(n + 1)].map((_, i) => { const t = i / n, u = 1 - t; return [u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * d[0] + t * t * t * e[0], u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * d[1] + t * t * t * e[1]]; });
+/** points every ~5 units, with the length run so far */
+function even(p: Pts): [number, number, number][] {
+  const out: [number, number, number][] = [[p[0][0], p[0][1], 0]]; let s = 0, left = 5;
+  for (let i = 1; i < p.length; i++) {
+    let [x, y] = p[i - 1]; const [x1, y1] = p[i]; let d = Math.hypot(x1 - x, y1 - y);
+    while (d >= left) { const k = left / d; x += (x1 - x) * k; y += (y1 - y) * k; d -= left; s += left; out.push([x, y, s]); left = 5; }
+    left -= d; s += d; if (i === p.length - 1 && d > 0.8) out.push([x1, y1, s]);
+  }
+  return out;
 }
-const HEAD = typeof Path2D === "undefined" ? null : headPath();
-
-/** the trail's marker, New Zealand's orange triangle, soft-cornered: the patch on his belly */
-function marker(c: Ctx, s: number) {
-  c.beginPath(); c.moveTo(0, -s); c.lineTo(s * 0.92, s * 0.62); c.lineTo(-s * 0.92, s * 0.62); c.closePath();
-  c.lineJoin = "round"; c.strokeStyle = INK; c.lineWidth = s * 0.7 + 6; c.stroke(); c.strokeStyle = ORANGE; c.lineWidth = s * 0.7; c.stroke(); c.fillStyle = ORANGE; c.fill();
+/** one stroke of the marker */
+function ink(c: Ctx, pts: Pts, w = 6.5, o: { close?: boolean; col?: string; shake?: number; taper?: number } = {}) {
+  if (EDGE) { w += 8; o = { ...o, col: PAPER, taper: 0 }; }
+  const id = ++NTH * 13.7 + BOIL * 41.3, A = (o.shake ?? 1) * 1.15; let p = even(pts); if (p.length < 2) return;
+  if (o.close) { // (a hand never closes a loop quite where it started)
+    const k = 3 + Math.floor(hash(NTH) * 3), j = Math.floor(hash(NTH, 2) * p.length); p = [...p.slice(j), ...p.slice(1, j + 1)]; let s = 0; p = p.map((q, i) => { if (i) s += Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]); return [q[0], q[1], s]; }); const L = p[p.length - 1][2]; for (let i = 1; i <= k && i < p.length; i++) p.push([p[i][0] + i * 0.35, p[i][1] - i * 0.3, L + i * 5]);
+  }
+  const L = p[p.length - 1][2], a: V2[] = [], b: V2[] = [], tp = Math.min(o.taper ?? 14, L * 0.45);
+  for (let i = 0; i < p.length; i++) {
+    const q = p[Math.max(0, i - 1)], r = p[Math.min(p.length - 1, i + 1)], dx = r[0] - q[0], dy = r[1] - q[1], d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, s = p[i][2];
+    const n = (Math.sin(s * 0.047 + id) * 0.62 + Math.sin(s * 0.113 + id * 1.7) * 0.38) * A, e = Math.min(1, 0.45 + 0.55 * Math.min(s, L - s) / Math.max(1, tp) + (EDGE ? 1 : 0)), h = (w / 2) * e * (0.86 + 0.2 * Math.sin(s * 0.036 + id * 0.6) + 0.06 * Math.sin(s * 0.21 + id));
+    a.push([p[i][0] + nx * (n + h), p[i][1] + ny * (n + h)]); b.push([p[i][0] + nx * (n - h), p[i][1] + ny * (n - h)]);
+  }
+  c.fillStyle = o.col ?? INK; c.beginPath(); a.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); for (let i = b.length - 1; i >= 0; i--) c.lineTo(b[i][0], b[i][1]); c.closePath(); c.fill();
+  const z0 = p[0], z1 = p[p.length - 1], r = (w / 2) * 0.45; c.beginPath(); c.arc(z0[0], z0[1], r, 0, 7); c.fill(); c.beginPath(); c.arc(z1[0], z1[1], r, 0, 7); c.fill();
 }
+/** flat colour, laid a little beside the line */
+function flat(c: Ctx, pts: Pts, col: string, dx = 0, dy = 0) { if (EDGE) return; c.fillStyle = col; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x + dx, y + dy) : c.moveTo(x + dx, y + dy))); c.closePath(); c.fill(); }
+/** a drawn thing: its colour, then its line */
+function thing(c: Ctx, pts: Pts, col: string, w = 6) { flat(c, pts, col); ink(c, pts, w, { close: true }); }
 
-/** an arm and its mitten, one soft shape: a sleeve, a cuff, a paw */
+function headPts(): Pts { const n = 2.18; return [...Array(65)].map((_, i) => { const a = (i / 64) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), y = Math.sign(sa) * Math.abs(sa) ** (2 / n), x = Math.sign(ca) * Math.abs(ca) ** (2 / n) * (1 + 0.05 * y); return [x * RX, y * RY] as V2; }); }
+const HEAD = headPts();
+
+/** an arm: one line, bent where it falls, and a small mitten */
 function limb(c: Ctx, h: [number, number, number], shape: Hand, side: number, held?: () => void) {
-  const sx = side * 37, sy = 89, a = h[2], r = 15.5;
-  const wx = h[0] - Math.sin(a) * 13, wy = h[1] + Math.cos(a) * 13, dx = wx - sx, dy = wy - sy, d = Math.hypot(dx, dy) || 1, slack = Math.max(0, 46 - d) * 0.5 + 5;
+  const sx = side * 29, sy = 86, a = h[2], wx = h[0] - Math.sin(a) * 9, wy = h[1] + Math.cos(a) * 9, dx = wx - sx, dy = wy - sy, d = Math.hypot(dx, dy) || 1, slack = Math.max(0, 46 - d) * 0.5 + 7;
   const ex = (sx + wx) / 2 + (-dy / d) * slack * side * (dx * side > 0 ? 1 : -1), ey = (sy + wy) / 2 + 5 + Math.abs(dx / d) * slack;
-  const sleeve = () => { c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(ex, ey, wx, wy); };
-  c.lineCap = "round"; c.lineJoin = "round";
-  sleeve(); c.strokeStyle = INK; c.lineWidth = 23 + LINE * 2; c.stroke();
+  ink(c, bez([sx, sy], [lerp(sx, ex, 0.66), lerp(sy, ey, 0.66)], [lerp(wx, ex, 0.66), lerp(wy, ey, 0.66)], [wx, wy]), 8.5, { taper: 2 });
   held?.();
   c.save(); c.translate(h[0], h[1]); c.rotate(a); c.scale(-side, 1);
-  // [from, to, width]: the paw is these, outlined together then filled
-  const F: number[][] = shape === "open" ? [[0, 2, -1, -10, 27], [9, 3, 19, -5, 12]] : shape === "point" ? [[0, 1, 0, -1, 28], [-3, -6, -4, -23, 12], [9, 4, 15, -1, 11]] : shape === "thumb" ? [[0, 0, 0, 2, 29], [2, -6, 2, -23, 13]] : shape === "rest" ? [[0, 1, 0, -5, 27], [8, 3, 15, -4, 11]] : [[0, 0, 0, 1, 29]];
-  const paw = (extra: number, col: string) => { c.strokeStyle = col; for (const [x0, y0, x1, y1, w] of F) { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineWidth = w + extra; c.stroke(); } };
-  paw(LINE * 2, INK); c.restore();
-  sleeve(); c.strokeStyle = ORANGE; c.lineWidth = 23; c.stroke();
-  c.save(); c.translate(1.5, 5); sleeve(); c.strokeStyle = ORANGE2; c.globalAlpha *= 0.55; c.lineWidth = 11; c.stroke(); c.restore();
-  c.save(); c.translate(h[0], h[1]); c.rotate(a); c.scale(-side, 1); paw(0, CREAM);
-  // the cuff
-  c.fillStyle = "#FFFFFF"; c.strokeStyle = INK; c.lineWidth = LINE * 0.7; c.beginPath(); c.roundRect(-r, 9, r * 2, 10, 5); c.fill(); c.stroke();
-  if (shape === "fist" || shape === "hold" || shape === "thumb") { c.strokeStyle = "rgba(74,42,28,0.35)"; c.lineWidth = 2.6; for (const x of [-4, 4]) { c.beginPath(); c.moveTo(x, -8); c.lineTo(x, -1); c.stroke(); } }
-  c.restore();
-}
-
-function boot(c: Ctx, x: number, y: number, a: number, side: number) {
-  c.save(); c.translate(x, y - 2); c.rotate(a); c.scale(side, 1);
-  c.beginPath(); c.moveTo(-17, 0); c.quadraticCurveTo(-21, -2, -20, -12); c.quadraticCurveTo(-19, -25, -2, -25); c.quadraticCurveTo(24, -25, 26, -9); c.quadraticCurveTo(27, 0, 20, 0); c.closePath();
-  c.lineJoin = "round"; c.strokeStyle = INK; c.lineWidth = LINE * 2; c.stroke(); c.fillStyle = "#A4633A"; c.fill();
-  c.save(); c.clip(); c.fillStyle = "#6E3E22"; c.fillRect(-30, -7, 64, 12); c.fillStyle = "rgba(255,255,255,0.28)"; c.beginPath(); c.ellipse(6, -19, 9, 3.4, 0.16, 0, 7); c.fill(); c.restore();
+  if (shape === "point") { ink(c, [[-2, -6], [-3, -30]], 8, { taper: 4 }); thing(c, ell(0, 0, 11.5, 11), PAPER, 5.5); }
+  else if (shape === "thumb") { ink(c, [[1, -8], [2, -27]], 9, { taper: 4 }); thing(c, ell(0, 1, 12, 11.5), PAPER, 5.5); }
+  else if (shape === "open") { thing(c, [...bez([-10, 9], [-15, -6], [-11, -22], [-1, -22]), ...bez([-1, -22], [8, -22], [10, -10], [8, -3]), ...bez([8, -3], [16, -12], [22, -4], [15, 3]), ...bez([15, 3], [10, 9], [6, 11], [-10, 9])], PAPER, 5.5); }
+  else thing(c, ell(0, 0, 12, 12.5), PAPER, 5.5);
   c.restore();
 }
 
 function prop(c: Ctx, p: Pose, t: number, text = "") {
   const [x, y, a] = p.r;
-  c.save(); c.translate(x, y); c.lineJoin = c.lineCap = "round"; c.strokeStyle = INK;
-  const box = (x0: number, y0: number, w: number, h: number, r: number, fill: string, lw = LINE * 0.8) => { c.beginPath(); c.roundRect(x0, y0, w, h, r); c.fillStyle = fill; c.fill(); c.lineWidth = lw; c.stroke(); };
+  c.save(); c.translate(x, y);
+  const box = (x0: number, y0: number, w: number, h: number, col: string, lw = 5.5) => thing(c, [[x0, y0], [x0 + w / 2, y0 - 0.8], [x0 + w, y0], [x0 + w + 0.8, y0 + h / 2], [x0 + w, y0 + h], [x0 + w / 2, y0 + h + 0.8], [x0, y0 + h], [x0 - 0.8, y0 + h / 2], [x0, y0]], col, lw);
   switch (p.prop) {
-    case "peg": c.translate(-10, -14); c.rotate(-0.25); for (const s of [-1, 1]) box(-20, s * 5 - 4, 36, 8, 4, "#FFD08A", 3); box(-5, -8, 7, 16, 3, "#B9C3D6", 2.6); break;
-    case "map": {
-      c.translate(-x, 0); const w = 104, h = 62; c.rotate(0.015 * Math.sin(t * 2)); c.translate(0, -10);
-      c.beginPath(); for (let i = 0; i <= 4; i++) c.lineTo(-w / 2 + (i * w) / 4, -h / 2 + (i % 2 ? 5 : -4)); for (let i = 4; i >= 0; i--) c.lineTo(-w / 2 + (i * w) / 4, h / 2 + (i % 2 ? 5 : -4)); c.closePath(); c.fillStyle = "#DDEFCF"; c.fill(); c.lineWidth = LINE; c.stroke();
-      c.lineWidth = 2; c.strokeStyle = "rgba(74,42,28,0.25)"; for (const i of [1, 2, 3]) { c.beginPath(); c.moveTo(-w / 2 + (i * w) / 4, -h / 2 + (i % 2 ? 5 : -4)); c.lineTo(-w / 2 + (i * w) / 4, h / 2 + (i % 2 ? 5 : -4)); c.stroke(); }
-      c.strokeStyle = ORANGE2; c.lineWidth = 4.5; c.setLineDash([6, 8]); c.beginPath(); c.moveTo(-38, 16); c.bezierCurveTo(-22, -22, 6, 20, 36, -14); c.stroke(); c.setLineDash([]); c.fillStyle = "#7CCBE6"; c.beginPath(); c.ellipse(-20, -14, 11, 6, 0.3, 0, 7); c.fill(); break;
+    case "peg": c.translate(-9, -13); c.rotate(-0.25); box(-18, -9, 34, 7, "#F2C27C", 4); box(-18, 2, 34, 7, "#F2C27C", 4); break;
+    case "map": case "bag": {
+      if (p.prop === "bag") { c.translate(-x, 105 - y); thing(c, [...bez([-13, -30], [-46, -22], [-46, 30], [-30, 33]), ...bez([-30, 33], [-10, 35], [10, 35], [30, 33]), ...bez([30, 33], [46, 30], [46, -22], [13, -30]), [18, -42], [0, -39], [-18, -42], [-13, -30]], "#EBD2A2"); ink(c, [[-14, -30], [14, -30]], 5, { col: ORANGE }); face(c, `700 27px "Caveat", cursive`); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = INK; c.fillText("semoule", 0, 6); break; }
+      c.translate(-x, 0); c.rotate(0.015 * Math.sin(t * 2)); c.translate(0, -10); const w = 96, h = 58; thing(c, [[-w / 2, -h / 2], [-w / 4, -h / 2 + 7], [0, -h / 2], [w / 4, -h / 2 + 7], [w / 2, -h / 2], [w / 2, h / 2], [w / 4, h / 2 + 7], [0, h / 2], [-w / 4, h / 2 + 7], [-w / 2, h / 2], [-w / 2, -h / 2]], PAPER);
+      for (const k of [-1, 0, 1]) ink(c, [[(k * w) / 4, -h / 2 + (k ? 7 : 0)], [(k * w) / 4, h / 2 + (k ? 7 : 0)]], 2.6); ink(c, bez([-36, 16], [-20, -22], [8, 22], [35, -12]), 5, { col: ORANGE }); break;
     }
-    case "bag": { // a bag of semolina, held tight
-      c.translate(-x, 105 - y); c.beginPath(); c.moveTo(-14, -34); c.bezierCurveTo(-52, -26, -50, 32, -34, 34); c.lineTo(34, 34); c.bezierCurveTo(50, 32, 52, -26, 14, -34); c.lineTo(20, -46); c.lineTo(-20, -46); c.closePath(); c.fillStyle = "#EBD2A2"; c.lineWidth = LINE * 2; c.stroke(); c.fill();
-      c.lineWidth = 6; c.strokeStyle = TEAL2; c.beginPath(); c.moveTo(-15, -34); c.lineTo(15, -34); c.stroke(); face(c, `900 18px ${archivo(75)}`); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = INK; c.fillText("SEMOULE", 0, 8); break;
-    }
-    case "beer": c.rotate(a); c.translate(-2, -20); c.lineWidth = LINE; c.beginPath(); c.arc(17, 2, 9, -1.4, 1.4); c.stroke(); box(-15, -17, 30, 38, 7, "#FFC043", LINE); c.fillStyle = "#FFFDF5"; for (const q of [1, 0]) for (const [fx, fy, r] of [[-9, -19, 7], [0, -22, 9], [9, -19, 7]]) { c.beginPath(); c.arc(fx, fy, r + q * LINE * 0.8, 0, 7); c.fillStyle = q ? INK : "#FFFDF5"; c.fill(); } break;
-    case "spoon": c.rotate(a); c.lineWidth = 10; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, -30); c.stroke(); c.strokeStyle = "#DDE4F0"; c.lineWidth = 4.5; c.stroke(); c.strokeStyle = INK; c.fillStyle = "#DDE4F0"; c.beginPath(); c.ellipse(0, -40, 10, 13, 0, 0, 7); c.fill(); c.lineWidth = 3.6; c.stroke(); c.fillStyle = "#F0C35A"; for (let i = 0; i < 12; i++) { c.beginPath(); c.arc((hash(i) - 0.5) * 14, -43 - hash(i, 1) * 8, 3, 0, 7); c.fill(); } break;
-    case "mic": c.rotate(a); box(-5.5, -12, 11, 30, 5, "#5A6480"); c.beginPath(); c.arc(0, -21, 13, 0, 7); c.fillStyle = "#DDE4F0"; c.fill(); c.lineWidth = LINE * 0.8; c.stroke(); break;
-    case "flag": c.rotate(a * 0.3); c.lineWidth = 10; c.beginPath(); c.moveTo(0, 18); c.lineTo(0, -70); c.stroke(); c.strokeStyle = "#E8D3B4"; c.lineWidth = 4; c.stroke(); c.strokeStyle = INK; c.beginPath(); c.moveTo(3, -72); for (let i = 0; i <= 12; i++) c.lineTo(3 + i * 4.4, -72 + 4 * Math.sin(i * 0.6 - t * 6)); for (let i = 12; i >= 0; i--) c.lineTo(3 + i * 4.4, -40 + 4 * Math.sin(i * 0.6 - t * 6)); c.closePath(); c.fillStyle = ORANGE; c.lineWidth = LINE * 1.6; c.stroke(); c.fill(); break;
-    case "sign": {
-      c.rotate(a * 0.4 + 0.02 * Math.sin(t * 2.4)); c.lineWidth = 15; c.beginPath(); c.moveTo(0, 22); c.lineTo(0, -46); c.stroke(); c.strokeStyle = "#C08A54"; c.lineWidth = 7; c.stroke(); c.strokeStyle = INK;
-      const [f, e] = text.split("|"); face(c, `900 27px ${archivo(112)}`); const w = Math.max(96, c.measureText(f ?? "").width + 34);
-      c.translate(w * 0.18, 0); box(-w / 2, -116, w, 74, 16, "#FFFDF6", LINE * 1.2);
-      c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = INK; c.fillText(f ?? "", 0, e ? -88 : -78); if (e) { face(c, `800 16px ${archivo(112)}`); c.fillStyle = "#D2560F"; c.fillText(e, 0, -61); } break;
-    }
+    case "beer": c.rotate(a); c.translate(-2, -18); ink(c, ell(16, 2, 9, 10, -1.4, 1.4), 5.5); box(-13, -15, 26, 34, "#FFC043"); thing(c, [...ell(-7, -17, 8, 7, 2.4, 5), ...ell(1, -21, 9, 8, 3.6, 5.6), ...ell(9, -16, 7, 7, 4.4, 7.4), [-13, -13]], "#FFFFFF", 5); break;
+    case "spoon": c.rotate(a); ink(c, [[0, 6], [0.5, -30]], 6, { taper: 2 }); thing(c, ell(0, -40, 9, 12), "#F0C35A", 5); break;
+    case "mic": c.rotate(a); box(-5, -11, 10, 28, "#5A6480", 5); thing(c, ell(0, -20, 12, 12), "#DDE4F0", 5); break;
+    case "flag": { c.rotate(a * 0.3); ink(c, [[0, 18], [0, -70]], 6.5, { taper: 2 }); const top: Pts = [...Array(9)].map((_, i) => [2 + i * 6.4, -70 + 4 * Math.sin(i * 0.8 - t * 6)]), low: Pts = [...Array(9)].map((_, i) => [2 + (8 - i) * 6.4, -40 + 4 * Math.sin((8 - i) * 0.8 - t * 6)]); thing(c, [...top, ...low, top[0]], ORANGE); break; }
+    case "sign": { c.rotate(a * 0.4 + 0.02 * Math.sin(t * 2.4)); ink(c, [[0, 22], [0, -46]], 8, { taper: 2 }); const [f, e] = text.split("|"); face(c, `700 42px "Caveat", cursive`); const w = Math.max(90, c.measureText(f ?? "").width + 30); c.translate(w * 0.18, 0); box(-w / 2, -112, w, 70, PAPER, 6.5); face(c, `700 42px "Caveat", cursive`); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = INK; c.fillText(f ?? "", 0, e ? -87 : -77); if (e) { face(c, `700 24px "Caveat", cursive`); c.fillStyle = "#C2480A"; c.fillText(e, 0, -58); } break; }
     default: break;
   }
   c.restore();
 }
 
-const U0 = 0.375, V0 = -0.17;   // his eyes: wide apart, and low
-function eyes(c: Ctx, b: Ball, p: Pose, t: number) {
-  c.lineCap = "round"; c.lineJoin = "round";
+function eyes(c: Ctx, X: (u: number) => number, y0: number, p: Pose, t: number) {
   for (const s of [-1, 1]) {
-    const [x, y, z] = b(s * U0 + p.lx * 0.045, V0 - p.ly * 0.05), k = clamp(z * 1.08, 0.35, 1);
-    c.save(); c.translate(x, y); c.scale(k, 1); c.fillStyle = EYE; c.strokeStyle = EYE;
+    const x = X(s * 33) + p.lx * 6, y = y0 + p.ly * 5, k = clamp(1 - Math.max(0, s * p.yaw) * 0.55, 0.45, 1);
+    c.save(); c.translate(x, y); c.scale(k, 1);
     if (p.eye === "open" || p.eye === "tear" || p.eye === "wide") {
-      const big = p.eye === "tear" ? 1.1 : 1, w = 16 * big, h = 22 * big, shut = clamp(p.lid);
-      if (shut > 0.86) { c.lineWidth = 6; c.beginPath(); c.moveTo(-13, 0); c.quadraticCurveTo(0, 8, 13, 0); c.stroke(); c.restore(); continue; }
-      if (p.eye === "wide") { c.fillStyle = "#FFFFFF"; c.beginPath(); c.ellipse(0, 0, 19, 23 * (1 - shut), 0, 0, 7); c.fill(); c.lineWidth = LINE; c.stroke(); c.fillStyle = EYE; c.beginPath(); c.arc(p.lx * 4, p.ly * 4, 7.5, 0, 7); c.fill(); c.fillStyle = "#FFF"; c.beginPath(); c.arc(p.lx * 4 - 2.4, p.ly * 4 - 2.6, 2.6, 0, 7); c.fill(); c.restore(); continue; }
-      // the lid: flat when he judges, slanted when he's cross or sad (the eye is only drawn under it)
-      const lids = shut > 0.02 || Math.abs(p.tilt) > 0.02, drop = -h - 2 + 2 * h * shut + Math.abs(p.tilt) * 7, sl = p.tilt * 20 * -s;
-      c.save();
-      if (lids) { c.beginPath(); c.moveTo(-32, drop - sl); c.lineTo(32, drop + sl); c.lineTo(32, 60); c.lineTo(-32, 60); c.closePath(); c.clip(); }
-      c.beginPath(); c.ellipse(0, 0, w, h, 0, 0, 7); c.save(); c.clip(); c.fillRect(-30, -30, 60, 60);
-      // a warm glow at the bottom, two lights: that's where the cute is
-      { const g = c.createLinearGradient(0, -4, 0, h); g.addColorStop(0, "rgba(196,104,52,0)"); g.addColorStop(1, "rgba(214,120,62,0.85)"); c.fillStyle = g; c.fillRect(-30, -4, 60, 40); }
-      const wob = p.eye === "tear" ? 1.3 * Math.sin(t * 11 + s) : 0, low = lids ? clamp(drop + h + 2, 0, 16) * 0.5 : 0; c.fillStyle = "#FFFFFF"; c.beginPath(); c.ellipse(-4 + wob, -8 + low, 5.6, 6.6, 0, 0, 7); c.fill(); c.beginPath(); c.arc(5.4 - wob, 7.5, 3, 0, 7); c.fill();
-      if (p.eye === "tear") { c.fillStyle = "rgba(150,222,245,0.9)"; c.beginPath(); c.ellipse(0, h, w * 1.1, 8 + wob, 0, 0, 7); c.fill(); }
-      c.restore(); c.restore();
-      if (lids) { const e = w * Math.sqrt(Math.max(0, 1 - (clamp(drop / h, -1, 1)) ** 2)) + 3; c.lineWidth = 5.4; c.beginPath(); c.moveTo(-e, drop - (sl * e) / 32); c.lineTo(e, drop + (sl * e) / 32); c.stroke(); }
-      if (p.eye === "tear") { const f = (t * 0.95 + (s > 0 ? 0.45 : 0)) % 1; c.save(); c.translate(s * 7, h + 2 + f * 34); c.globalAlpha *= clamp((1 - f) * 3) * clamp(f * 8); c.beginPath(); c.moveTo(0, -10); c.quadraticCurveTo(9, 3, 0, 7); c.quadraticCurveTo(-9, 3, 0, -10); c.fillStyle = "#8FDDF5"; c.fill(); c.strokeStyle = "#3C9CC4"; c.lineWidth = 2.4; c.stroke(); c.restore(); }
+      const lid = clamp(p.lid);
+      if (p.eye === "wide" && lid < 0.8) { thing(c, ell(0, -1, 16, 18), "#FFFFFF", 5); c.fillStyle = INK; c.beginPath(); c.arc(p.lx * 3, p.ly * 3 - 1, 4.6, 0, 7); c.fill(); c.restore(); continue; }
+      if (lid > 0.8) ink(c, bez([-10, 0], [-5, 4], [5, 4], [10, 0]), 5.5);
+      else {
+        // a dot, a heavy lid over it when he judges or schemes
+        const cut = lid > 0.02 || Math.abs(p.tilt) > 0.05, drop = lerp(-12, 6, lid) + Math.abs(p.tilt) * 9, sl = p.tilt * 13 * -s; c.save(); if (cut) { c.beginPath(); c.moveTo(-30, drop - sl); c.lineTo(30, drop + sl); c.lineTo(30, 30); c.lineTo(-30, 30); c.closePath(); c.clip(); }
+        flat(c, ell(0, 0, 7.6, 10.5, 0, Math.PI * 2, 0, 20), INK); c.restore(); if (cut) ink(c, [[-13, drop - sl * 0.45], [13, drop + sl * 0.45]], 5.2);
+        if (p.eye === "tear") { const f = (t * 0.95 + (s > 0 ? 0.45 : 0)) % 1; c.save(); c.translate(s * 5, 14 + f * 34); c.globalAlpha *= clamp((1 - f) * 3); thing(c, [...bez([0, -10], [8, 2], [6, 8], [0, 8]), ...bez([0, 8], [-6, 8], [-8, 2], [0, -10])], "#8FDDF5", 3.4); c.restore(); }
+      }
       c.restore(); continue;
     }
-    c.lineWidth = 6.8;
     switch (p.eye) {
-      case "happy": c.beginPath(); c.moveTo(-14, 6); c.quadraticCurveTo(0, -16, 14, 6); c.stroke(); break;
-      case "closed": c.beginPath(); c.moveTo(-14, -2); c.quadraticCurveTo(0, 11, 14, -2); c.stroke(); break;
-      case "x": c.beginPath(); c.moveTo(-10, -10); c.lineTo(10, 10); c.moveTo(10, -10); c.lineTo(-10, 10); c.stroke(); break;
-      case "heart": { const q = 1.12 + 0.1 * Math.sin(t * 6); c.scale(q, q); c.beginPath(); c.moveTo(0, 16); c.bezierCurveTo(-25, -1, -15, -19, 0, -7); c.bezierCurveTo(15, -19, 25, -1, 0, 16); c.fillStyle = "#FF5E6C"; c.fill(); c.fillStyle = "rgba(255,255,255,0.75)"; c.beginPath(); c.ellipse(-7, -5, 3, 4.4, 0.5, 0, 7); c.fill(); break; }
-      case "star": c.rotate(0.2 * Math.sin(t * 3)); c.fillStyle = "#FFB52E"; c.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 9 : 19, q = (i * Math.PI) / 5 - Math.PI / 2; c.lineTo(Math.cos(q) * r, Math.sin(q) * r); } c.closePath(); c.fill(); break;
-      case "load": for (let i = 0; i < 3; i++) { c.globalAlpha = 0.3 + 0.7 * Math.max(0, Math.sin(t * 5 - i * 0.9)); c.beginPath(); c.arc(-11 + i * 11, 0, 4, 0, 7); c.fill(); } break;
-      case "dizzy": c.lineWidth = 4.4; c.rotate(t * 4 * s); c.beginPath(); for (let i = 0; i < 34; i++) { const q = i * 0.42, r = i * 0.48; c.lineTo(Math.cos(q) * r, Math.sin(q) * r); } c.stroke(); break;
-      case "money": face(c, `900 40px ${archivo(100)}`); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#2FA35A"; c.fillText("$", 0, 1); break;
+      case "happy": ink(c, bez([-12, 5], [-6, -11], [6, -11], [12, 5]), 6); break;
+      case "closed": ink(c, bez([-12, -2], [-6, 7], [6, 7], [12, -2]), 6); break;
+      case "x": ink(c, [[-9, -9], [9, 9]], 6); ink(c, [[9, -9], [-9, 9]], 6); break;
+      case "heart": { const q = 1 + 0.1 * Math.sin(t * 6); c.scale(q, q); thing(c, [...bez([0, 14], [-22, -1], [-13, -17], [0, -6]), ...bez([0, -6], [13, -17], [22, -1], [0, 14])], "#FF5E4D", 4.6); break; }
+      case "star": thing(c, [...Array(11)].map((_, i) => { const r = i % 2 ? 7 : 16, q = (i * Math.PI) / 5 - Math.PI / 2; return [Math.cos(q) * r, Math.sin(q) * r] as V2; }), "#FFC23D", 4.4); break;
+      case "load": for (let i = 0; i < 3; i++) { c.globalAlpha = 0.3 + 0.7 * Math.max(0, Math.sin(t * 5 - i * 0.9)); flat(c, ell(-9 + i * 9, 0, 3, 3, 0, 7, 0, 10), INK); } break;
+      case "dizzy": { c.rotate(t * 4 * s); ink(c, [...Array(30)].map((_, i) => { const q = i * 0.45, r = 1 + i * 0.45; return [Math.cos(q) * r, Math.sin(q) * r] as V2; }), 4); break; }
+      case "money": face(c, `700 46px "Caveat", cursive`); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = INK; c.fillText("$", 0, 1); break;
     }
     c.restore();
   }
-  if (p.brow > 0.02) {
-    c.save(); c.globalAlpha *= p.brow; c.lineWidth = 5.6; c.strokeStyle = INK;
-    for (const s of [-1, 1]) {
-      const v = 0.155 + p.browY * 0.34 + (s > 0 ? p.browSkew : -p.browSkew * 0.4) * 0.55, [x, y] = b(s * (U0 - 0.01) + p.lx * 0.03, v), a = p.browTilt * 0.75 * s;
-      c.save(); c.translate(x, y); c.rotate(-a); c.beginPath(); c.moveTo(-10, 1.5); c.quadraticCurveTo(0, -4, 10, 1.5); c.stroke(); c.restore();
-    }
-    c.restore();
+  if (p.brow > 0.05) for (const s of [-1, 1]) {
+    const x = X(s * 33) + p.lx * 3, y = y0 - 22 - p.browY * 40 - (s > 0 ? p.browSkew : -p.browSkew * 0.4) * 46, a = -p.browTilt * 0.8 * s;
+    c.save(); c.globalAlpha *= clamp(p.brow); c.translate(x, y); c.rotate(a); ink(c, bez([-10, 2], [-4, -2], [4, -2], [10, 2]), 5); c.restore();
   }
 }
-
-function mouth(c: Ctx, b: Ball, p: Pose) {
-  const [x, y, z] = b(p.mx * 0.8 + p.lx * 0.02, -0.405 - p.ly * 0.02), w = p.mw * 92 * clamp(z * 1.05, 0.5, 1), cv = p.mc * w * 0.52, o = p.mo * 33;
-  c.save(); c.translate(x, y); c.lineCap = c.lineJoin = "round"; c.strokeStyle = INK; c.lineWidth = 5.4;
-  if (o < 3) { c.beginPath(); c.moveTo(-w * 0.62, -cv * 0.45); c.quadraticCurveTo(0, cv * 1.25, w * 0.62, -cv * 0.45); c.stroke(); c.restore(); return; }
-  const sm = clamp(p.mc), q = w * (0.52 + 0.26 * sm);
-  const lip = new Path2D();
-  if (sm > 0.45) { lip.moveTo(-q, -5); lip.quadraticCurveTo(0, 0, q, -5); lip.bezierCurveTo(q * 1.02, o * 0.5, q * 0.5, o * 0.86, 0, o * 0.86); lip.bezierCurveTo(-q * 0.5, o * 0.86, -q * 1.02, o * 0.5, -q, -5); }   // a big happy mouth
-  else lip.ellipse(0, 1 + (p.mc < -0.2 ? 2 : 0), q * 0.86, Math.max(3, o * 0.52), 0, 0, 7);
-  lip.closePath(); c.fillStyle = "#7A2A2A"; c.fill(lip); c.save(); c.clip(lip); c.fillStyle = "#FF8C86"; c.beginPath(); c.ellipse(0, (sm > 0.45 ? o * 0.88 : o * 0.6), q * 0.66, o * 0.36, 0, 0, 7); c.fill(); c.restore(); c.stroke(lip);
+function mouth(c: Ctx, X: (u: number) => number, y0: number, p: Pose) {
+  const w = p.mw * 74, cv = p.mc * w * 0.5, o = p.mo * 25; c.save(); c.translate(X(p.mx * 60) + p.lx * 2, y0);
+  if (o < 3) ink(c, bez([-w * 0.6, -cv * 0.4], [-w * 0.2, cv * 0.95], [w * 0.2, cv * 0.95], [w * 0.6, -cv * 0.4]), 5.2);
+  else if (p.mc > 0.45) { const q = w * (0.5 + 0.18 * p.mc); thing(c, [...bez([-q, -4], [-q * 0.4, -1], [q * 0.4, -1], [q, -4], 8), ...bez([q, -4], [q * 0.9, o * 0.9], [-q * 0.9, o * 0.9], [-q, -4], 16)], "#A63A2C", 5); }
+  else thing(c, ell(0, 1, w * 0.4, Math.max(3.4, o * 0.46), 0, Math.PI * 2, 0, 20), "#A63A2C", 4.6);
   c.restore();
 }
 
-export interface Look { sign?: string; bust?: boolean; shadow?: number; light?: number }
+export interface Look { sign?: string; bust?: boolean; shadow?: number }
 /** Him, standing at (0, FLOOR). */
 export function drawBot(c: Ctx, p: Pose, t: number, look: Look = {}) {
-  c.save(); { const m = c.getTransform(); PX = Math.hypot(m.a, m.b); }
-  if (p.lie) { const k = clamp(Math.abs(p.lie) / 1.5); c.translate(Math.sign(p.lie) * -40 * k, FLOOR - 96 * k); c.rotate(p.lie); c.translate(0, -FLOOR); }
-  if (look.shadow !== 0 && !look.bust && Math.abs(p.lie) < 0.4) { const h = clamp(1 + p.y / 130, 0.45, 1); c.save(); c.globalAlpha *= 0.26 * (look.shadow ?? 1) * h; c.fillStyle = "#1A0F08"; c.beginPath(); c.ellipse(p.x, FLOOR + 1, 66 * h, 9 * h, 0, 0, 7); c.fill(); c.restore(); }
-  c.translate(p.x, 0); c.lineCap = "round"; c.lineJoin = "round";
+  BOIL = Math.floor(t * 7) % 3;
+  for (const edge of [true, false]) { EDGE = edge; NTH = 0; figure(c, p, t, look); }
+}
+function figure(c: Ctx, p: Pose, t: number, look: Look) {
+  c.save(); c.lineCap = c.lineJoin = "round";
+  if (p.lie) { const k = clamp(Math.abs(p.lie) / 1.5); c.translate(Math.sign(p.lie) * -40 * k, FLOOR - 92 * k); c.rotate(p.lie); c.translate(0, -FLOOR); }
+  c.translate(p.x, 0);
+  const body = (): Pts => [...bez([-24, 60], [-35, 90], [-42, 118], [-33, 136]), ...bez([-33, 136], [-24, 146], [24, 146], [33, 136]), ...bez([33, 136], [42, 118], [35, 90], [24, 60])];
   if (!look.bust) for (const s of [-1, 1]) {
-    const f = s < 0 ? p.fl : p.fr, hx = s * 20 - p.rot * 40, hy = 128 + p.y, ax = f[0] - Math.sin(f[2]) * -10, ay = FLOOR - f[1] - 22;
-    c.beginPath(); c.moveTo(hx, hy); c.lineTo(ax, ay); c.strokeStyle = INK; c.lineWidth = 22 + LINE * 2; c.stroke(); c.strokeStyle = ORANGE2; c.lineWidth = 22; c.stroke();
-    boot(c, f[0], FLOOR - f[1], f[2], s);
+    const f = s < 0 ? p.fl : p.fr, hx = s * 15 - p.rot * 40, hy = 134 + p.y, ax = f[0] * 0.8 - Math.sin(f[2]) * -8, ay = FLOOR - f[1] - 9;
+    ink(c, [[hx, hy], [ax, ay]], 9, { taper: 1 }); c.save(); c.translate(f[0] * 0.8, FLOOR - f[1] - 7); c.rotate(f[2]); thing(c, ell(s * 6, 0, 17, 8.5), "#8A5230", 5.5); c.restore();
   }
   c.translate(0, p.y + 140); c.rotate(p.rot); c.scale(p.sx, p.sy); c.translate(0, -140);
-  // ---- the body: a little bean in an orange onesie, a light on the belly
-  const turn = p.yaw * 14;
-  { const q = new Path2D(); q.moveTo(-32, 72); q.bezierCurveTo(-44, 92, -53, 120, -43, 134); q.bezierCurveTo(-34, 146, 34, 146, 43, 134); q.bezierCurveTo(53, 120, 44, 92, 32, 72); q.closePath();
-    c.strokeStyle = INK; c.lineWidth = LINE * 2; c.stroke(q); c.fillStyle = ORANGE; c.fill(q);
-    c.save(); c.clip(q); c.fillStyle = CREAM; c.beginPath(); c.ellipse(turn, 118, 29, 27, 0, 0, 7); c.fill(); c.fillStyle = "rgba(190,66,8,0.28)"; c.beginPath(); c.ellipse(0, 72, 62, 17, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(0, 152, 60, 17, 0, 0, 7); c.fill();
-    c.save(); c.translate(turn, 119); marker(c, 9); c.restore(); c.restore(); }
+  thing(c, body(), PAPER, 6.5);
+  // the trail's marker, on his belly
+  { const u = p.yaw * 12; flat(c, [[u, 102], [u + 11, 121], [u - 11, 121]], ORANGE, 1.5, 1); }
+  const right = () => limb(c, p.r, p.rh, 1, p.prop !== "none" && p.prop !== "map" && p.prop !== "bag" ? () => prop(c, p, t, look.sign) : undefined), front = (h: [number, number, number]) => h[1] < 92 || Math.abs(h[0]) < 34;
+  if (!front(p.l)) limb(c, p.l, p.lh, -1);
+  if (!front(p.r) && p.prop === "none") right();
   // ---- the head
-  const inFront = (h: [number, number, number]) => h[1] < 92 || Math.abs(h[0]) < 34;
-  if (!inFront(p.l)) limb(c, p.l, p.lh, -1);
-  const right = () => { limb(c, p.r, p.rh, 1, p.prop !== "none" && p.prop !== "map" && p.prop !== "bag" ? () => prop(c, p, t, look.sign) : undefined); };
-  if (!inFront(p.r) && p.prop === "none") right();
   c.save(); c.translate(p.hx, NECK + p.hy); c.rotate(p.nod); c.scale(2 - p.hs, p.hs); c.translate(0, HY - NECK);
-  const b = ball(p.yaw, p.pitch), H = HEAD ?? headPath();
-  // the antenna: it bends, it never snaps
-  { const ax = p.yaw * -16, ay = -RY + 3, L = 33, a = p.ant; const tx = ax + Math.sin(a) * L, ty = ay - Math.cos(a) * L; c.beginPath(); c.moveTo(ax, ay + 6); c.quadraticCurveTo(ax + Math.sin(a * 0.2) * L * 0.5, ay - L * 0.55, tx, ty); c.strokeStyle = INK; c.lineWidth = 13; c.stroke(); c.strokeStyle = CREAM2; c.lineWidth = 4.4; c.stroke(); c.save(); c.translate(tx, ty - 7); c.rotate(a * 1.35); { const g = 0.5 + 0.5 * Math.sin(t * 2.3); c.fillStyle = `rgba(255,214,110,${0.16 + 0.22 * g})`; c.beginPath(); c.arc(0, 0, 24, 0, 7); c.fill(); c.fillStyle = "#FFC63D"; c.beginPath(); c.arc(0, 0, 11.5, 0, 7); c.strokeStyle = INK; c.lineWidth = LINE * 2; c.stroke(); c.fill(); c.fillStyle = "rgba(255,255,255,0.85)"; c.beginPath(); c.ellipse(-4, -4, 3.4, 2.6, -0.6, 0, 7); c.fill(); } c.restore(); }
-  // the ears: two round caps, half behind the head
-  for (const s of [-1, 1]) { const x = s * (RX + 1) - p.yaw * 12, w = 15 - s * p.yaw * 9; c.beginPath(); c.ellipse(x, 6 - p.pitch * 14, Math.max(5, w), 24, 0, 0, 7); c.strokeStyle = INK; c.lineWidth = LINE * 2; c.stroke(); c.fillStyle = TEAL; c.fill(); c.fillStyle = TEAL2; c.beginPath(); c.ellipse(x + s * 3, 6 - p.pitch * 14, Math.max(2, w * 0.5), 12, 0, 0, 7); c.fill(); }
-  c.save(); c.shadowColor = "rgba(20,8,2,0.34)"; c.shadowBlur = 20 * PX; c.shadowOffsetY = 7 * PX; c.strokeStyle = INK; c.lineWidth = LINE * 2; c.stroke(H); c.restore();
-  c.save(); c.clip(H);
-  { const g = c.createLinearGradient(0, -RY, 0, RY); g.addColorStop(0, "#FFFFFF"); g.addColorStop(0.62, CREAM); g.addColorStop(1, CREAM2); c.fillStyle = g; c.fillRect(-140, -120, 280, 240); }
-  // his hood: the orange top of the head, its edge a soft wave that turns with him
-  { c.beginPath(); c.moveTo(-150, -150); for (let i = 0; i <= 32; i++) { const x = -130 + (260 * i) / 32; c.lineTo(x, -8 - 34 * Math.cos(clamp((x / RX - p.yaw * 0.6) * 1.4, -2, 2)) - p.pitch * 62); } c.lineTo(150, -150); c.closePath();
-    const g = c.createLinearGradient(0, -RY, 0, 0); g.addColorStop(0, "#FFA35E"); g.addColorStop(1, ORANGE); c.fillStyle = g; c.fill(); c.strokeStyle = INK; c.lineWidth = LINE * 0.8; c.stroke(); }
-  // cheeks
-  for (const s of [-1, 1]) { const [x, y, z] = b(s * 0.66, -0.43); c.save(); c.globalAlpha *= clamp(0.35 + 0.65 * p.blush); c.fillStyle = "#FFA798"; c.beginPath(); c.ellipse(x, y, 16 * clamp(z * 1.2, 0.4, 1), 9.5, 0, 0, 7); c.fill(); c.restore(); }
-  eyes(c, b, p, t); mouth(c, b, p);
-  // a soft light on the hood
-  c.fillStyle = "rgba(255,255,255,0.5)"; c.beginPath(); c.ellipse(-50 - p.yaw * 10, -63, 17, 7, -0.45, 0, 7); c.fill(); c.beginPath(); c.ellipse(-72 - p.yaw * 10, -47, 4.5, 4, -0.5, 0, 7); c.fill();
-  if (p.sweat > 0.02) { const f = (t * 0.55) % 1, x = 78, y = -34 + f * 30; c.save(); c.globalAlpha *= p.sweat * clamp((1 - f) * 4); c.beginPath(); c.moveTo(x, y - 13); c.quadraticCurveTo(x + 11, y + 3, x, y + 9); c.quadraticCurveTo(x - 11, y + 3, x, y - 13); c.fillStyle = "#9BE2F7"; c.fill(); c.strokeStyle = "#3C9CC4"; c.lineWidth = 2.6; c.stroke(); c.restore(); }
+  { const ax = p.yaw * -14, ay = -RY + 2, L = 30, a = p.ant, tx = ax + Math.sin(a) * L, ty = ay - Math.cos(a) * L; ink(c, bez([ax, ay], [ax, ay - L * 0.45], [tx - Math.sin(a) * 8, ty + 8], [tx, ty]), 6, { taper: 2 }); thing(c, ell(tx, ty - 6, 8.5, 8.5), "#FFC23D", 5); }
+  for (const s of [-1, 1]) { const x = s * (RX - 1) - p.yaw * 10; thing(c, ell(x, 8, 10 - s * p.yaw * 5, 15), PAPER, 5.5); }
+  flat(c, HEAD, PAPER);
+  // the hat: orange, laid a touch beside its line, its brim turned up
+  const dip = (x: number, h: number) => h - 26 * Math.cos(clamp((x / RX - p.yaw * 0.5) * 1.35, -1.9, 1.9)) - p.pitch * 46, edge = (h: number): Pts => [...Array(25)].map((_, i) => { const x = -RX * 1.2 + (RX * 2.4 * i) / 24; return [x, dip(x, h)]; });
+  c.save(); c.beginPath(); HEAD.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.clip();
+  flat(c, [[-150, -140], ...edge(-12), [150, -140]], ORANGE, 2.5, 2); ink(c, edge(-34), 4.6, { shake: 1.4 }); ink(c, edge(-11), 5.6, { shake: 1.2 });
+  for (let i = -3; i <= 3; i++) { const x = i * 27 - p.yaw * -18; ink(c, [[x, dip(x, -29)], [x - 1.5, dip(x, -17)]], 3.4); }
   c.restore();
-  if (p.vein > 0.02) { c.save(); c.globalAlpha *= p.vein; c.translate(74, -66); { const z = 1 + 0.08 * Math.sin(t * 9); c.scale(z, z); } for (const [w, col] of [[11, INK], [6, "#FF4338"]] as [number, string][]) { c.strokeStyle = col; c.lineWidth = w; for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(5, 17); c.quadraticCurveTo(5, 5, 17, 5); c.stroke(); } } c.restore(); }
+  ink(c, HEAD, 7, { close: true });
+  if (!EDGE) {
+  const X = (u: number) => u * (1 - 0.12 * Math.abs(p.yaw)) + p.yaw * 48, fy = 12 - p.pitch * 34;
+  for (const s of [-1, 1]) { const x = X(s * 58), o = clamp(0.35 + 0.65 * p.blush); if (Math.abs(x) > RX * 0.92) continue; c.save(); c.globalAlpha *= o; for (const q of [-5, 2, 9]) ink(c, [[x + q + 3, fy + 15], [x + q - 3, fy + 25]], 3.8, { col: PINK }); c.restore(); }
+  eyes(c, X, fy, p, t); mouth(c, X, fy + 25, p);
+  if (p.sweat > 0.02) { const f = (t * 0.55) % 1; c.save(); c.globalAlpha *= p.sweat * clamp((1 - f) * 4); c.translate(76, -8 + f * 26); thing(c, [...bez([0, -11], [9, 2], [7, 9], [0, 9]), ...bez([0, 9], [-7, 9], [-9, 2], [0, -11])], "#9BE2F7", 3.6); c.restore(); }
+  if (p.vein > 0.02) { c.save(); c.globalAlpha *= p.vein; c.translate(94, -84); for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); ink(c, bez([4, 15], [4, 6], [6, 4], [15, 4]), 5.4, { col: "#E8402F" }); } c.restore(); }
+  }
   c.restore();
-  // ---- the scarf, over the neck: its end trails behind him
-  { const y = 73 + p.hy * 0.5; c.save(); c.translate(p.hx * 0.5, y); c.save(); c.translate(-26, 5); c.rotate(0.32 - p.tail * 0.9); c.beginPath(); c.moveTo(-9, 0); c.quadraticCurveTo(-13 + p.tail * -8, 18, -11 + p.tail * -14, 36); c.lineTo(9 + p.tail * -14, 38); c.quadraticCurveTo(9 + p.tail * -6, 18, 9, 0); c.closePath(); c.strokeStyle = INK; c.lineWidth = LINE * 2; c.stroke(); c.fillStyle = TEAL2; c.fill(); c.restore();
-    c.beginPath(); c.moveTo(-40, -4); c.quadraticCurveTo(0, 13, 40, -4); c.strokeStyle = INK; c.lineWidth = 17 + LINE * 2; c.stroke(); c.strokeStyle = TEAL; c.lineWidth = 17; c.stroke(); c.restore(); }
   if (p.prop === "map" || p.prop === "bag") prop(c, p, t);
-  if (inFront(p.l)) limb(c, p.l, p.lh, -1);
-  if (inFront(p.r) || p.prop !== "none") right();
+  if (front(p.l)) limb(c, p.l, p.lh, -1);
+  if (front(p.r) || p.prop !== "none") right();
   c.restore();
 }
