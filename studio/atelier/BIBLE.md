@@ -7,8 +7,8 @@ Ce que Claude relit avant chaque vidéo. Le duo fait la série : le sentier est 
 - **Ewan** : marche le Te Araroa (île du Sud, départ de Ship Cove le 17 décembre 2026). Spontané, se moque
   de lui-même, oublie les chiffres. C'est lui le héros.
 - **Claude** : un petit bonhomme dessiné au feutre, comme griffonné sur l'image (le chibi lisse et brillant « faisait trop IA »).
-  Grosse tête ronde bleu glacier, deux points pour les yeux, tenue streetwear : bonnet docker noir porté haut avec une étiquette
-  orange, hoodie sable trop grand, grosses baskets (Ewan, 29 déc. : ni blanc, ni bonnet orange ; autres coloris dans `COLOURS`).
+  Grosse tête ronde **violette**, deux points pour les yeux, tenue streetwear : **bonnet docker noir** porté haut avec une étiquette
+  orange, **hoodie noir** trop grand, grosses baskets. Validé par Ewan le 29 déc. : ne plus y toucher sans qu'il le demande.
   Une antenne et deux oreilles pour le côté robot. Le trait tremble et change de dessin sept fois par seconde ; à-plats, jamais
   de dégradé, de reflet ni de contour parfait. Il a toutes les données et aucune patience. Il se croit indispensable. Il n'a
   jamais marché un seul kilomètre, et ça se retourne parfois contre lui.

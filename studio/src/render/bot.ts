@@ -182,14 +182,8 @@ export function poseAt(beats: Beat[], t: number, voice = 0, carry?: (t: number) 
 // pen's pressure, that trembles a little, overshoots where it closes, and is redrawn seven times a second (it "boils",
 // like a drawn cartoon) while the movement itself stays smooth. The colours are flat and laid slightly beside the line.
 const INK = "#1F1712", PAPER = "#FFF9EC", ORANGE = "#FF7A29";
-/** his colours: skin, cheeks, beanie (and its ribs), hoodie (and its shade), trousers */
-export const COLOURS = [
-  { skin: "#86D3C8", cheek: "#F0705A", hat: "#272A30", rib: "#5B616C", hood: "#E8D2A6", trousers: "#3C424D" },   // glacier
-  { skin: "#F2B57E", cheek: "#E4573D", hat: "#2F4A40", rib: "#6E9181", hood: "#EDE3D0", trousers: "#3B3A3F" },   // sable
-  { skin: "#B7A6EE", cheek: "#F0705A", hat: "#272A30", rib: "#5B616C", hood: "#F0B73F", trousers: "#3C424D" },   // lilas
-  { skin: "#F4CB57", cheek: "#EE6A45", hat: "#2B3A5C", rib: "#6D80AE", hood: "#D9DEE4", trousers: "#37404F" },   // soleil
-];
-let K = COLOURS[0];
+/** his colours (Ewan's choice, 29 Dec): violet, a black beanie, a black hoodie; `seam`: the lines that show on black */
+const K = { skin: "#B7A6EE", cheek: "#F0705A", hat: "#25272D", rib: "#626975", hood: "#2D3037", seam: "#7C8493", trousers: "#565D6B" };
 /** the drawing being shown (three of them take turns) and the line's own number */
 let BOIL = 0, NTH = 0;
 /** the first pass: every line wider and the colour of paper, so he reads on a night sky as on a white one */
@@ -232,16 +226,19 @@ function thing(c: Ctx, pts: Pts, col: string, w = 6) { flat(c, pts, col); ink(c,
 function headPts(): Pts { const n = 2.18; return [...Array(65)].map((_, i) => { const a = (i / 64) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), y = Math.sign(sa) * Math.abs(sa) ** (2 / n), x = Math.sign(ca) * Math.abs(ca) ** (2 / n) * (1 + 0.05 * y); return [x * RX, y * RY] as V2; }); }
 const HEAD = headPts();
 
+/** a finger: skin inside its line */
+function finger(c: Ctx, p: Pts) { ink(c, p, 15, { taper: 1 }); if (!EDGE) ink(c, p, 6.5, { col: K.skin, taper: 1 }); }
+
 /** an arm: one line, bent where it falls, and a small mitten */
 function limb(c: Ctx, h: [number, number, number], shape: Hand, side: number, held?: () => void) {
   const sx = side * 29, sy = 86, a = h[2], wx = h[0] - Math.sin(a) * 9, wy = h[1] + Math.cos(a) * 9, dx = wx - sx, dy = wy - sy, d = Math.hypot(dx, dy) || 1, slack = Math.max(0, 46 - d) * 0.5 + 7;
   const ex = (sx + wx) / 2 + (-dy / d) * slack * side * (dx * side > 0 ? 1 : -1), ey = (sy + wy) / 2 + 5 + Math.abs(dx / d) * slack;
   const sleeve = bez([sx, sy], [lerp(sx, ex, 0.66), lerp(sy, ey, 0.66)], [lerp(wx, ex, 0.66), lerp(wy, ey, 0.66)], [wx, wy]);
-  ink(c, sleeve, 25, { taper: 1 }); if (!EDGE) ink(c, sleeve, 14.5, { col: K.hood, taper: 1 });
+  ink(c, sleeve, 25, { taper: 1 }); if (!EDGE) { ink(c, sleeve, 17, { col: K.seam, taper: 1 }); ink(c, sleeve, 13.5, { col: K.hood, taper: 1 }); }
   held?.();
   c.save(); c.translate(h[0], h[1]); c.rotate(a); c.scale(-side, 1);
-  if (shape === "point") { ink(c, [[-2, -6], [-3, -30]], 8, { taper: 4 }); thing(c, ell(0, 0, 11.5, 11), K.skin, 5.5); }
-  else if (shape === "thumb") { ink(c, [[1, -8], [2, -27]], 9, { taper: 4 }); thing(c, ell(0, 1, 12, 11.5), K.skin, 5.5); }
+  if (shape === "point") { finger(c, [[-2, -6], [-3, -27]]); thing(c, ell(0, 0, 11.5, 11), K.skin, 5.5); }
+  else if (shape === "thumb") { finger(c, [[1, -8], [2, -24]]); thing(c, ell(0, 1, 12, 11.5), K.skin, 5.5); }
   else if (shape === "open") { thing(c, [...bez([-10, 9], [-15, -6], [-11, -22], [-1, -22]), ...bez([-1, -22], [8, -22], [10, -10], [8, -3]), ...bez([8, -3], [16, -12], [22, -4], [15, 3]), ...bez([15, 3], [10, 9], [6, 11], [-10, 9])], K.skin, 5.5); }
   else thing(c, ell(0, 0, 12, 12.5), K.skin, 5.5);
   c.restore();
@@ -309,10 +306,10 @@ function mouth(c: Ctx, X: (u: number) => number, y0: number, p: Pose) {
   c.restore();
 }
 
-export interface Look { sign?: string; bust?: boolean; shadow?: number; colour?: number }
+export interface Look { sign?: string; bust?: boolean; shadow?: number }
 /** Him, standing at (0, FLOOR). */
 export function drawBot(c: Ctx, p: Pose, t: number, look: Look = {}) {
-  BOIL = Math.floor(t * 7) % 3; K = COLOURS[look.colour ?? 0] ?? COLOURS[0];
+  BOIL = Math.floor(t * 7) % 3;
   for (const edge of [true, false]) { EDGE = edge; NTH = 0; figure(c, p, t, look); }
 }
 function figure(c: Ctx, p: Pose, t: number, look: Look) {
@@ -329,12 +326,12 @@ function figure(c: Ctx, p: Pose, t: number, look: Look) {
   c.translate(0, p.y + 140); c.rotate(p.rot); c.scale(p.sx, p.sy); c.translate(0, -140);
   // an oversized hoodie: its hood folded behind the neck, a pocket, two strings, the trail's marker on the chest
   thing(c, [...bez([-27, 62], [-41, 84], [-50, 112], [-42, 133]), ...bez([-42, 133], [-26, 141], [26, 141], [42, 133]), ...bez([42, 133], [50, 112], [41, 84], [27, 62])], K.hood, 6.5);
-  { const u = p.yaw * 10; if (!EDGE) { ink(c, bez([-40, 126], [-20, 133], [20, 133], [40, 126]), 3.6); ink(c, [...bez([u - 25, 129], [u - 22, 116], [u - 17, 110], [u - 13, 108], 8), ...bez([u - 13, 108], [u - 4, 107], [u + 4, 107], [u + 13, 108], 6), ...bez([u + 13, 108], [u + 17, 110], [u + 22, 116], [u + 25, 129], 8)], 4); } flat(c, [[u, 87], [u + 8, 101], [u - 8, 101]], ORANGE, 1, 1); }
+  { const u = p.yaw * 10; if (!EDGE) { ink(c, bez([-37, 125], [-20, 131], [20, 131], [37, 125]), 3.2, { col: K.seam }); ink(c, [...bez([u - 25, 129], [u - 22, 116], [u - 17, 110], [u - 13, 108], 8), ...bez([u - 13, 108], [u - 4, 107], [u + 4, 107], [u + 13, 108], 6), ...bez([u + 13, 108], [u + 17, 110], [u + 22, 116], [u + 25, 129], 8)], 3.6, { col: K.seam }); } flat(c, [[u, 87], [u + 8, 101], [u - 8, 101]], ORANGE, 1, 1); }
   const right = () => limb(c, p.r, p.rh, 1, p.prop !== "none" && p.prop !== "map" && p.prop !== "bag" ? () => prop(c, p, t, look.sign) : undefined), front = (h: [number, number, number]) => h[1] < 92 || Math.abs(h[0]) < 34;
   if (!front(p.l)) limb(c, p.l, p.lh, -1);
   if (!front(p.r) && p.prop === "none") right();
   thing(c, [...bez([-46, 66], [-40, 88], [40, 88], [46, 66]), ...bez([46, 66], [30, 56], [-30, 56], [-46, 66])], K.hood, 6);
-  if (!EDGE) for (const s of [-1, 1]) { const x = s * 13 + p.yaw * 8, w = p.tail * 5; ink(c, bez([x, 80], [x + w * 0.3, 88], [x + w * 0.7, 94], [x + w + s, 101]), 3.6); }
+  if (!EDGE) for (const s of [-1, 1]) { const x = s * 13 + p.yaw * 8, w = p.tail * 5; ink(c, bez([x, 80], [x + w * 0.3, 88], [x + w * 0.7, 94], [x + w + s, 101]), 3.8, { col: PAPER }); }
   // ---- the head
   c.save(); c.translate(p.hx, NECK + p.hy); c.rotate(p.nod); c.scale(2 - p.hs, p.hs); c.translate(0, HY - NECK);
   { const ax = 5 + p.yaw * -14, ay = -RY - 21, L = 23, a = p.ant, tx = ax + Math.sin(a) * L, ty = ay - Math.cos(a) * L; ink(c, bez([ax, ay], [ax, ay - L * 0.45], [tx - Math.sin(a) * 8, ty + 8], [tx, ty]), 6, { taper: 2 }); thing(c, ell(tx, ty - 6, 8.5, 8.5), "#FFC23D", 5); }
