@@ -397,7 +397,7 @@ const studioDuo = (id) => async (p) => {
   await p.waitForTimeout(3500);
   console.log(`  ${id} SAYS import: ${await p.locator(".toast").allInnerTexts().then((l) => l.join(" | ")).catch(() => "?")} / ${await p.locator(".stage__time").innerText().catch(() => "?")}`);
   await p.screenshot({ path: `${OUT}/${id}-view.png` });
-  const ts = [1.6, 2.5, 3.2, 4.4, 5.6, 6.6, 8.2, 10.6, 12.6, 14, 15.6, 17, 18.9, 20.6], cols = 7;
+  const ts = [...Array(14)].map((_, i) => i * 1.5 + 0.95).concat([21.85, 22.6]), cols = 8;
   await p.evaluate(([n, cols]) => { const c = document.createElement("canvas"); c.width = cols * 300; c.height = Math.ceil(n / cols) * 533; window.__sheet = c; }, [ts.length, cols]);
   for (const [i, t] of ts.entries()) {
     await p.evaluate((t) => { const s = document.querySelector(".scrub"); s.value = String(t); s.dispatchEvent(new Event("input", { bubbles: true })); }, t);
