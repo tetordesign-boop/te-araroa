@@ -11,6 +11,14 @@ SONS = set(re.findall(r'^\s*"([a-z0-9-]+)":', KIT, re.M))
 FX = re.findall(r'"(\w+)"', re.search(r"export const FX[^=]*= \[(.*?)\]", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/render/mots.ts")).read())[1])
 # un bruit discret pour les mots qui jouent (nom, retard, dB)
 BRUITS = {"eau": ("props-splash", .05, -23), "lourd": ("impact-medium-soft", .17, -17), "casse": ("impact-medium-soft", .02, -18), "tombe": ("notification-failure-deflate", .4, -25), "brille": ("shimmer-short-soft", .15, -25), "froid": ("shimmer-short-soft", .1, -27), "compte": ("data-countup-short", 0, -22), "tampon": ("impact-medium-soft", .06, -18), "vite": ("whoosh-fast-soft", .08, -20)}
+# Claude parle familier, sans insultes (Ewan, 29 déc.) : un gros mot est rare (un par vidéo au plus) et toujours masqué
+GROS = r"\b(putain|merde|bordel|chi(?:er|ant|asse)|conn?(?:ard|asse|erie)?s?|cul|foutre|gueule|encul\w*|salop\w*|couilles?|bite|fuck\w*|shit\w*|damn|bitch|ass(?:hole)?|bloody)\b"
+def masque(texte):
+    """« putain » → « p*tain » ; (texte, combien)"""
+    n = 0
+    def m(x):
+        nonlocal n; n += 1; w = x[0]; return re.sub(r"(?<=.)[aeiouy]", "*", w, count=1, flags=re.I)
+    return re.sub(GROS, m, texte, flags=re.I), n
 gain = lambda db: round(10 ** ((db + 1.94) / 20), 3)
 
 
@@ -19,7 +27,7 @@ class Vlog:
         self.d = dossier; self.meta = json.load(open(f"{dossier}/meta.json")); self.dur = self.meta["video"]["duration"]; self.pauses = sorted(pauses)
         with wave.open(f"{dossier}/audio.wav") as w: self.voix = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
         self.E = np.array([np.sqrt(np.mean(self.voix[i:i + 160] ** 2) + 1e-12) for i in range(0, len(self.voix), 160)])
-        self.subs, self.motion, self.sfx, self.parle, self.piste = [], [], [], [], None; self.voix_claude, self.ton = "marmonne", 0
+        self.subs, self.motion, self.sfx, self.parle, self.piste = [], [], [], [], None; self.voix_claude, self.ton, self.gros = "marmonne", 0, 0
         self.longueur = self.dur + sum(p[1] for p in self.pauses)
 
     # ---- le temps
@@ -79,7 +87,7 @@ class Vlog:
     def claude(self, a, b, x=.24, y=.67, size=1.0, enter="left", leave=None, acts=((0, "idle"),), say=(), bruit=True, **kw):
         L = []
         for t, fin, fr, en, *o in say:
-            o = dict(o[0]) if o else {}; h, db, sp = o.pop("humeur", 0), o.pop("db", None), o.get("speed", 1); need = parle.duree(fr, sp)
+            fr, k1 = masque(fr); en, _ = masque(en); self.gros += k1; o = dict(o[0]) if o else {}; h, db, sp = o.pop("humeur", 0), o.pop("db", None), o.get("speed", 1); need = parle.duree(fr, sp)
             if fin - t < need + .55: print(f"  ! trop court pour lire : {fr!r} ({fin - t:.1f} s, il en faut {need + .55:.1f})")
             if any(x < fin - .1 and q > t + .1 for x, q in self.parle): print(f"  ! deux textes à la fois : {fr!r} pendant qu'Ewan parle. Une mimique sans texte, ou une pause.")
             if db is None: db = -18 if any(x < t + need and y > t for x, y in self.parle) else -13  # plus bas s'il coupe la parole
@@ -109,5 +117,7 @@ class Vlog:
         ap = [m for m in self.motion if m["kind"] == "bot"]; dit = sum(len(m["lines"]) for m in ap)
         if len(ap) > 2 + self.longueur / 20: print(f"  ! Claude apparaît {len(ap)} fois en {self.longueur:.0f} s : trop")
         if dit > 3 + self.longueur / 15: print(f"  ! Claude dit {dit} répliques : trop")
+        if self.gros > 1: print(f"  ! {self.gros} gros mots (masqués) : un au plus par vidéo")
+        if dit and not any("maître" in q["fr"].lower() for m in ap for q in m["lines"]): print("  ! il ne dit jamais « maître »")
         json.dump({"kind": "rushs-edit", "app": "Rushs", "v": 1, "note": note, "edit": e}, open(f"{sortie}/{nom}.json", "w"), ensure_ascii=False, separators=(",", ":"))
         print(f"{nom} : {self.longueur:.1f} s, {len(self.subs)} sous-titres, {len(self.motion)} motions, {len(self.sfx)} sons, {os.path.getsize(f'{sortie}/{nom}.json') // 1000} Ko")

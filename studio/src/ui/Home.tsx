@@ -26,7 +26,7 @@ export function Home() {
 
       <div class="hello">
         <Claude act={list.length ? "wave" : "salute"} />
-        <p class="bubble">Oui, maître. Tu coupes, tu racontes, je fais tout le reste. Et je me fous un peu de ta gueule.</p>
+        <p class="bubble">Oui, maître. Tu coupes, tu racontes, je m'occupe de tout le reste. Et je te charrie un peu.</p>
       </div>
 
       <label class="cta">
