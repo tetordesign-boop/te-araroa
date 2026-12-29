@@ -34,7 +34,7 @@ export function ReelView({ reel: r }: { reel: Reel }) {
   // (the share sheet only opens straight after a tap: the video is ready beforehand, the caption copied on the way; the
   // networks drop the text that comes with a video)
   const share = async (n: Net) => {
-    const f = file.current && new File([file.current], `${r.name.normalize("NFD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "reel"}.mp4`, { type: "video/mp4" });
+    const f = file.current && new File([file.current], `${r.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "reel"}.mp4`, { type: "video/mp4" });
     if (!f) { say(r.fileKey ? "Une seconde, je prépare la vidéo" : "La vidéo n'est plus sur le téléphone"); return; }
     void navigator.clipboard?.writeText(n === "youtube" ? `${titleFor(r)}\n\n${captionFor(r, n)}` : captionFor(r, n)).then(() => say(`Légende copiée : colle-la dans ${NATIVE[n].app}`, 5000), () => {});
     const how = await shareFile(f, r.name);
