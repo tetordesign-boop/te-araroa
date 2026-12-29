@@ -1,4 +1,4 @@
-// Claude on the screen: the little chibi (bot.ts) comes in, says something to Ewan (his handwriting on the picture, the
+// Claude on the screen: the little figurine (bot.ts, figurine.ts) comes in, says something to Ewan (his handwriting on the picture, the
 // English under it), acts, and leaves. One motion layer of kind "bot" is one appearance: `beats` are his acts, `lines` what he says.
 // Units of a 1080-wide frame, like motion3.ts.
 
@@ -104,7 +104,7 @@ export function drawClaude(c: Ctx, H: number, u: number, m: MotionLayer, t: numb
 /** where he is at `t` of his appearance (px of the 1080 frame), his size and his squash */
 interface Spot { dx: number; dy: number; k: number; sq: number }
 function appear(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
-  const z = 0.84 * m.size, r = 98 * z, lines = m.lines ?? [], X = m.x * VW, Y = m.y * VH, way = m.enter ?? "bottom", bye = m.leave ?? way;
+  const z = 0.84 * m.size, r = 108 * z, lines = m.lines ?? [], X = m.x * VW, Y = m.y * VH, way = m.enter ?? "bottom", bye = m.leave ?? way;
   // what he says now
   let voice = 0, now: BotLine | undefined, t0 = 0, dur = 0;
   lines.forEach((l, i) => { const e = Math.min(l.end ?? (lines[i + 1]?.t ?? len - 0.2), len); if (t >= l.t && t < e) { now = l; t0 = l.t; dur = e - l.t; } });

@@ -19,7 +19,7 @@ l'iPhone (Safari › Partager › Sur l'écran d'accueil) et s'ouvre hors ligne.
 | --- | --- |
 | `pauses` | `{at, len}` : l'image s'arrête à `at` (temps de la vidéo) pendant `len` s, sa voix attend. Tout le reste est en temps de la vidéo finie. |
 | `subs` | les sous-titres, mot par mot (`render/subs.ts`) ; `k` d'un mot : `hot`, `big`, `boom` |
-| `motion` | les scènes. `bot` = Claude (`render/claude.ts`, dessiné dans `render/bot.ts`) ; `brief`, `tally`, `fiche` = explications plein écran, `freeze` = il arrête la bande (`render/motion4.ts`) ; plus les scènes de `motion2.ts` et `motion3.ts` |
+| `motion` | les scènes. `bot` = Claude (`render/claude.ts`, ses gestes dans `render/bot.ts`, la figurine 3D dans `render/figurine.ts`) ; `brief`, `tally`, `fiche` = explications plein écran, `freeze` = il arrête la bande (`render/motion4.ts`) ; plus les scènes de `motion2.ts` et `motion3.ts` |
 | `sfx` | des sons de `public/sfx` (`t` = le moment où le son tombe), `rate` = vitesse |
 | `music` | un fichier déjà monté et déjà sous la voix |
 

@@ -5,6 +5,7 @@
 // Drawn in units: (0, 0) is his middle, the boots stand at y = FLOOR, the head is about 220 wide.
 
 import { setFace as face } from "./faces";
+import { drawFigurine } from "./figurine";
 
 type Ctx = CanvasRenderingContext2D;
 type V2 = [number, number];
@@ -47,6 +48,8 @@ export interface Pose {
   hx: number; hy: number; hs: number;
   /** the whole of him tipped over, boots included, rad (flat on his back at 1.5) */
   lie: number;
+  /** the whole of him turned towards where he goes, rad (the figurine only) */
+  turn?: number;
   /** sweat drops, 0..1 ; anger mark 0..1 */
   sweat: number; vein: number;
 }
@@ -71,7 +74,7 @@ export const REST: Pose = {
   x: 0, y: 0, rot: 0, sx: 1, sy: 1, yaw: 0, pitch: 0, nod: 0, lx: 0, ly: 0, lid: 0, tilt: 0, cheek: 0, eye: "open",
   brow: 0, browY: 0, browTilt: 0, browSkew: 0, mw: 0.2, mc: 0.6, mo: 0, mx: 0, blush: 0.5,
   l: [-58, 114, -2.6], r: [58, 114, 2.6], lh: "rest", rh: "rest",
-  fl: [-25, 0, 0], fr: [25, 0, 0], prop: "none", ant: 0, tail: 0, hx: 0, hy: 0, hs: 1, lie: 0, sweat: 0, vein: 0,
+  fl: [-25, 0, 0], fr: [25, 0, 0], prop: "none", ant: 0, tail: 0, hx: 0, hy: 0, hs: 1, lie: 0, turn: 0, sweat: 0, vein: 0,
 };
 
 // ------------------------------------------------------------------ what he can do
@@ -110,7 +113,7 @@ function pose(act: Act, t: number, dir = 1): Partial<Pose> {
     case "thumb": return { r: [70 + 26 * k, 90 - 24 * k, 0.1], rh: "thumb", eye: t > 0.3 && t < 1.7 ? "happy" : "open", mc: 1, mw: 0.23, nod: 0.09 * k, yaw: 0.08 };
     case "load": return { eye: "load", mw: 0.1, mc: 0, nod: 0.05 * s(t * 1.8) };
     case "scared": return { x: 1.4 * s(t * 26), l: [-34, 66, 0.5], r: [34, 66, -0.5], lh: "fist", rh: "fist", eye: "wide", mw: 0.17, mc: -0.35, mo: 0.2, brow: 1, browTilt: -0.45, browY: 0.16, sweat: 1, sy: 0.96, sx: 1.03, blush: 0.2 };
-    case "run": { const p = t * 12.5, st = Math.sin(p), ct = Math.cos(p); return { y: -7 - 7 * Math.cos(2 * p + 0.6), rot: 0.09 * dir, nod: 0.03 * Math.sin(2 * p), yaw: 0.42 * dir, fl: [-10 + 30 * st * dir, Math.max(0, 24 * ct), 0.45 * st * dir], fr: [10 - 30 * st * dir, Math.max(0, -24 * ct), -0.45 * st * dir], l: [-58 - 16 * st, 96 + 10 * ct, -1.5], r: [58 - 16 * st, 96 - 10 * ct, 1.5], lh: "fist", rh: "fist", mc: 0.9, mo: 0.35 }; }
+    case "run": { const p = t * 12.5, st = Math.sin(p), ct = Math.cos(p); return { y: -7 - 7 * Math.cos(2 * p + 0.6), rot: 0.09 * dir, turn: 0.85 * dir, nod: 0.03 * Math.sin(2 * p), yaw: 0.42 * dir, fl: [-10 + 30 * st * dir, Math.max(0, 24 * ct), 0.45 * st * dir], fr: [10 - 30 * st * dir, Math.max(0, -24 * ct), -0.45 * st * dir], l: [-58 - 16 * st, 96 + 10 * ct, -1.5], r: [58 - 16 * st, 96 - 10 * ct, 1.5], lh: "fist", rh: "fist", mc: 0.9, mo: 0.35 }; }
     case "sit": return { l: [-46, 122, -2.8], r: [46, 122, 2.8], fl: [-28, -6, 0.16 * s(t * 2.8)], fr: [28, -6, 0.16 * s(t * 2.8 + 1.7)], mc: 0.8, nod: 0.05 * s(t * 1.4) };
     case "read": return { r: [50, 104, -0.25], l: [-50, 104, 0.25], lh: "hold", rh: "hold", prop: "map", pitch: -0.24, ly: 0.55, lx: 0.45 * s(t * 1.5), mw: 0.1, mc: 0.2, brow: 1, browY: 0.02, nod: 0.03 * s(t * 1.5) };
     case "drink": { const p = smooth(t / 0.4) * (1 - smooth((t - 1.6) / 0.4)); return { r: [lerp(76, 40, p), lerp(92, 42, p), lerp(0.1, -0.9, p)], rh: "hold", prop: "beer", pitch: 0.22 * p, nod: -0.05 * p, eye: p > 0.6 ? "closed" : "happy", mw: 0.1, mo: 0.4 * p, mc: 0.8, blush: 0.9 }; }
@@ -129,7 +132,7 @@ function pose(act: Act, t: number, dir = 1): Partial<Pose> {
   }
 }
 
-const NUM: (keyof Pose)[] = ["x", "y", "rot", "sx", "sy", "yaw", "pitch", "nod", "lx", "ly", "lid", "tilt", "cheek", "brow", "browY", "browTilt", "browSkew", "mw", "mc", "mo", "mx", "blush", "lie", "sweat", "vein"];
+const NUM: (keyof Pose)[] = ["x", "y", "rot", "sx", "sy", "yaw", "pitch", "nod", "lx", "ly", "lid", "tilt", "cheek", "brow", "browY", "browTilt", "browSkew", "mw", "mc", "mo", "mx", "blush", "lie", "turn", "sweat", "vein"];
 const TRI = ["l", "r", "fl", "fr"] as const;
 
 /** from one act to the next: the body goes first, the head follows, the hands last and a touch too far, then settle */
@@ -137,7 +140,7 @@ const LINK = 0.5;
 function blend(a: Pose, b: Pose, t: number): Pose {
   const kb = spring(t, 13, 0.8), kh = spring(t - 0.03, 12, 0.72), ka = spring(t - 0.02, 13, 0.64), kf = smooth(t / 0.22);
   const o = { ...(t < 0.11 ? a : b) } as Pose, w = o as unknown as Record<string, number>;
-  for (const n of NUM) { const k = n === "nod" || n === "yaw" || n === "pitch" ? kh : n === "x" || n === "y" || n === "rot" || n === "sx" || n === "sy" || n === "lie" ? kb : kf; w[n] = lerp(a[n] as number, b[n] as number, k); }
+  for (const n of NUM) { const k = n === "nod" || n === "yaw" || n === "pitch" ? kh : n === "x" || n === "y" || n === "rot" || n === "sx" || n === "sy" || n === "lie" || n === "turn" ? kb : kf; w[n] = lerp(a[n] as number, b[n] as number, k); }
   // (a hand goes round on an arc, not straight through him)
   for (const n of TRI) { const p = a[n], q = b[n], k = n === "l" || n === "r" ? ka : kb, bow = n === "l" || n === "r" ? Math.sin(clamp(ka) * Math.PI) * 0.16 * Math.hypot(q[0] - p[0], q[1] - p[1]) * (n === "l" ? -1 : 1) : 0; o[n] = [lerp(p[0], q[0], k) + bow, lerp(p[1], q[1], k), lerp(p[2], q[2], k)]; }
   return o;
@@ -311,8 +314,11 @@ function mouth(c: Ctx, X: (u: number) => number, y0: number, p: Pose) {
 }
 
 export interface Look { sign?: string; bust?: boolean; shadow?: number }
-/** Him, standing at (0, FLOOR). */
+/** Him, standing at (0, FLOOR): the figurine (Ewan's choice, 29 Dec), or this drawing where there is no 3D. */
 export function drawBot(c: Ctx, p: Pose, t: number, look: Look = {}) {
+  if (!drawFigurine(c, p, t, look)) drawMarker(c, p, t, look);
+}
+export function drawMarker(c: Ctx, p: Pose, t: number, look: Look = {}) {
   BOIL = Math.floor(t * 7) % 3;
   for (const edge of [true, false]) { EDGE = edge; NTH = 0; figure(c, p, t, look); }
 }
