@@ -1,1 +1,2 @@
-r-studio-publier-wk
+r-studio-fig-wk
+r-studio-duo-wk

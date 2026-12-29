@@ -396,6 +396,12 @@ const studioPublier = (id) => async (p) => {
   await p.getByRole("button", { name: "Retour" }).click(); await p.waitForTimeout(400); await p.reload(); await p.waitForTimeout(3500);
   says("after a reload", await p.locator(".reel").allInnerTexts().then((l) => l.join(" / ").replace(/\s+/g, " ")), "| wide", await p.evaluate(() => document.documentElement.scrollWidth)); await p.screenshot({ path: `${OUT}/${id}-4.png` });
 };
+// the figurine in Safari's engine: is the 3D there, and does she move?
+const studioFig = (id) => async (p) => {
+  const logs = []; p.on("console", (m) => { if (/figurine|WebGL|THREE/i.test(m.text())) logs.push(m.text().slice(0, 300)); });
+  await p.reload(); await p.waitForTimeout(5000); await p.screenshot({ path: `${OUT}/${id}-1.png` }); await p.waitForTimeout(1300); await p.screenshot({ path: `${OUT}/${id}-2.png` });
+  console.log(`  ${id} SAYS webgl2`, await p.evaluate(() => { const g = document.createElement("canvas").getContext("webgl2"); return g ? g.getParameter(g.VERSION) : "none"; }), "|", logs.join(" / ") || "no message");
+};
 const studioDuo = (id) => async (p) => {
   const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname;
   p.on("dialog", (d) => void d.accept());
@@ -538,6 +544,7 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "r-studio-faces-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 1500, act: studioFaces("r-studio-faces-wk") },
   { id: "r-studio-duo", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDuo("r-studio-duo") },
   { id: "r-studio-publier-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioPublier("r-studio-publier-wk") },
+  { id: "r-studio-fig-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFig("r-studio-fig-wk") },
   { id: "r-studio-duo-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDuo("r-studio-duo-wk") },
   { id: "r-studio-update", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update") },
   { id: "r-studio-update-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update-wk") },
