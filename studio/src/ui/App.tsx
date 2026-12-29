@@ -1,14 +1,22 @@
 import { busy, current, screen, toast } from "../store";
 import { Home } from "./Home";
 import { VideoView } from "./VideoView";
+import { Publish } from "./Publish";
+import { ReelView } from "./ReelView";
+import { Accounts } from "./Accounts";
+import { reels } from "../publish/reels";
 import { applyUpdate, updateReady } from "../update";
 
 export function App() {
   const s = screen.value;
   const b = busy.value;
+  const reel = s.name === "reel" ? reels.value.find((r) => r.id === s.id) : undefined;
   return (
     <>
-      {s.name === "project" && current.value ? <VideoView key={current.value.id} project={current.value} /> : <Home />}
+      {s.name === "project" && current.value ? <VideoView key={current.value.id} project={current.value} />
+        : reel ? <ReelView key={reel.id} reel={reel} />
+        : s.name === "accounts" ? <Accounts />
+        : s.name === "publish" || s.name === "reel" ? <Publish /> : <Home />}
       {b && (
         <div class="busy" role="status" aria-live="polite">
           <div class="busy__card">

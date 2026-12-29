@@ -41,6 +41,7 @@ const paths: Record<string, string> = {
   close: "M6 6l12 12M18 6L6 18",
   swap: "M7 7h11l-3-3M17 17H6l3 3",
   style: "M4 20l4-1 11-11-3-3L5 16zM14 6l3 3",
+  calendar: "M4 6h16v14H4zM4 11h16M8 3v5M16 3v5",
   film: "M4 5h16v14H4zM4 9h16M4 15h16M8 5v14M16 5v14",
 };
 

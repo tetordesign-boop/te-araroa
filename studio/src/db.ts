@@ -1,5 +1,5 @@
 // The phone's own database (IndexedDB): the videos and the music (as files), and the projects.
-// Nothing is sent anywhere.
+// Nothing is sent from here (a reel he posts: publish/).
 
 import type { Project } from "./types";
 

@@ -230,6 +230,8 @@ export interface Edit {
   sfxGain?: number;
   botGain?: number;
   musicGain?: number;
+  /** what to write when posting it: YouTube's title, the caption, the hashtags (Claude's, he can change them) */
+  post?: { title: string; text: string; tags: string[] };
 }
 
 export interface Project {

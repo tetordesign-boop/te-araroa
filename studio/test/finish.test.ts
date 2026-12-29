@@ -56,6 +56,8 @@ describe("finish mode", () => {
     expect(e.motion![1]).toMatchObject({ end: 100, size: 3, text: "NELSON" });
     expect(e.sfx).toHaveLength(1);
     expect(e.sfx![0]).toMatchObject({ kind: "whoosh-fast-soft", t: 9.9, gain: 1 });
+    expect(e.post).toBeUndefined();
+    expect(sanitizeFinish({ sfx: [{ kind: "whoosh", t: 1 }], post: { title: "T".repeat(300), text: "Salut", tags: ["rando", 3] } }, p).post).toEqual({ title: "T".repeat(100), text: "Salut", tags: ["rando"] });
     expect(() => sanitizeFinish({ texts: [], motion: [], sfx: [] }, p)).toThrow();
   });
   it("reads a returned file for a finished video", () => {

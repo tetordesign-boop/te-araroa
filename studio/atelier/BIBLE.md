@@ -73,6 +73,12 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
   Discrète : 5 dB sous sa voix quand il se tait, 16 dB dessous quand il parle.
 - **Les effets** : peu, et bas.
 
+## Pour la poster (depuis le 29 déc. : l'onglet Publier de Rushs)
+
+- Chaque vidéo part avec de quoi la poster : `v.legende(titre, texte, *tags)`. Ewan n'a plus qu'à relire et choisir l'heure.
+- C'est lui qui parle, « je », comme à un pote : une à trois phrases, une question ou une chute, zéro jargon de créateur.
+- Le titre YouTube donne envie sans promettre ce que la vidéo ne montre pas. Trois à cinq hashtags, les chiffres vérifiés.
+
 ## Les fils rouges (à faire évoluer, pas à répéter)
 
 - **La douche** : Claude tient le compte des jours sans.
