@@ -17,10 +17,12 @@
     "@mediabunny/aac-encoder": "^1.66.5",
     "@preact/signals": "^2.11.4",
     "mediabunny": "^1.66.5",
-    "preact": "^10.29.8"
+    "preact": "^10.29.8",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
+    "@types/three": "^0.188.0",
     "typescript": "^5.9.3",
     "vite": "^7.3.7",
     "vitest": "^3.2.4"
