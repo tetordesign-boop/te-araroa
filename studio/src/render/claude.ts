@@ -20,12 +20,15 @@ function spring(t: number, w = 15, z = 0.45): number {
   return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + ((z * w) / wd) * Math.sin(wd * t));
 }
 
+/** the words of a line; a « ? » or a « ! » stays with its word */
+const wordsIn = (s: string) => s.trim().replace(/ ([?!:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0").split(/ +/).filter(Boolean);
+
 /** When each syllable of a line is said, s from the line's start (his mouth, his voice's little sounds and the words
  * coming up all follow it). About 9 syllables a second, a breath at the commas, more at the full stops. */
 export function syllables(text: string, speed = 1): { t: number; w: number; v: string }[] {
   const out: { t: number; w: number; v: string }[] = [];
   let t = 0.1;
-  text.split(/\s+/).filter(Boolean).forEach((word, w) => {
+  wordsIn(text).forEach((word, w) => {
     const vs = word.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().match(/[aeiouy]+/g) ?? (/[\d]/.test(word) ? ["o", "a"] : ["e"]);
     const n = Math.min(vs.length, 5);
     for (let i = 0; i < n; i++) { out.push({ t, w, v: vs[i][0] }); t += 0.108 / speed; }
@@ -47,7 +50,7 @@ function voiceAt(text: string, t: number, speed: number): number {
 interface Row { words: { s: string; x: number; i: number }[]; w: number }
 function wrap(c: Ctx, text: string, max: number): Row[] {
   const sp = c.measureText("n n").width - c.measureText("nn").width, rows: Row[] = [{ words: [], w: 0 }];
-  text.split(/\s+/).filter(Boolean).forEach((s, i) => {
+  wordsIn(text).forEach((s, i) => {
     const w = c.measureText(s).width; let r = rows[rows.length - 1];
     if (r.words.length && r.w + sp + w > max) { r = { words: [], w: 0 }; rows.push(r); }
     const x = r.words.length ? r.w + sp : 0; r.words.push({ s, x, i }); r.w = x + w;
@@ -94,7 +97,7 @@ function bubble(c: Ctx, l: BotLine, t: number, len: number, hx: number, hy: numb
   { const g = c.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, "#FFFDF6"); g.addColorStop(1, PAPER); c.fillStyle = g; c.fill(shape); c.fillStyle = above ? PAPER : "#FFFAF0"; c.fill(tl); }
   // the words, as he says them
   const sy = syllables(l.fr, l.speed ?? 1), at = new Map<number, number>(); for (const s of sy) if (!at.has(s.w)) at.set(s.w, s.t);
-  const nf = l.fr.split(/\s+/).filter(Boolean).length, ne = l.en ? l.en.split(/\s+/).filter(Boolean).length : 1;
+  const nf = wordsIn(l.fr).length, ne = l.en ? wordsIn(l.en).length : 1;
   const word = (s: string, x: number, y: number, t0: number, big: number) => { const q = easeOut((t - t0) / 0.2); if (q <= 0) return; c.save(); c.globalAlpha *= q; c.translate(0, (1 - q) * big * 0.35); c.fillText(s, x, y); c.restore(); };
   const hot = new Set((l.hot ?? "").toLowerCase().split(/\s+/).filter(Boolean)), bare = (s: string) => s.toLowerCase().replace(/^[^\p{L}\d+-]+|[^\p{L}\d%]+$/gu, "");
   let y = y0 + pad * 0.72 + px * 0.86;

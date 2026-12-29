@@ -9,9 +9,14 @@ GAMME = [0, 2, 4, 7, 9, 12]
 _dit = []
 
 
+def mots(texte):
+    """les mots d'une réplique ; un « ? » ou un « ! » reste avec le sien (comme wordsIn, src/render/claude.ts)"""
+    return [w for w in re.sub("« ", "«\u00a0", re.sub(r" ([?!:;»])", "\u00a0\\1", texte.strip())).split(" ") if w]
+
+
 def syllabes(texte, vitesse=1.0):
     out, t = [], .1
-    for w, mot in enumerate(texte.split()):
+    for w, mot in enumerate(mots(texte)):
         nu = "".join(c for c in unicodedata.normalize("NFD", mot) if not unicodedata.combining(c)).lower()
         vs = re.findall(r"[aeiouy]+", nu) or (["o", "a"] if re.search(r"\d", mot) else ["e"])
         for v in vs[:5]:

@@ -252,6 +252,14 @@ describe("Claude in the video", () => {
       prev = now;
     }
   });
+  it("keeps the words that act and the ones that become labels, and only those it knows", () => {
+    const e = sanitizeFinish({ subs: [{ start: 0, end: 2, look: "pile", words: [{ s: "l'eau", t: 0.2, fx: "eau" }, { s: "spot", t: 0.5, pin: { x: 0.3, y: 0.4, until: 4, en: "the spot" } }, { s: "non", t: 1, fx: "boum", pin: { x: 9, y: 0.4, until: 4 } }] }] }, project(rush(1080, 1920)));
+    expect(e.subs![0].look).toBe("pile");
+    expect(e.subs![0].words.map((w) => [w.fx, w.pin?.en])).toEqual([["eau", undefined], [undefined, "the spot"], [undefined, undefined]]);
+  });
+  it("keeps a question mark with its word", () => {
+    expect(new Set(syllables("« En forme », maître ? Tu soufflais.").map((x) => x.w)).size).toBe(5);
+  });
   it("has his own volume: his voice can be cut, the other sounds stay", () => {
     const p = { edit: { sfx: [{ id: "a", kind: "bot-m1", t: 1, gain: 0.5 }, { id: "b", kind: "swish-soft", t: 2, gain: 0.5 }], botGain: 0, sfxGain: 0.5 } } as unknown as Project;
     expect(audibleSfx(p).map((c) => [c.id, c.gain])).toEqual([["b", 0.2]]);
