@@ -8,6 +8,13 @@ export const NETS: { id: Net; name: string; /** letters its caption may hold */ 
   { id: "facebook", name: "Facebook", max: 5000 },
 ];
 export const TITLE_MAX = 100;
+/** where each app hides its own scheduling, once the video is in it (checked on 29 Dec 2026) */
+export const NATIVE: Record<Net, { app: string; steps: string; need?: string; days: number }> = {
+  instagram: { app: "Instagram", steps: "Colle la légende, puis «\u00a0Paramètres avancés\u00a0» (ou «\u00a0Plus d'options\u00a0»), «\u00a0Programmer\u00a0».", need: "Il te faut un compte professionnel ou créateur, gratuit.", days: 75 },
+  tiktok: { app: "TikTok Studio", steps: "Choisis «\u00a0TikTok Studio\u00a0» dans la feuille de partage. Colle la légende, puis active «\u00a0Programmer\u00a0».", need: "C'est une appli à part, gratuite : TikTok tout court publie tout de suite.", days: 10 },
+  youtube: { app: "YouTube", steps: "Colle le titre et la description, puis «\u00a0Visibilité\u00a0», «\u00a0Programmer\u00a0».", days: 365 },
+  facebook: { app: "Facebook", steps: "Le plus simple : dans Instagram, active aussi le partage sur Facebook. Sinon, partage-le ici.", days: 29 },
+};
 export const netName = (n: Net) => NETS.find((x) => x.id === n)!.name;
 
 /** one network's post: made by Buffer, or shared by hand from the phone */

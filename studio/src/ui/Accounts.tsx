@@ -39,6 +39,7 @@ export function Accounts() {
 
       <section class={`rv__box${on ? " is-done" : ""}`}>
         <h2>2. Buffer, qui publie pour toi</h2>
+        {!on && <p class="hint">Facultatif : sans lui, tu programmes dans chaque appli depuis la page du réel, sans compte ni clé.</p>}
         {on ? (
           <>
             {NETS.map((n) => {

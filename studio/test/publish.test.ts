@@ -40,6 +40,7 @@ describe("words", () => {
     expect(stateOf(reel())).toBe("draft");
     expect(stateOf(reel({ at: 1 }))).toBe("ready");
     expect(stateOf(reel({ job: { now: false, sent: 0 } }))).toBe("going");
+    expect(stateOf(reel({ posts: { instagram: { id: "", status: "scheduled", hand: true } } }))).toBe("scheduled");
     expect(stateOf(reel({ posts: { instagram: { id: "1", status: "sent" }, youtube: { id: "2", status: "scheduled" } } }))).toBe("scheduled");
     expect(stateOf(reel({ posts: { instagram: { id: "1", status: "sent" }, youtube: { id: "2", status: "sent" } } }))).toBe("posted");
     expect(stateOf(reel({ posts: { instagram: { id: "1", status: "sent" }, youtube: { id: "", status: "error" } } }))).toBe("trouble");
