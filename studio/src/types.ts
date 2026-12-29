@@ -186,7 +186,13 @@ export interface SubWord {
   e?: number;
   /** hot: in the trail's orange; big: larger; boom: larger, and it shakes (a swear word, a shout) */
   k?: "hot" | "big" | "boom";
+  /** the word takes the shape of what it says (render/mots.ts): it stands alone on its line, big */
+  fx?: WordFx;
+  /** once said, its strip flies off and becomes a label of the motion design: where (0..1 of the frame), until when, and
+   * its English */
+  pin?: { x: number; y: number; until: number; en?: string };
 }
+export type WordFx = "eau" | "monte" | "descend" | "dort" | "casse" | "tombe" | "lourd" | "marche" | "brille" | "froid" | "compte" | "tampon" | "vite" | "cri";
 /** A subtitle: the French word by word, the English under it (render/subs.ts). */
 export interface Sub {
   id: string;
@@ -196,6 +202,8 @@ export interface Sub {
   en?: string;
   /** centre of the block, 0..1 of the height */
   y?: number;
+  /** "pile": its lines stacked, all of the same width, like a poster */
+  look?: "pile";
 }
 
 /** The music Claude chose, already cut to the video and set under the voice: one file, played from 0. */

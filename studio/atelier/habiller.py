@@ -8,6 +8,9 @@ import musique, parle
 
 KIT = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/media/sfx-kit.ts")).read()
 SONS = set(re.findall(r'^\s*"([a-z0-9-]+)":', KIT, re.M))
+FX = re.findall(r'"(\w+)"', re.search(r"export const FX[^=]*= \[(.*?)\]", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/render/mots.ts")).read())[1])
+# un bruit discret pour les mots qui jouent (nom, retard, dB)
+BRUITS = {"eau": ("props-splash", .05, -23), "lourd": ("impact-medium-soft", .17, -17), "casse": ("impact-medium-soft", .02, -18), "tombe": ("notification-failure-deflate", .4, -25), "brille": ("shimmer-short-soft", .15, -25), "froid": ("shimmer-short-soft", .1, -27), "compte": ("data-countup-short", 0, -22), "tampon": ("impact-medium-soft", .06, -18), "vite": ("whoosh-fast-soft", .08, -20)}
 gain = lambda db: round(10 ** ((db + 1.94) / 20), 3)
 
 
@@ -30,20 +33,40 @@ class Vlog:
         return [round(a + max(first, min(int(np.searchsorted(c, f * tot)), len(e) - 1)) / 100, 2) for f in acc]
 
     # ---- ce que dit Ewan : "deux ou trois|bouts de *phrase*" ; *orange*, ^plus gros^, !SECOUÉ!
-    def sub(self, a, b, fr, en, y=None, at=None):
-        self.parle.append((self.T(a), self.T(a) + b - a)); F, N = [x.split() for x in fr.split("|")], en.split("|"); assert len(F) == len(N), (fr, en)
-        nu = lambda w: re.sub(r"[*^!]", "", w) if re.search(r"[*^]|![^\s]+!", w) else w
+    #      <eau:l'eau> : le mot prend la forme de ce qu'il dit (src/render/mots.ts : eau monte descend dort casse tombe lourd
+    #      marche brille froid compte tampon vite cri) ; <pin:mot> avec pins={"mot": (x, y, fin, "anglais")} : son ruban
+    #      s'envole et devient une étiquette, jusqu'à `fin` (temps de la vidéo finie) ; look="pile" : une affiche
+    #      Un par phrase au plus, et pas à chaque phrase : c'est la surprise qui marche.
+    def sub(self, a, b, fr, en, y=None, at=None, pins=None, look=None, bruit=True, tient=0):
+        fr = re.sub(r"<(\w+):([^>]*)>", lambda m: f"<{m[1]}:{m[2].strip().replace(' ', chr(160))}>", fr)
+        self.parle.append((self.T(a), self.T(a) + b - a)); F, N = [parle.mots(x) for x in fr.split("|")], en.split("|"); assert len(F) == len(N), (fr, en)
+        def nu(w):
+            m = re.match(r"^([^<]*)<(\w+):([^>]*)>(.*)$", w)
+            if m: w = m[1] + m[3] + m[4]
+            return re.sub(r"[*^!]", "", w) if re.search(r"[*^]|![^\s]+!", w) else w
         ws = [w for x in F for w in x]; ts = at or self.mots(a, b, [nu(w) for w in ws]); i = 0
         for k, x in enumerate(F):
             t = ts[i:i + len(x)]; fin = ts[i + len(x)] if i + len(x) < len(ts) else b + .22; i += len(x); out = []
             for w, q in zip(x, t):
                 o = {"s": nu(w), "t": self.T(q)}; m = re.search(r"!\w[^\s]*!", w) and "boom" or "^" in w and "big" or "*" in w and "hot"
                 if m: o["k"] = m
+                f = re.search(r"<(\w+):", w)
+                if f and f[1] == "pin":
+                    x, yy, til, e2 = (pins or {})[o["s"].replace(chr(160), " ")]; o["pin"] = {"x": x, "y": yy, "until": til, "en": e2}; o["k"] = o.get("k", "hot")
+                    if bruit: self.son("swish-soft", o["t"] + .5, -22); self.son("pop-small-bubble", o["t"] + .92, -21)
+                elif f:
+                    assert f[1] in FX, f[1]; o["fx"] = f[1]; br = BRUITS.get(f[1])
+                    if br and bruit: self.son(br[0], o["t"] + br[1], br[2])
                 out.append(o)
             s = {"id": f"s{len(self.subs)}", "start": max(0, self.T(t[0]) - .03), "end": round(self.T(t[0]) + max(.35, fin - t[0]), 3), "words": out, "en": N[k].strip()}
             if y: s["y"] = y
+            if look: s["look"] = look
             if self.subs and self.subs[-1]["end"] > s["start"]: self.subs[-1]["end"] = s["start"]
             self.subs.append(s)
+        s["end"] = round(s["end"] + tient, 3)
+        for s in self.subs[-len(F):]:
+            for w in s["words"]:
+                if "fx" in w and s["end"] - w["t"] < .95: print(f"  ! {w['s']!r} n'a que {s['end'] - w['t']:.2f} s pour jouer : fondre deux sous-titres, ou tient=")
 
     # ---- les sons
     def son(self, kind, t, db=-14.0, rate=None):

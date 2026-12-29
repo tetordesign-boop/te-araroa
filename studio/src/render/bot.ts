@@ -17,7 +17,7 @@ const NECK = 66;
 export type Eye = "open" | "happy" | "closed" | "x" | "heart" | "star" | "load" | "dizzy" | "money" | "wide" | "tear";
 export type Hand = "rest" | "open" | "fist" | "point" | "thumb" | "hold";
 /** What he holds: drawn in his right hand (screen right) */
-export type Prop = "none" | "sign" | "map" | "phone" | "peg" | "flag" | "spoon" | "mic" | "torch" | "roll" | "medal" | "book" | "stick" | "beer";
+export type Prop = "none" | "sign" | "map" | "phone" | "peg" | "flag" | "spoon" | "mic" | "torch" | "roll" | "medal" | "book" | "stick" | "beer" | "bag";
 
 export interface Pose {
   x: number; y: number; rot: number; sx: number; sy: number;
@@ -77,7 +77,7 @@ export const REST: Pose = {
 // ------------------------------------------------------------------ what he can do
 export const ACTS = [
   "idle", "wave", "talk", "point", "up", "down", "shrug", "palm", "laugh", "think", "judge", "shock", "proud", "dead", "sleep", "dance",
-  "love", "cry", "angry", "nose", "salute", "thumb", "load", "scared", "run", "sit", "read", "drink", "eat", "cheer", "whisper", "dizzy", "bow", "sing", "flex", "sign", "flag",
+  "love", "cry", "angry", "nose", "salute", "thumb", "load", "scared", "run", "sit", "read", "drink", "eat", "cheer", "whisper", "dizzy", "bow", "sing", "flex", "sign", "flag", "serve", "sly", "hoard",
 ] as const;
 export type Act = (typeof ACTS)[number];
 
@@ -121,6 +121,10 @@ function pose(act: Act, t: number, dir = 1): Partial<Pose> {
     case "bow": { const p = smooth(t / 0.4) * (1 - 0.7 * smooth((t - 1.1) / 0.4)); return { rot: 0.2 * p * dir, pitch: -0.36 * p, nod: 0.12 * p * dir, l: [-20, 106, 1.3], r: [92, 90, 1.2], rh: "open", eye: "closed", mc: 0.9 }; }
     case "sing": { const w = s(t * 2.4); return { r: [34, 62, -0.5], rh: "hold", prop: "mic", l: [-98, 58 + 8 * w, -0.6], lh: "open", eye: "closed", brow: 1, browY: 0.16, browTilt: -0.2, mo: 0.6 + 0.35 * s(t * 6), mw: 0.17, mc: 0.4, nod: 0.1 * w, pitch: 0.12, blush: 0.9 }; }
     case "flex": { const w = s(t * 3.4); return { l: [-92, 58 - 4 * w, 0.8], r: [92, 58 + 4 * w, -0.8], lh: "fist", rh: "fist", mc: 0.9, mw: 0.2, lid: 0.2, tilt: 0.12, brow: 1, browTilt: 0.2, sx: 1 + 0.02 * Math.abs(w), nod: 0.07 * s(t * 1.7) }; }
+    // "oui, maître": he bends, rubs his mittens and looks up at him; then what he really thinks; then what he won't share
+    case "serve": { const w = s(t * 6.2); return { l: [-11 + 6 * w, 97 - 4 * w, 1.0], r: [12 - 6 * w, 101 + 4 * w, -1.0], y: 3, sy: 0.96, sx: 1.03, rot: 0.03 * dir, nod: 0.09 * dir + 0.035 * s(t * 1.9), pitch: -0.05, ly: -0.55, lx: 0.25 * dir, mc: 1, mw: 0.22, brow: 1, browTilt: -0.32, browY: 0.13, blush: 1 }; }
+    case "sly": { const w = s(t * 5.2), g = Math.tanh(3 * s(t * 1.5)); return { l: [-11 + 7 * w, 98 - 4 * w, 1.0], r: [12 - 7 * w, 102 + 4 * w, -1.0], y: 4, sy: 0.95, sx: 1.04, nod: 0.06 * g, yaw: 0.16 * g, lx: 0.8 * g, lid: 0.36, tilt: 0.22, mc: 1, mw: 0.25, mx: 0.03 * g, brow: 1, browTilt: 0.3, browY: 0.02, blush: 0.6 }; }
+    case "hoard": { const g = Math.tanh(3 * s(t * 1.3)); return { r: [49, 98, -1.25], l: [-49, 94, 1.25], lh: "hold", rh: "hold", prop: "bag", nod: 0.08 * g, yaw: 0.2 * g, lx: 0.8 * g, x: 2.5 * s(t * 2.6), tilt: 0.18, lid: 0.06, mc: 0.25, mw: 0.12, brow: 1, browTilt: 0.18, browY: 0.02, sy: 0.98 }; }
     default: return { nod: 0.035 * s(t * 1.3), rot: 0.012 * s(t * 1.3 + 0.8), yaw: 0.08 * s(t * 0.7) };
   }
 }
@@ -243,6 +247,10 @@ function prop(c: Ctx, p: Pose, t: number, text = "") {
       c.lineWidth = 2; c.strokeStyle = "rgba(74,42,28,0.25)"; for (const i of [1, 2, 3]) { c.beginPath(); c.moveTo(-w / 2 + (i * w) / 4, -h / 2 + (i % 2 ? 5 : -4)); c.lineTo(-w / 2 + (i * w) / 4, h / 2 + (i % 2 ? 5 : -4)); c.stroke(); }
       c.strokeStyle = ORANGE2; c.lineWidth = 4.5; c.setLineDash([6, 8]); c.beginPath(); c.moveTo(-38, 16); c.bezierCurveTo(-22, -22, 6, 20, 36, -14); c.stroke(); c.setLineDash([]); c.fillStyle = "#7CCBE6"; c.beginPath(); c.ellipse(-20, -14, 11, 6, 0.3, 0, 7); c.fill(); break;
     }
+    case "bag": { // a bag of semolina, held tight
+      c.translate(-x, 105 - y); c.beginPath(); c.moveTo(-14, -34); c.bezierCurveTo(-52, -26, -50, 32, -34, 34); c.lineTo(34, 34); c.bezierCurveTo(50, 32, 52, -26, 14, -34); c.lineTo(20, -46); c.lineTo(-20, -46); c.closePath(); c.fillStyle = "#EBD2A2"; c.lineWidth = LINE * 2; c.stroke(); c.fill();
+      c.lineWidth = 6; c.strokeStyle = TEAL2; c.beginPath(); c.moveTo(-15, -34); c.lineTo(15, -34); c.stroke(); face(c, `900 18px ${archivo(75)}`); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = INK; c.fillText("SEMOULE", 0, 8); break;
+    }
     case "beer": c.rotate(a); c.translate(-2, -20); c.lineWidth = LINE; c.beginPath(); c.arc(17, 2, 9, -1.4, 1.4); c.stroke(); box(-15, -17, 30, 38, 7, "#FFC043", LINE); c.fillStyle = "#FFFDF5"; for (const q of [1, 0]) for (const [fx, fy, r] of [[-9, -19, 7], [0, -22, 9], [9, -19, 7]]) { c.beginPath(); c.arc(fx, fy, r + q * LINE * 0.8, 0, 7); c.fillStyle = q ? INK : "#FFFDF5"; c.fill(); } break;
     case "spoon": c.rotate(a); c.lineWidth = 10; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, -30); c.stroke(); c.strokeStyle = "#DDE4F0"; c.lineWidth = 4.5; c.stroke(); c.strokeStyle = INK; c.fillStyle = "#DDE4F0"; c.beginPath(); c.ellipse(0, -40, 10, 13, 0, 0, 7); c.fill(); c.lineWidth = 3.6; c.stroke(); c.fillStyle = "#F0C35A"; for (let i = 0; i < 12; i++) { c.beginPath(); c.arc((hash(i) - 0.5) * 14, -43 - hash(i, 1) * 8, 3, 0, 7); c.fill(); } break;
     case "mic": c.rotate(a); box(-5.5, -12, 11, 30, 5, "#5A6480"); c.beginPath(); c.arc(0, -21, 13, 0, 7); c.fillStyle = "#DDE4F0"; c.fill(); c.lineWidth = LINE * 0.8; c.stroke(); break;
@@ -339,7 +347,7 @@ export function drawBot(c: Ctx, p: Pose, t: number, look: Look = {}) {
   // ---- the head
   const inFront = (h: [number, number, number]) => h[1] < 92 || Math.abs(h[0]) < 34;
   if (!inFront(p.l)) limb(c, p.l, p.lh, -1);
-  const right = () => { limb(c, p.r, p.rh, 1, p.prop !== "none" && p.prop !== "map" ? () => prop(c, p, t, look.sign) : undefined); };
+  const right = () => { limb(c, p.r, p.rh, 1, p.prop !== "none" && p.prop !== "map" && p.prop !== "bag" ? () => prop(c, p, t, look.sign) : undefined); };
   if (!inFront(p.r) && p.prop === "none") right();
   c.save(); c.translate(p.hx, NECK + p.hy); c.rotate(p.nod); c.scale(2 - p.hs, p.hs); c.translate(0, HY - NECK);
   const b = ball(p.yaw, p.pitch), H = HEAD ?? headPath();
@@ -365,7 +373,7 @@ export function drawBot(c: Ctx, p: Pose, t: number, look: Look = {}) {
   // ---- the scarf, over the neck: its end trails behind him
   { const y = 73 + p.hy * 0.5; c.save(); c.translate(p.hx * 0.5, y); c.save(); c.translate(-26, 5); c.rotate(0.32 - p.tail * 0.9); c.beginPath(); c.moveTo(-9, 0); c.quadraticCurveTo(-13 + p.tail * -8, 18, -11 + p.tail * -14, 36); c.lineTo(9 + p.tail * -14, 38); c.quadraticCurveTo(9 + p.tail * -6, 18, 9, 0); c.closePath(); c.strokeStyle = INK; c.lineWidth = LINE * 2; c.stroke(); c.fillStyle = TEAL2; c.fill(); c.restore();
     c.beginPath(); c.moveTo(-40, -4); c.quadraticCurveTo(0, 13, 40, -4); c.strokeStyle = INK; c.lineWidth = 17 + LINE * 2; c.stroke(); c.strokeStyle = TEAL; c.lineWidth = 17; c.stroke(); c.restore(); }
-  if (p.prop === "map") prop(c, p, t);
+  if (p.prop === "map" || p.prop === "bag") prop(c, p, t);
   if (inFront(p.l)) limb(c, p.l, p.lh, -1);
   if (inFront(p.r) || p.prop !== "none") right();
   c.restore();

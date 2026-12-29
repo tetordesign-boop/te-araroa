@@ -11,6 +11,7 @@ import { KINDS3 } from "./render/motion3";
 import { wav, zip, type ZipEntry } from "./media/zip";
 import { uid } from "./brain/edit";
 import { ACTS } from "./render/bot";
+import { FX } from "./render/mots";
 import { KINDS4, PICS } from "./render/motion4";
 
 const safeName = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "projet";
@@ -132,12 +133,17 @@ function actsOf(v: unknown): { t: number; act: string; dir?: number }[] | undefi
   const out = list(v, 60).filter((o) => (ACTS as readonly string[]).includes(String(o.act))).map((o) => ({ t: num(o.t, 0, 600, 0), act: String(o.act), dir: o.dir === -1 ? -1 : undefined })).sort((x, y) => x.t - y.t);
   return out.length ? out : undefined;
 }
+/** a word that becomes a label: where, until when */
+function pinOf(v: unknown, length: number): SubWord["pin"] {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, x = fin(o.x, 0.05, 0.95), y = fin(o.y, 0.05, 0.9), until = fin(o.until, 0, length);
+  return x === undefined || y === undefined || until === undefined ? undefined : { x, y, until, en: str(o.en, 60) };
+}
 function subsOf(v: unknown, length: number): Sub[] {
   const out: Sub[] = [];
   for (const o of list(v, 800)) {
     const start = times(o.start, length - 0.05), end = num(o.end, start + 0.1, length, Math.min(length, start + 2));
-    const words: SubWord[] = list(o.words, 40).filter((w) => str(w.s, 60)).map((w) => ({ s: str(w.s, 60)!, t: num(w.t, start - 0.2, end, start), e: fin(w.e, 0, length), k: w.k === "hot" || w.k === "big" || w.k === "boom" ? w.k : undefined }));
-    if (words.length) out.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), start, end, words, en: str(o.en, 240), y: fin(o.y, 0.05, 0.95) });
+    const words: SubWord[] = list(o.words, 40).filter((w) => str(w.s, 60)).map((w) => ({ s: str(w.s, 60)!, t: num(w.t, start - 0.2, end, start), e: fin(w.e, 0, length), k: w.k === "hot" || w.k === "big" || w.k === "boom" ? w.k : undefined, fx: FX.find((f) => f === w.fx), pin: pinOf(w.pin, length) }));
+    if (words.length) out.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), start, end, words, en: str(o.en, 240), y: fin(o.y, 0.05, 0.95), look: o.look === "pile" ? "pile" : undefined });
   }
   return out;
 }
