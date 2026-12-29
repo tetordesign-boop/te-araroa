@@ -1,6 +1,6 @@
 // Claude, the little one who travels in Ewan's backpack and answers him: a doodle, drawn with a marker over the picture.
-// A big round head, two dots for eyes, an orange hat, a body like a bean, arms and legs of one line each. Only just a
-// robot: a small antenna, two round ears. On his belly, the trail's orange marker.
+// A big round head, two dots for eyes, a docker's beanie, an oversized hoodie, big shoes. Only just a robot: a small
+// antenna, two round ears. The trail's orange marker is on his chest and on the label of his beanie.
 // Every pose is a function of time alone, so a frame can be drawn on its own (preview, scrub and export are the same).
 // Drawn in units: (0, 0) is his middle, the boots stand at y = FLOOR, the head is about 220 wide.
 
@@ -181,7 +181,15 @@ export function poseAt(beats: Beat[], t: number, voice = 0, carry?: (t: number) 
 // By hand, with a marker: no gradient, no gloss, no perfect curve. Each line is a ribbon whose width breathes like a
 // pen's pressure, that trembles a little, overshoots where it closes, and is redrawn seven times a second (it "boils",
 // like a drawn cartoon) while the movement itself stays smooth. The colours are flat and laid slightly beside the line.
-const INK = "#1F1712", PAPER = "#FFF9EC", ORANGE = "#FF7A29", PINK = "#FF8F6B";
+const INK = "#1F1712", PAPER = "#FFF9EC", ORANGE = "#FF7A29";
+/** his colours: skin, cheeks, beanie (and its ribs), hoodie (and its shade), trousers */
+export const COLOURS = [
+  { skin: "#86D3C8", cheek: "#F0705A", hat: "#272A30", rib: "#5B616C", hood: "#E8D2A6", trousers: "#3C424D" },   // glacier
+  { skin: "#F2B57E", cheek: "#E4573D", hat: "#2F4A40", rib: "#6E9181", hood: "#EDE3D0", trousers: "#3B3A3F" },   // sable
+  { skin: "#B7A6EE", cheek: "#F0705A", hat: "#272A30", rib: "#5B616C", hood: "#F0B73F", trousers: "#3C424D" },   // lilas
+  { skin: "#F4CB57", cheek: "#EE6A45", hat: "#2B3A5C", rib: "#6D80AE", hood: "#D9DEE4", trousers: "#37404F" },   // soleil
+];
+let K = COLOURS[0];
 /** the drawing being shown (three of them take turns) and the line's own number */
 let BOIL = 0, NTH = 0;
 /** the first pass: every line wider and the colour of paper, so he reads on a night sky as on a white one */
@@ -202,8 +210,8 @@ function even(p: Pts): [number, number, number][] {
 }
 /** one stroke of the marker */
 function ink(c: Ctx, pts: Pts, w = 6.5, o: { close?: boolean; col?: string; shake?: number; taper?: number } = {}) {
-  if (EDGE) { w += 8; o = { ...o, col: PAPER, taper: 0 }; }
-  const id = ++NTH * 13.7 + BOIL * 41.3, A = (o.shake ?? 1) * 1.15; let p = even(pts); if (p.length < 2) return;
+  if (EDGE) { w += 7; o = { ...o, col: PAPER, taper: 0 }; }
+  const id = ++NTH * 13.7 + BOIL * 41.3, A = EDGE ? 0.5 : (o.shake ?? 1) * 1.15; let p = even(pts); if (p.length < 2) return;
   if (o.close) { // (a hand never closes a loop quite where it started)
     const k = 3 + Math.floor(hash(NTH) * 3), j = Math.floor(hash(NTH, 2) * p.length); p = [...p.slice(j), ...p.slice(1, j + 1)]; let s = 0; p = p.map((q, i) => { if (i) s += Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]); return [q[0], q[1], s]; }); const L = p[p.length - 1][2]; for (let i = 1; i <= k && i < p.length; i++) p.push([p[i][0] + i * 0.35, p[i][1] - i * 0.3, L + i * 5]);
   }
@@ -228,13 +236,14 @@ const HEAD = headPts();
 function limb(c: Ctx, h: [number, number, number], shape: Hand, side: number, held?: () => void) {
   const sx = side * 29, sy = 86, a = h[2], wx = h[0] - Math.sin(a) * 9, wy = h[1] + Math.cos(a) * 9, dx = wx - sx, dy = wy - sy, d = Math.hypot(dx, dy) || 1, slack = Math.max(0, 46 - d) * 0.5 + 7;
   const ex = (sx + wx) / 2 + (-dy / d) * slack * side * (dx * side > 0 ? 1 : -1), ey = (sy + wy) / 2 + 5 + Math.abs(dx / d) * slack;
-  ink(c, bez([sx, sy], [lerp(sx, ex, 0.66), lerp(sy, ey, 0.66)], [lerp(wx, ex, 0.66), lerp(wy, ey, 0.66)], [wx, wy]), 8.5, { taper: 2 });
+  const sleeve = bez([sx, sy], [lerp(sx, ex, 0.66), lerp(sy, ey, 0.66)], [lerp(wx, ex, 0.66), lerp(wy, ey, 0.66)], [wx, wy]);
+  ink(c, sleeve, 25, { taper: 1 }); if (!EDGE) ink(c, sleeve, 14.5, { col: K.hood, taper: 1 });
   held?.();
   c.save(); c.translate(h[0], h[1]); c.rotate(a); c.scale(-side, 1);
-  if (shape === "point") { ink(c, [[-2, -6], [-3, -30]], 8, { taper: 4 }); thing(c, ell(0, 0, 11.5, 11), PAPER, 5.5); }
-  else if (shape === "thumb") { ink(c, [[1, -8], [2, -27]], 9, { taper: 4 }); thing(c, ell(0, 1, 12, 11.5), PAPER, 5.5); }
-  else if (shape === "open") { thing(c, [...bez([-10, 9], [-15, -6], [-11, -22], [-1, -22]), ...bez([-1, -22], [8, -22], [10, -10], [8, -3]), ...bez([8, -3], [16, -12], [22, -4], [15, 3]), ...bez([15, 3], [10, 9], [6, 11], [-10, 9])], PAPER, 5.5); }
-  else thing(c, ell(0, 0, 12, 12.5), PAPER, 5.5);
+  if (shape === "point") { ink(c, [[-2, -6], [-3, -30]], 8, { taper: 4 }); thing(c, ell(0, 0, 11.5, 11), K.skin, 5.5); }
+  else if (shape === "thumb") { ink(c, [[1, -8], [2, -27]], 9, { taper: 4 }); thing(c, ell(0, 1, 12, 11.5), K.skin, 5.5); }
+  else if (shape === "open") { thing(c, [...bez([-10, 9], [-15, -6], [-11, -22], [-1, -22]), ...bez([-1, -22], [8, -22], [10, -10], [8, -3]), ...bez([8, -3], [16, -12], [22, -4], [15, 3]), ...bez([15, 3], [10, 9], [6, 11], [-10, 9])], K.skin, 5.5); }
+  else thing(c, ell(0, 0, 12, 12.5), K.skin, 5.5);
   c.restore();
 }
 
@@ -300,43 +309,49 @@ function mouth(c: Ctx, X: (u: number) => number, y0: number, p: Pose) {
   c.restore();
 }
 
-export interface Look { sign?: string; bust?: boolean; shadow?: number }
+export interface Look { sign?: string; bust?: boolean; shadow?: number; colour?: number }
 /** Him, standing at (0, FLOOR). */
 export function drawBot(c: Ctx, p: Pose, t: number, look: Look = {}) {
-  BOIL = Math.floor(t * 7) % 3;
+  BOIL = Math.floor(t * 7) % 3; K = COLOURS[look.colour ?? 0] ?? COLOURS[0];
   for (const edge of [true, false]) { EDGE = edge; NTH = 0; figure(c, p, t, look); }
 }
 function figure(c: Ctx, p: Pose, t: number, look: Look) {
   c.save(); c.lineCap = c.lineJoin = "round";
   if (p.lie) { const k = clamp(Math.abs(p.lie) / 1.5); c.translate(Math.sign(p.lie) * -40 * k, FLOOR - 92 * k); c.rotate(p.lie); c.translate(0, -FLOOR); }
   c.translate(p.x, 0);
-  const body = (): Pts => [...bez([-24, 60], [-35, 90], [-42, 118], [-33, 136]), ...bez([-33, 136], [-24, 146], [24, 146], [33, 136]), ...bez([33, 136], [42, 118], [35, 90], [24, 60])];
   if (!look.bust) for (const s of [-1, 1]) {
-    const f = s < 0 ? p.fl : p.fr, hx = s * 15 - p.rot * 40, hy = 134 + p.y, ax = f[0] * 0.8 - Math.sin(f[2]) * -8, ay = FLOOR - f[1] - 9;
-    ink(c, [[hx, hy], [ax, ay]], 9, { taper: 1 }); c.save(); c.translate(f[0] * 0.8, FLOOR - f[1] - 7); c.rotate(f[2]); thing(c, ell(s * 6, 0, 17, 8.5), "#8A5230", 5.5); c.restore();
+    const f = s < 0 ? p.fl : p.fr, hx = s * 17 - p.rot * 40, hy = 130 + p.y, ax = f[0] * 0.92 - Math.sin(f[2]) * -8, ay = FLOOR - f[1] - 15;
+    // baggy trousers, big shoes
+    ink(c, [[hx, hy], [ax, ay]], 30, { taper: 1 }); if (!EDGE) ink(c, [[hx, hy], [ax, ay]], 19, { col: K.trousers, taper: 1 });
+    c.save(); c.translate(f[0] * 0.92, FLOOR - f[1]); c.rotate(f[2]); c.scale(s, 1);
+    thing(c, [...bez([-16, -5], [-19, -20], [-6, -24], [4, -20]), ...bez([4, -20], [14, -17], [26, -15], [26, -5]), [-16, -5]], PAPER, 5.2); thing(c, [...bez([-17, -6], [-19, 1], [-17, 2], [-12, 2]), ...bez([-12, 2], [0, 2.5], [14, 2.5], [22, 2]), ...bez([22, 2], [29, 1], [28, -4], [26, -6]), [-17, -6]], ORANGE, 4.6); c.restore();
   }
   c.translate(0, p.y + 140); c.rotate(p.rot); c.scale(p.sx, p.sy); c.translate(0, -140);
-  thing(c, body(), PAPER, 6.5);
-  // the trail's marker, on his belly
-  { const u = p.yaw * 12; flat(c, [[u, 102], [u + 11, 121], [u - 11, 121]], ORANGE, 1.5, 1); }
+  // an oversized hoodie: its hood folded behind the neck, a pocket, two strings, the trail's marker on the chest
+  thing(c, [...bez([-27, 62], [-41, 84], [-50, 112], [-42, 133]), ...bez([-42, 133], [-26, 141], [26, 141], [42, 133]), ...bez([42, 133], [50, 112], [41, 84], [27, 62])], K.hood, 6.5);
+  { const u = p.yaw * 10; if (!EDGE) { ink(c, bez([-40, 126], [-20, 133], [20, 133], [40, 126]), 3.6); ink(c, [...bez([u - 25, 129], [u - 22, 116], [u - 17, 110], [u - 13, 108], 8), ...bez([u - 13, 108], [u - 4, 107], [u + 4, 107], [u + 13, 108], 6), ...bez([u + 13, 108], [u + 17, 110], [u + 22, 116], [u + 25, 129], 8)], 4); } flat(c, [[u, 87], [u + 8, 101], [u - 8, 101]], ORANGE, 1, 1); }
   const right = () => limb(c, p.r, p.rh, 1, p.prop !== "none" && p.prop !== "map" && p.prop !== "bag" ? () => prop(c, p, t, look.sign) : undefined), front = (h: [number, number, number]) => h[1] < 92 || Math.abs(h[0]) < 34;
   if (!front(p.l)) limb(c, p.l, p.lh, -1);
   if (!front(p.r) && p.prop === "none") right();
+  thing(c, [...bez([-46, 66], [-40, 88], [40, 88], [46, 66]), ...bez([46, 66], [30, 56], [-30, 56], [-46, 66])], K.hood, 6);
+  if (!EDGE) for (const s of [-1, 1]) { const x = s * 13 + p.yaw * 8, w = p.tail * 5; ink(c, bez([x, 80], [x + w * 0.3, 88], [x + w * 0.7, 94], [x + w + s, 101]), 3.6); }
   // ---- the head
   c.save(); c.translate(p.hx, NECK + p.hy); c.rotate(p.nod); c.scale(2 - p.hs, p.hs); c.translate(0, HY - NECK);
-  { const ax = p.yaw * -14, ay = -RY + 2, L = 30, a = p.ant, tx = ax + Math.sin(a) * L, ty = ay - Math.cos(a) * L; ink(c, bez([ax, ay], [ax, ay - L * 0.45], [tx - Math.sin(a) * 8, ty + 8], [tx, ty]), 6, { taper: 2 }); thing(c, ell(tx, ty - 6, 8.5, 8.5), "#FFC23D", 5); }
-  for (const s of [-1, 1]) { const x = s * (RX - 1) - p.yaw * 10; thing(c, ell(x, 8, 10 - s * p.yaw * 5, 15), PAPER, 5.5); }
-  flat(c, HEAD, PAPER);
-  // the hat: orange, laid a touch beside its line, its brim turned up
-  const dip = (x: number, h: number) => h - 26 * Math.cos(clamp((x / RX - p.yaw * 0.5) * 1.35, -1.9, 1.9)) - p.pitch * 46, edge = (h: number): Pts => [...Array(25)].map((_, i) => { const x = -RX * 1.2 + (RX * 2.4 * i) / 24; return [x, dip(x, h)]; });
-  c.save(); c.beginPath(); HEAD.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.clip();
-  flat(c, [[-150, -140], ...edge(-12), [150, -140]], ORANGE, 2.5, 2); ink(c, edge(-34), 4.6, { shake: 1.4 }); ink(c, edge(-11), 5.6, { shake: 1.2 });
-  for (let i = -3; i <= 3; i++) { const x = i * 27 - p.yaw * -18; ink(c, [[x, dip(x, -29)], [x - 1.5, dip(x, -17)]], 3.4); }
-  c.restore();
-  ink(c, HEAD, 7, { close: true });
+  { const ax = 5 + p.yaw * -14, ay = -RY - 21, L = 23, a = p.ant, tx = ax + Math.sin(a) * L, ty = ay - Math.cos(a) * L; ink(c, bez([ax, ay], [ax, ay - L * 0.45], [tx - Math.sin(a) * 8, ty + 8], [tx, ty]), 6, { taper: 2 }); thing(c, ell(tx, ty - 6, 8.5, 8.5), "#FFC23D", 5); }
+  for (const s of [-1, 1]) { const x = s * (RX - 1) - p.yaw * 10; thing(c, ell(x, 14, 10 - s * p.yaw * 5, 15), K.skin, 5.5); }
+  flat(c, HEAD, K.skin); ink(c, HEAD, 7, { close: true });
+  // a docker's beanie: short, worn high, a thick cuff with a woven label, the crown a little slouched
+  { const lift = -p.pitch * 34, mid = p.yaw * 0.4, low = (x: number) => -21 - 24 * Math.cos(clamp((x / RX - mid) * 1.25, -1.8, 1.8)) + lift, W = 91, H = 27, xs = [...Array(23)].map((_, i) => -W + (2 * W * i) / 22);
+    const L: V2 = [-W + 9, low(-W + 9) - H + 4], R: V2 = [W - 9, low(W - 9) - H + 4], sl = 7 - p.yaw * 12 + p.ant * -8;
+    thing(c, [...bez(L, [-W + 8, -96 + lift * 0.4], [-52 + sl, -110 + lift * 0.3], [2 + sl, -109 + lift * 0.3]), ...bez([2 + sl, -109 + lift * 0.3], [50 + sl, -109 + lift * 0.3], [W - 4, -92 + lift * 0.4], R), ...xs.slice().reverse().map((x) => [x * 0.92, low(x) - H + 5] as V2)], K.hat, 6.5);
+    if (!EDGE) { ink(c, bez([-34 + sl, -101 + lift * 0.3], [-20 + sl, -94 + lift * 0.3], [2 + sl, -94 + lift * 0.3], [18 + sl, -99 + lift * 0.3]), 3.6, { col: K.rib }); ink(c, bez([44 + sl, -96 + lift * 0.3], [52 + sl, -86 + lift * 0.3], [56 + sl, -80 + lift * 0.3], [56 + sl, -72 + lift * 0.4]), 3.4, { col: K.rib }); }
+    thing(c, [...xs.map((x) => [x, low(x)] as V2), ...bez([W, low(W)], [W + 6, low(W) - 6], [W + 5, low(W) - H + 4], [W - 3, low(W) - H], 8), ...xs.slice().reverse().map((x) => [x * 0.97, low(x) - H] as V2), ...bez([-W + 3, low(-W) - H], [-W - 5, low(-W) - H + 4], [-W - 6, low(-W) - 6], [-W, low(-W)], 8)], K.hat, 6.5);
+    if (!EDGE) { for (let i = -6; i <= 6; i++) { const x = i * 14 + p.yaw * 16; if (Math.abs(x) > W - 8) continue; ink(c, [[x * 0.985, low(x) - H + 6], [x, low(x) - 6]], 3, { col: K.rib }); }
+      const lx = 37 + p.yaw * 22; c.save(); c.translate(lx, low(lx) - H / 2); c.rotate(0.13); thing(c, [[-14, -9], [0, -9.4], [14, -9], [14.4, 0], [14, 9], [0, 9.4], [-14, 9], [-14.4, 0], [-14, -9]], ORANGE, 4); flat(c, [[0, -5], [5.5, 4], [-5.5, 4]], PAPER); c.restore(); }
+  }
   if (!EDGE) {
   const X = (u: number) => u * (1 - 0.12 * Math.abs(p.yaw)) + p.yaw * 48, fy = 12 - p.pitch * 34;
-  for (const s of [-1, 1]) { const x = X(s * 58), o = clamp(0.35 + 0.65 * p.blush); if (Math.abs(x) > RX * 0.92) continue; c.save(); c.globalAlpha *= o; for (const q of [-5, 2, 9]) ink(c, [[x + q + 3, fy + 15], [x + q - 3, fy + 25]], 3.8, { col: PINK }); c.restore(); }
+  for (const s of [-1, 1]) { const x = X(s * 58), o = clamp(0.35 + 0.65 * p.blush); if (Math.abs(x) > RX * 0.92) continue; c.save(); c.globalAlpha *= o; for (const q of [-5, 2, 9]) ink(c, [[x + q + 3, fy + 15], [x + q - 3, fy + 25]], 3.8, { col: K.cheek }); c.restore(); }
   eyes(c, X, fy, p, t); mouth(c, X, fy + 25, p);
   if (p.sweat > 0.02) { const f = (t * 0.55) % 1; c.save(); c.globalAlpha *= p.sweat * clamp((1 - f) * 4); c.translate(76, -8 + f * 26); thing(c, [...bez([0, -11], [9, 2], [7, 9], [0, 9]), ...bez([0, 9], [-7, 9], [-9, 2], [0, -11])], "#9BE2F7", 3.6); c.restore(); }
   if (p.vein > 0.02) { c.save(); c.globalAlpha *= p.vein; c.translate(94, -84); for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); ink(c, bez([4, 15], [4, 6], [6, 4], [15, 4]), 5.4, { col: "#E8402F" }); } c.restore(); }
