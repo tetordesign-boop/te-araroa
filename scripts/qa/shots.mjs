@@ -379,6 +379,23 @@ const studioFaces = (id) => async (p) => {
 
 // Rushs with Claude: the video in, the .zip out, his pack and its music fetched (served here, from the fixtures), the
 // scenes on a contact sheet, a few seconds played across his pause, the export
+// "Publier": a reel added, written, dated, kept after a reload, shared by hand
+const studioPublier = (id) => async (p) => {
+  const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname, says = (...a) => console.log(`  ${id} SAYS`, ...a);
+  p.on("dialog", (d) => void d.accept());
+  await p.getByRole("button", { name: "Publier", exact: true }).click(); await p.waitForTimeout(700); await p.screenshot({ path: `${OUT}/${id}-1.png` });
+  await p.locator(".pub__cta input[type=file]").setInputFiles(fx("rush-talk.mp4"));
+  await p.waitForSelector(".rv__video video", { timeout: 90000 });
+  await p.locator(".rv__text").fill("28 kilomètres et une rivière jusqu'aux genoux."); await p.locator(".chips button").last().click(); await p.waitForTimeout(500);
+  says("date", await p.inputValue('input[type="datetime-local"]'), "|", await p.locator(".rv__box .hint").first().innerText(), "|", await p.locator(".rv__info").innerText());
+  await p.screenshot({ path: `${OUT}/${id}-2.png`, fullPage: true });
+  await p.getByRole("button", { name: "Publier à la main" }).click(); await p.waitForTimeout(300);
+  await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async (d) => { window.__shared = `${d.files[0].name} ${d.files[0].size} ${d.files[0].type}`; }; });
+  await p.locator(".handrow button").first().click(); await p.waitForTimeout(900); says("shared", await p.evaluate(() => window.__shared), "ticked", await p.locator(".handrow input").first().isChecked());
+  await p.getByRole("button", { name: "Connecter mes réseaux pour programmer" }).click(); await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}/${id}-3.png` });
+  await p.getByRole("button", { name: "Retour" }).click(); await p.waitForTimeout(400); await p.reload(); await p.waitForTimeout(3500);
+  says("after a reload", await p.locator(".reel").allInnerTexts().then((l) => l.join(" / ").replace(/\s+/g, " ")), "| wide", await p.evaluate(() => document.documentElement.scrollWidth)); await p.screenshot({ path: `${OUT}/${id}-4.png` });
+};
 const studioDuo = (id) => async (p) => {
   const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname;
   p.on("dialog", (d) => void d.accept());
@@ -520,6 +537,7 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "r-studio-faces", ctx: mobile(true), url: "studio/", plain: 1500, act: studioFaces("r-studio-faces") },
   { id: "r-studio-faces-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 1500, act: studioFaces("r-studio-faces-wk") },
   { id: "r-studio-duo", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDuo("r-studio-duo") },
+  { id: "r-studio-publier-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioPublier("r-studio-publier-wk") },
   { id: "r-studio-duo-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDuo("r-studio-duo-wk") },
   { id: "r-studio-update", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update") },
   { id: "r-studio-update-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update-wk") },
