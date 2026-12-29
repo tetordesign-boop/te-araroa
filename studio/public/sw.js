@@ -1,5 +1,5 @@
 // Rushs: the whole app is kept on the phone, so it opens and edits with no signal at all.
-// Nothing else goes through here: the rushs never leave the phone.
+// Nothing else goes through here: the rushs never leave the phone (a reel he posts goes to the server directly).
 const BUILD = { id: "dev", files: [] };
 const CACHE = `rushs-${BUILD.id}`;
 const SCOPE = new URL("./", self.location.href).href;

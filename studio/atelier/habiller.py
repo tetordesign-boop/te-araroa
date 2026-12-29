@@ -109,8 +109,16 @@ class Vlog:
         if volume is None: volume = round(musique.lufs(f"{self.d}/audio.wav") + 3 - 5, 1); print("musique à", volume, "LUFS")
         self.piste = (plan, dossier, volume, creux)
 
+    def legende(self, titre, texte, *tags):
+        """de quoi la poster (onglet Publier de Rushs) : titre YouTube (100 signes), légende, hashtags sans #. C'est Ewan qui
+        parle, à la première personne ; il relit et change ce qu'il veut."""
+        assert len(titre) <= 100, f"titre trop long ({len(titre)})"; assert len(texte) <= 2000, "légende trop longue"
+        self.post = {"title": titre, "text": texte, "tags": list(tags)}
+
     def ecrire(self, sortie, nom, note="", titre=None):
         self.sfx.sort(key=lambda c: c["t"]); e = {"pauses": [{"at": a, "len": l} for a, l in self.pauses], "subs": self.subs, "motion": self.motion, "sfx": self.sfx}
+        if getattr(self, "post", None): e["post"] = self.post
+        else: print("  ! pas de légende pour la poster : v.legende(titre, texte, *tags)")
         if self.piste:
             plan, dos, vol, creux = self.piste; r = musique.bande(plan, self.longueur, f"{sortie}/{nom}.m4a", dos, self.parle, vol, creux); e["music"] = {"file": f"{nom}.m4a", "title": titre or " + ".join(dict.fromkeys(p["m"] for p in plan))}; print("musique", r)
         # Claude trop bavard ? (Ewan, 28 déc. : « intervenir un peu moins souvent »)

@@ -1,0 +1,169 @@
+// One reel: where it goes, when, with which words. Scheduled through Buffer when his networks are linked, or shared by
+// hand from the phone, one network after the other, the caption already copied.
+
+import { useEffect, useRef, useState } from "preact/hooks";
+import { loadFile } from "../db";
+import { shareFile } from "../claude";
+import { blocking, captionFor, fromField, here, inFrance, missing, moments, netName, NETS, stateOf, TITLE_MAX, titleFor, toField, when, type Net, type Reel } from "../publish/model";
+import { account, byHand, change, going, halt, handOnly, launch, linked, removeReel, todo, unschedule } from "../publish/reels";
+import { session } from "../publish/server";
+import { go, say } from "../store";
+import { fmt, Icon, Seg } from "./bits";
+
+export function ReelView({ reel: r }: { reel: Reel }) {
+  const s = stateOf(r), g = going.value?.id === r.id ? going.value : null;
+  const open = Object.values(r.posts ?? {}).some((p) => !p.hand && (p.status === "scheduled" || p.status === "sending"));
+  const locked = s === "going" || open || s === "posted";
+  const auto = !!session.value && !!account.value?.connected;
+  // (with Buffer: only the networks that aren't linked there are left to do by hand; without it: all of them)
+  const manual = auto ? handOnly(r) : r.nets, next = auto ? todo(r) : [];
+  const [own, setOwn] = useState<Net | null>(null);
+  const [hand, setHand] = useState(false);
+  const [url, setUrl] = useState("");
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    let u = "";
+    if (r.fileKey) void loadFile(r.fileKey).then((b) => { u = URL.createObjectURL(b.type ? b : new Blob([b], { type: "video/mp4" })); setUrl(u); }).catch(() => {});
+    return () => { if (u) URL.revokeObjectURL(u); };
+  }, [r.fileKey]);
+  const set = (f: (x: Reel) => void) => change(r.id, f);
+  const words = missing(r), stops = blocking(r), tab: Net | "all" = own && r.nets.includes(own) ? own : "all";
+  const byHandNow = manual.length > 0 && s !== "posted" && (auto || hand || Object.values(r.posts ?? {}).some((p) => p.hand));
+
+  const share = async (n: Net) => {
+    if (!r.fileKey) { say("La vidéo n'est plus sur le téléphone"); return; }
+    // (the caption first: the share sheet takes the screen, and networks drop the text that comes with a video)
+    await navigator.clipboard?.writeText(n === "youtube" ? `${titleFor(r)}\n\n${captionFor(r, n)}` : captionFor(r, n)).then(() => say("Légende copiée : colle-la dans l'appli", 4000), () => {});
+    const b = await loadFile(r.fileKey);
+    const how = await shareFile(new File([b], `${r.name.replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() || "reel"}.mp4`, { type: "video/mp4" }), r.name);
+    if (how === "shared") byHand(r.id, n, true);
+  };
+  const remove = async () => {
+    if (!confirm(open ? "Retirer ce réel du calendrier et l'effacer d'ici ?" : "Effacer ce réel d'ici ? (La vidéo reste dans Photos.)")) return;
+    if (open && !(await unschedule(r.id))) return;
+    await removeReel(r.id);
+    go({ name: "publish" });
+  };
+
+  // (once it's on its way, how it's doing comes before the words)
+  const first = locked || !!r.job;
+  const foot = (
+    <footer class="rv__foot">
+        {r.job?.error ? (
+          <>
+            <p class="error">{r.job.error}</p>
+            <div class="row"><button type="button" class="btn btn--primary" onClick={() => launch(r.id, r.job!.now)}>Réessayer</button><button type="button" class="btn" onClick={() => halt(r.id)}>Modifier</button></div>
+          </>
+        ) : s === "going" ? (
+          <>
+            <p class="rv__going">{!g ? "En file d'attente" : g.waiting ? "Plus de réseau : je reprends dès qu'il revient" : g.done >= 1 ? "Vidéo envoyée, je programme" : `Envoi de la vidéo, ${Math.round(g.done * 100)} %`}</p>
+            <div class="bar"><div class="bar__fill" style={{ transform: `scaleX(${Math.max(0.02, g?.done ?? 0)})` }} /></div>
+            <p class="hint">Garde Rushs ouvert. Si tu le fermes, l'envoi reprend où il en était.</p>
+            <button type="button" class="btn" onClick={() => halt(r.id)}>Arrêter</button>
+          </>
+        ) : s === "posted" ? <p class="rv__going">C'est en ligne partout.</p>
+          : open ? (
+            <>
+              <p class="rv__going">Programmé pour {when(r.at!)}{next.length ? `, sauf ${next.map(netName).join(" et ")}` : ". Ton téléphone peut rester éteint"}.</p>
+              {manual.some((n) => r.posts?.[n]?.status !== "sent") && <p class="hint">Reste {manual.filter((n) => r.posts?.[n]?.status !== "sent").map(netName).join(" et ")}, à la main plus bas.</p>}
+              <div class="row">
+                {next.length > 0 && <button type="button" class="btn btn--primary" onClick={() => launch(r.id, false)}>Réessayer {next.map(netName).join(" et ")}</button>}
+                <button type="button" class="btn" onClick={() => void unschedule(r.id)}>Retirer pour modifier</button>
+              </div>
+            </>
+          ) : next.length > 0 ? (
+            <>
+              <button type="button" class="btn btn--primary rv__go" disabled={!!stops.length || !r.at} onClick={() => launch(r.id, false)}>{r.at ? `Programmer pour ${when(r.at)}` : "Choisis une date"}</button>
+              <button type="button" class="btn" disabled={!!stops.length} onClick={() => { if (confirm(`Publier maintenant sur ${next.map(netName).join(", ")} ?`)) launch(r.id, true); }}>Publier maintenant</button>
+            </>
+          ) : auto ? null : (
+            <>
+              {!byHandNow && <button type="button" class="btn btn--primary rv__go" disabled={!!stops.length} onClick={() => setHand(true)}>Publier à la main</button>}
+              <button type="button" class="btn" onClick={() => go({ name: "accounts" })}>Connecter mes réseaux pour programmer</button>
+            </>
+          )}
+      </footer>
+  );
+
+  return (
+    <div class="rv">
+      <header class="bar-top">
+        <button type="button" class="iconbtn" aria-label="Retour" onClick={() => go({ name: "publish" })}><Icon name="back" /></button>
+        <input class="title-input" value={r.name} aria-label="Nom du réel (pour toi)" onInput={(e) => set((x) => { x.name = (e.target as HTMLInputElement).value; })} />
+        <button type="button" class="iconbtn" aria-label="Effacer" onClick={() => void remove()}><Icon name="trash" /></button>
+      </header>
+
+      <div class="rv__top">
+        <div class="rv__video" style={{ backgroundImage: `url(${r.thumb})` }}>
+          {url && <video ref={video} src={url} poster={r.thumb} playsInline loop controls preload="metadata" />}
+        </div>
+        <fieldset class="rv__nets" disabled={locked}>
+          <legend>Où</legend>
+          {NETS.map((n) => {
+            const on = r.nets.includes(n.id), p = r.posts?.[n.id];
+            return (
+              <label key={n.id} class={`net${on ? " is-on" : ""}`}>
+                <input type="checkbox" checked={on} onChange={() => set((x) => { x.nets = NETS.map((m) => m.id).filter((m) => (m === n.id ? !on : x.nets.includes(m))); })} />
+                <span>{n.name}<small>{p ? { scheduled: "programmé", sending: "en route", sent: "en ligne", error: "refusé" }[p.status] : auto && on && !linked(n.id) ? "à la main" : ""}</small></span>
+              </label>
+            );
+          })}
+        </fieldset>
+      </div>
+      <p class="hint rv__info">{fmt(r.duration)} · {(r.size / 1e6).toFixed(r.size < 1e7 ? 1 : 0).replace(".", ",")} Mo</p>
+
+      {first && foot}
+      {Object.entries(r.posts ?? {}).filter(([, p]) => p.link || p.error).map(([n, p]) => (
+        <p key={n} class={`rv__post${p.error ? " is-bad" : ""}`}><strong>{netName(n as Net)}</strong>{p.error ? <span>{p.error}</span> : <a href={p.link} target="_blank" rel="noreferrer">Voir le post</a>}</p>
+      ))}
+
+      <section class="rv__box">
+        <h2>Quand</h2>
+        {!locked && (
+          <div class="chips">
+            {moments(Date.now()).map((m) => (
+              <button type="button" key={m.at} class={r.at === m.at ? "is-on" : ""} onClick={() => set((x) => { x.at = m.at; })}><strong>{m.label}</strong><span>{when(m.at)}</span></button>
+            ))}
+          </div>
+        )}
+        <input class="input" type="datetime-local" aria-label="Date et heure" disabled={locked} value={r.at ? toField(r.at) : ""} min={toField(Date.now())}
+          onChange={(e) => { const at = fromField((e.target as HTMLInputElement).value); set((x) => { x.at = at; }); }} />
+        {r.at && inFrance(r.at) && <p class="hint">Soit {inFrance(r.at)}.</p>}
+      </section>
+
+      <section class="rv__box">
+        <h2>Légende</h2>
+        {r.nets.length > 1 && !locked && (
+          <Seg<Net | "all"> label="Pour quel réseau" value={tab} options={[{ v: "all", label: "Partout" }, ...r.nets.map((n) => ({ v: n, label: netName(n) }))]} onChange={(v) => setOwn(v === "all" ? null : v)} />
+        )}
+        <textarea class="textarea rv__text" rows={5} disabled={locked} aria-label="Légende"
+          placeholder={tab === "all" ? "Raconte en deux lignes, comme à un pote." : `Vide : la légende commune part sur ${netName(tab)}.`}
+          value={tab === "all" ? r.text : r.own?.[tab] ?? ""}
+          onInput={(e) => { const v = (e.target as HTMLTextAreaElement).value; set((x) => { if (tab === "all") x.text = v; else { x.own = { ...x.own }; if (v) x.own[tab] = v; else delete x.own[tab]; } }); }} />
+        <label class="note">Hashtags<input class="input" disabled={locked} value={r.tags} autocapitalize="none" onInput={(e) => set((x) => { x.tags = (e.target as HTMLInputElement).value; })} /></label>
+        {r.nets.includes("youtube") && (
+          <label class="note">Titre pour YouTube<input class="input" disabled={locked} maxLength={TITLE_MAX} value={r.title} placeholder={titleFor(r)} onInput={(e) => set((x) => { x.title = (e.target as HTMLInputElement).value; })} /></label>
+        )}
+      </section>
+      {words.map((w) => <p key={w} class={`rv__warn${stops.includes(w) ? " is-bad" : ""}`}>{w}</p>)}
+
+      {byHandNow && (
+        <section class="rv__box">
+          <h2>À la main</h2>
+          <p class="hint">La légende se copie toute seule, puis tu choisis l'appli dans la feuille de partage.</p>
+          {manual.map((n) => {
+            const ok = r.posts?.[n]?.status === "sent";
+            return (
+              <div key={n} class="handrow">
+                <label><input type="checkbox" checked={ok} onChange={() => byHand(r.id, n, !ok)} />{netName(n)}</label>
+                <button type="button" class="btn btn--small" onClick={() => void share(n)}><Icon name="share" size={16} />{ok ? "Repartager" : "Partager"}</button>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {!first && foot}
+    </div>
+  );
+}

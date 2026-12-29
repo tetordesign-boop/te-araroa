@@ -153,6 +153,12 @@ function trackOf(v: unknown): Track | undefined {
   return typeof o.file === "string" && /^[\w-]+\.(m4a|mp3)$/.test(o.file) ? { file: o.file, title: str(o.title, 120) ?? "Musique" } : undefined;
 }
 
+/** the words to post it with */
+function wordsOf(v: unknown): Edit["post"] {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, title = str(o.title, 100), text = str(o.text, 2100);
+  return title || text ? { title: title ?? "", text: text ?? "", tags: (Array.isArray(o.tags) ? o.tags : []).filter((x): x is string => typeof x === "string").slice(0, 12).map((x) => x.slice(0, 40)) } : undefined;
+}
+
 /** What Claude sent for this video, made safe: times inside it, known kinds, sizes kept sensible. The video stays
  * whole; his pauses only make its picture wait. */
 export function sanitizeFinish(raw: unknown, project: Project): Edit {
@@ -232,7 +238,7 @@ export function sanitizeFinish(raw: unknown, project: Project): Edit {
     sfx.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), kind, t: num(o.t, 0, length, 0), gain: num(o.gain, 0, 1, 0.5), rate: fin(o.rate, 0.4, 2.5) });
   }
   if (!texts.length && !subs.length && !motion.length && !sfx.length && !music) throw new Error("Ce fichier n'a rien pour cette vidéo");
-  return { segments, texts, subs, motion, sfx, music, show: { ...SHOW, ...project.edit.show } };
+  return { segments, texts, subs, motion, sfx, music, post: wordsOf(r.post), show: { ...SHOW, ...project.edit.show } };
 }
 
 /** The music's file, downloaded from next to the pack. */

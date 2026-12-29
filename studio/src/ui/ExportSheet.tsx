@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { shareFile } from "../claude";
 import { ExportCanceled, exportVideo, type ExportProgress, lastExportFps } from "../render/export";
-import { say } from "../store";
+import { go, say } from "../store";
+import { addReel } from "../publish/reels";
 import type { Project } from "../types";
 import { outSize } from "../brain/finish";
 import { Icon } from "./bits";
@@ -65,6 +66,9 @@ export function ExportSheet({ project, onClose }: { project: Project; onClose: (
             <p class="muted small">{(file.size / 1e6).toFixed(1).replace(".", ",")} Mo · {outSize(project).w}×{outSize(project).h} · {String(Math.round(lastExportFps * 100) / 100).replace(".", ",")} i/s</p>
             <button type="button" class="btn btn--primary" onClick={() => void shareFile(file, project.name).then((r) => { if (r === "downloaded") say("Vidéo téléchargée"); })}>
               <Icon name="share" size={18} />Enregistrer ou partager
+            </button>
+            <button type="button" class="btn" onClick={() => void addReel(file, { project }).then((id) => { if (id) { onClose(); go({ name: "reel", id }); } })}>
+              <Icon name="calendar" size={18} />Publier ou programmer
             </button>
             <p class="hint">« Enregistrer la vidéo » la met dans Photos. Tu peux la publier telle quelle : la musique est libre de droits.</p>
             <button type="button" class="btn" onClick={onClose}>Fermer</button>

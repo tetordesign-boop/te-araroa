@@ -6,6 +6,7 @@ import { builtAt } from "../update";
 import type { Project } from "../types";
 import { Claude } from "./Claude";
 import { fmt, Icon, Mark } from "./bits";
+import { Tabs } from "./Tabs";
 
 const go1 = (n: number) => (n / 1e9).toFixed(1).replace(".", ",");
 const done = (p: Project) => !!(p.edit.motion?.length || p.edit.subs?.length || p.edit.sfx?.length || p.edit.texts.length);
@@ -64,6 +65,7 @@ export function Home() {
         </div>
       )}
       {space && space.quota > 0 && <p class="space">Place utilisée : {go1(space.used)} Go sur {(space.quota / 1e9).toFixed(0)} Go disponibles</p>}
+      <Tabs />
     </div>
   );
 }

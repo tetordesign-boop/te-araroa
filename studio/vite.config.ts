@@ -31,7 +31,8 @@ function precacheList(): Plugin {
 }
 
 /** Content security policy in a <meta> (GitHub Pages sends no headers): code only from the app itself; WebAssembly
- * and blob workers for the AAC sound encoder; nothing is ever sent anywhere (connect-src 'self'). */
+ * and blob workers for the AAC sound encoder; the only other place it may talk to is the site's own server, for the reels
+ * he posts ("Publier"). */
 function csp(): Plugin {
   const policy = [
     "default-src 'self'",
@@ -40,7 +41,7 @@ function csp(): Plugin {
     "img-src 'self' data: blob:",
     "media-src 'self' data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' data: blob:",
+    "connect-src 'self' data: blob: https://jmedorwtksxxnzwyjvbz.supabase.co",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

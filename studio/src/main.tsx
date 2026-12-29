@@ -7,10 +7,11 @@ import "./styles.css";
 import { render } from "preact";
 import { App } from "./ui/App";
 import { boot } from "./store";
+import { bootReels } from "./publish/reels";
 import { watchUpdates } from "./update";
 
 render(<App />, document.getElementById("app")!);
-void boot();
+void boot().then(bootReels);
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {

@@ -12,7 +12,7 @@ export const projects = signal<Project[]>([]);
 /** the automatic montages of the first versions: this one can't open them, only free their space */
 export const oldOnes = signal<Project[]>([]);
 
-export type Screen = { name: "home" } | { name: "project"; id: string };
+export type Screen = { name: "home" } | { name: "project"; id: string } | { name: "publish" } | { name: "reel"; id: string } | { name: "accounts" };
 export const screen = signal<Screen>({ name: "home" });
 export const toast = signal<string>("");
 export const busy = signal<{ label: string; progress: number } | null>(null);
@@ -38,13 +38,16 @@ export async function boot() {
 }
 
 function fromHash() {
-  const id = location.hash.startsWith("#p/") ? location.hash.slice(3) : "";
-  screen.value = projects.value.some((p) => p.id === id) ? { name: "project", id } : { name: "home" };
+  const h = location.hash;
+  const id = h.startsWith("#p/") ? h.slice(3) : "";
+  screen.value = projects.value.some((p) => p.id === id) ? { name: "project", id }
+    : h === "#publier" ? { name: "publish" } : h === "#comptes" ? { name: "accounts" } : h.startsWith("#r/") ? { name: "reel", id: h.slice(3) } : { name: "home" };
 }
 export function go(s: Screen) {
   screen.value = s;
-  const h = s.name === "project" ? `#p/${s.id}` : "";
+  const h = s.name === "project" ? `#p/${s.id}` : s.name === "reel" ? `#r/${s.id}` : s.name === "publish" ? "#publier" : s.name === "accounts" ? "#comptes" : "";
   if (location.hash !== h) history.pushState(null, "", h || location.pathname);
+  window.scrollTo(0, 0);
 }
 window.addEventListener("popstate", fromHash);
 
