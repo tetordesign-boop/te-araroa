@@ -95,6 +95,8 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
   minute avec un morceau reconnu ; Instagram peut couper le son.
 - **La musique** : moderne (lo-fi, hip-hop, électro, funk, synthé), jamais les morceaux « vidéo d'entreprise » ou de dessin animé.
   18 dB sous sa voix quand il parle, 5 dB dessous dans un court silence, 1 dB dessous quand il montre.
+- **La musique s'écoute sur un téléphone** : un morceau tout en basses y disparaît. `bande()` allège ses basses et remonte le reste ; préférer
+  des morceaux avec du médium et des charlestons. « Un peu plus rythmé » (Ewan, 30 déc.) : coupée net sur une chute, elle reprend sur une image.
 - **Les effets** : peu, et bas.
 - **Sa voix, d'abord** (Ewan, 30 déc. : « on entend pas très bien la voix par moment »). Elle varie de 15 dB d'un plan à l'autre. `v.egalise()`
   met chaque morceau de phrase au même volume, sur la voix seule, et Rushs coupe les graves du vent et des moteurs ; lire ses « ! ».
@@ -143,3 +145,6 @@ noir. Il est détouré de sa propre image, un mot énorme passe derrière sa tê
   Claude fait du stop, pancarte NELSON, sans un mot ; « À Nelson, il y a des douches. »
 - *Jour 5 (30 déc.)*, repos à Nelson : le ticket de caisse (`v.ticket` : ce qu'on voit dans le caddie, le total qu'il dit), « C'est qui
   qui porte ? Pas moi. », la semoule notée « à Claude ». Fin : « Profite de la douche : neuf jours sans. » (9 jours d'autonomie, sur son site).
+- *Jour 6 (30 déc.)*, Nelson → les Richmond : il tombe dès la première seconde, la chèvre le fixe, Claude se présente et note (« 4/10 »).
+  Ses cinq cœurs (`v.coeurs`) : un bobo qu'il cite, un cœur ; la chèvre garde les siens. « Vous voyez un chemin ? — Non, maître. »
+  Quand la douleur est vraie (le lendemain, dans la tente), plus de blague : « Repose ce pied. »

@@ -1,5 +1,6 @@
-// Two more scenes in the same look (Archivo, heavy and wide, orange, thick letters):
+// Three more scenes in the same look (Archivo, heavy and wide, orange, thick letters):
 //  - ticket: a till receipt that prints itself from the top of the frame, its total counting up, then a stamp
+//  - coeurs: his hearts, as in a game: each pain he names breaks one; the last one beats
 //  - outro: the end card of every video: the frame turns orange, LIEN EN BIO lands, Claude says goodbye on it
 
 import type { MotionLayer } from "../types";
@@ -8,7 +9,7 @@ import { C, clamp, lerp, easeOut, easeOutExpo, easeInOut, spring, ring, exitOf, 
 type Ctx = CanvasRenderingContext2D;
 const VW = 1080;
 
-export const KINDS5 = ["ticket", "outro"] as const;
+export const KINDS5 = ["ticket", "outro", "coeurs"] as const;
 /** these cover the picture entirely once open */
 export const covers5 = (m: MotionLayer) => m.kind === "outro";
 
@@ -43,6 +44,40 @@ function ticket(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
   c.restore(); void VH;
 }
 
+// ------------------------------------------------------------------ coeurs
+const HEART = typeof Path2D === "undefined" ? null : new Path2D("M0 44C-30 20-50 0-50-22C-50-42-36-52-23-52C-12-52-4-46 0-36C4-46 12-52 23-52C36-52 50-42 50-22C50 0 30 20 0 44Z");
+function coeurs(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
+  if (!HEART) return;
+  const S = m.size, n = Math.min(8, Math.round(m.to ?? 5)), step = 98 * S, x0 = m.x * VW - ((n - 1) * step) / 2, y = m.y * VH, out = exitOf(t, len, 0.28), hits = m.marks ?? [], loss = m.data ?? [];
+  // what is left at t, and when each heart was hit
+  let left = m.from ?? n; const at: { t: number; a: number; b: number }[] = [];
+  hits.forEach((h, i) => { const b = Math.max(0, left - (loss[i] ?? 1)); at.push({ t: h, a: left, b }); left = b; });
+  const now = at.filter((q) => t >= q.t).reduce((v, q) => q.b, m.from ?? n), last = at.filter((q) => t >= q.t).pop(), shake = last ? ring(t - last.t, 46, 9) * 13 : 0;
+  c.save(); c.globalAlpha *= 1 - out; c.translate(shake, -40 * easeInOut(out));
+  const [a, b] = parts(m.text); if (a) { const k = spring(t - 0.02, 16, 0.6); c.save(); c.globalAlpha *= clamp(k * 1.5); c.translate(m.x * VW, y - 82 * S + (1 - k) * -40); c.textAlign = "center"; c.textBaseline = "alphabetic"; font(c, 38 * S, 900, 120, true); const w = c.measureText(a).width; font(c, 25 * S, 700, 104); const e = b ? c.measureText(b).width + 16 * S : 0; c.textAlign = "left"; shadow(c, "rgba(5,10,22,0.85)", 14, 3); font(c, 38 * S, 900, 120, true); c.fillStyle = C.white; c.fillText(a, -(w + e) / 2, 0); if (b) { font(c, 25 * S, 700, 104); c.fillText(b, -(w + e) / 2 + w + 16 * S, 0); } c.restore(); }
+  const face = () => { const g = c.createLinearGradient(0, -52, 0, 44); g.addColorStop(0, "#FF8A3C"); g.addColorStop(1, "#F04E00"); return g; };
+  const solid = (clip?: () => void) => { // a heart with thickness, lit from above
+    c.save(); if (clip) { c.beginPath(); clip(); c.clip(); }
+    for (let i = 7; i > 0; i--) { c.save(); c.translate(i * 0.55, i * 1.9); c.fillStyle = i > 4 ? "#5E1F02" : "#8A2E00"; c.fill(HEART!); c.restore(); }
+    c.fillStyle = face(); c.fill(HEART!); c.strokeStyle = "rgba(255,255,255,0.9)"; c.lineWidth = 4.5; c.lineJoin = "round"; c.stroke(HEART!);
+    c.fillStyle = "rgba(255,255,255,0.75)"; c.beginPath(); c.ellipse(-24, -29, 10, 6.5, -0.7, 0, 7); c.fill(); c.restore();
+  };
+  // (the crack runs down the middle)
+  const zig = [[0, -60], [-9, -34], [8, -18], [-8, 4], [6, 20], [0, 60]], half = (s: number) => () => { c.moveTo(s * 80, -80); c.lineTo(0, -80); for (const [x, yy] of zig) c.lineTo(x, yy); c.lineTo(0, 80); c.lineTo(s * 80, 80); c.closePath(); };
+  for (let i = 0; i < n; i++) {
+    const k = spring(t - 0.05 - i * 0.055, 17, 0.48); if (k <= 0) continue;
+    const q = clamp(now - i), hit = at.find((h) => h.a > i && h.b < i + 1 && h.b < h.a && Math.ceil(h.a) - 1 >= i && t >= h.t && (h.b <= i || h.b < i + 1)), e = hit ? t - hit.t : -1, alone = now > 0 && now <= 1 && i === 0, beat = alone ? 1 + 0.13 * Math.max(0, Math.sin(t * 7.2)) ** 6 + 0.08 * Math.max(0, Math.sin(t * 7.2 - 0.9)) ** 6 : 1;
+    c.save(); c.translate(x0 + i * step, y); c.scale(S * k * 0.86, S * k * 0.86);
+    // its place, empty
+    c.save(); shadow(c, "rgba(5,10,22,0.5)", 14, 5); c.fillStyle = "rgba(9,16,32,0.62)"; c.fill(HEART); flat(c); c.strokeStyle = "rgba(255,255,255,0.75)"; c.lineWidth = 4.5; c.stroke(HEART); c.restore();
+    c.save(); c.scale(beat, beat); if (q >= 1) solid(); else if (q > 0) solid(half(-1)); c.restore();
+    // the pieces fall
+    if (hit && e < 0.9) { const was = clamp(hit.a - i), w = clamp(1 - e / 0.2); for (const s of was - q >= 1 ? [-1, 1] : q > 0 ? [1] : was >= 1 ? [-1, 1] : [-1]) { c.save(); c.globalAlpha *= clamp((0.9 - e) / 0.3); c.translate(s * (10 + 95 * e), -70 * e + 620 * e * e); c.rotate(s * 2.1 * e); solid(half(s)); c.restore(); } if (w > 0) { c.save(); c.globalAlpha *= w; c.fillStyle = "#FFFFFF"; c.scale(1 + (1 - w) * 0.5, 1 + (1 - w) * 0.5); c.fill(HEART); c.restore(); } }
+    c.restore();
+  }
+  c.restore();
+}
+
 // ------------------------------------------------------------------ outro
 function outro(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
   // a wall of the trail's orange crosses the frame, a white edge first
@@ -65,7 +100,7 @@ function outro(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
 }
 
 export function drawMotion5(c: Ctx, H: number, u: number, m: MotionLayer, t: number, len: number): boolean {
-  const f = m.kind === "ticket" ? ticket : m.kind === "outro" ? outro : null;
+  const f = m.kind === "ticket" ? ticket : m.kind === "outro" ? outro : m.kind === "coeurs" ? coeurs : null;
   if (!f) return false;
   units(u, H / u); c.save(); c.scale(u, u); f(c, H / u, m, t, len); c.restore();
   return true;

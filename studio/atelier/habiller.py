@@ -51,7 +51,8 @@ class Vlog:
         if self.vrais:
             V = [(i, w, t) for i, (w, t) in enumerate(self.vrais) if a - .9 <= t <= b + .7]; m = len(V); D = np.zeros((n + 1, m + 1)); D[:, 0] = np.arange(n + 1) * .8; D[0] = np.arange(m + 1) * .3
             sim = lambda x, y: 1.0 if x == y else difflib.SequenceMatcher(None, x, y).ratio()
-            C = [[1.5 * (1 - sim(nu_(w), nu_(v[1]))) + .12 * abs(v[2] - (a + (b - a) * (i + .3) / n)) for v in V] for i, w in enumerate(ws)]
+            CH = dict(zip("1 2 3 4 5 6 7 8 9 10".split(), "un deux trois quatre cinq six sept huit neuf dix".split())); tete = [nu_(re.split(r"[ \u00a0]", w)[0]) for w in ws]; pareil = lambda i, y: max(sim(q, y) for q in {nu_(ws[i]), tete[i], CH.get(tete[i], tete[i])} if q)  # (« 9 jours » se dit « neuf »)
+            C = [[1.5 * (1 - pareil(i, nu_(v[1]))) + .12 * abs(v[2] - (a + (b - a) * (i + .3) / n)) for v in V] for i in range(n)]
             for i in range(1, n + 1):
                 for j in range(1, m + 1): D[i, j] = min(D[i - 1, j - 1] + C[i - 1][j - 1], D[i - 1, j] + .8, D[i, j - 1] + .3)
             i, j, T = n, m, [None] * n
@@ -172,16 +173,24 @@ class Vlog:
         elif enter == "fall": self.son("whoosh-fast-soft", a + .3, -22); self.son("impact-medium-soft", a + .46, -16)
         else: self.son("swish-soft", a + .08, -25)
 
-    def presente(self, a, b, fr, en, x=.21, y=.72, size=1.25, **o):
+    def presente(self, a, b, fr, en, x=.21, y=.72, size=1.25, acts=None, text=None, **o):
         """sa première apparition, dans chaque vidéo : l'image s'arrête (une pause), il tombe du haut, son nom en gros, une ligne qui dit qui il
         est (Ewan, 30 déc. : « il faut que le Claude s'introduise sinon c'est bizarre »). « Son IA de poche. Il … , je … »"""
-        self.claude(a, b, x=x, y=y, size=size, enter="fall", leave="left", acts=[(0, "idle"), (a + .5, "wave"), (a + 1.5, "sly")], say=[(a + .5, b - .15, fr, en, {"name": True, "w": 660, **o})]); self.son("boom-hit-medium", a + .56, -15)
+        self.claude(a, b, x=x, y=y, size=size, enter="fall", leave="left", acts=acts or [(0, "idle"), (a + .5, "wave"), (a + 1.5, "sly")], **({"text": text} if text else {}), say=[(a + .5, b - .15, fr, en, {"name": True, "w": 660, **o})]); self.son("boom-hit-medium", a + .56, -15)
 
     def fin(self, a, fr, en, texte="LIEN EN BIO|LINK IN BIO", say=1.0, **o):
         """la carte de fin, la même à chaque vidéo : l'écran passe à l'orange à `a`, LIEN EN BIO, et l'au revoir de Claude"""
         b = self.longueur - .02; self.motion.append({"id": f"m{len(self.motion)}", "kind": "outro", "start": a, "end": b, "x": .5, "y": .335, "size": 1, "text": texte})
         self.son("whoosh-fast-medium", a + .1, -16); self.son("boom-hit-medium", a + .56, -13); self.son("impact-medium-soft", a + .4, -17)
         self.claude(a + .45, b, x=.27, y=.775, size=1.25, enter="left", leave="pop", acts=[(0, "idle"), (a + say, "bow"), (a + say + 1.5, "sly")], say=[(a + say, b - .02, fr, en, {"w": 560, **o})])
+
+    def coeurs(self, a, b, touche=(), reste=5, total=5, nom=None, x=.5, y=.11, size=1.0, bruit=True):
+        """ses cœurs, comme dans un jeu : touche = [(instant, combien)] (0.5 : à moitié cassé). Pour les bobos dont il se moque lui-même, jamais
+        pour un vrai coup dur."""
+        self.motion.append({"id": f"m{len(self.motion)}", "kind": "coeurs", "start": a, "end": b, "x": x, "y": y, "size": size, "from": reste, "to": total, **({"text": nom} if nom else {}), "marks": [round(t - a, 3) for t, _ in touche] or [900], "data": [k for _, k in touche] or [0]})
+        if bruit:
+            self.son("pop-medium-in", a + .08, -22)
+            for t, _ in touche: self.son("verre-fissure", t + .02, -21); self.son("pop-medium-out", t + .03, -17)
 
     def ticket(self, a, b, titre, lignes, total, tampon=None, x=.27, y=.5, size=1.0):
         """un ticket de caisse qui s'imprime depuis le haut de l'écran ; lignes : ["FRANÇAIS|ENGLISH"], ce qu'on voit ou ce qu'il dit"""

@@ -73,8 +73,8 @@ const VIOLET = "#7C46F0", VIOLET2 = "#5B25D6", SOFT = "#CDB6FF", DARK = "rgba(8,
  * English under it. With `name`, he introduces himself: his name comes down in thick letters instead of the tag.
  * (hx, hy): the middle of his head; `r` half its width.
  */
-function words(c: Ctx, l: BotLine, t: number, len: number, hx: number, hy: number, r: number, VH: number, size: number) {
-  const s = hx < VW / 2 ? 1 : -1, px = 45 * size, pe = 29 * size, gap = 40, room = (s > 0 ? VW - 48 - hx : hx - 48) - r - gap, max = Math.min((l.w ?? 580) * size, room);
+function words(c: Ctx, l: BotLine, t: number, len: number, hx: number, hy: number, r: number, VH: number, size: number, prop = 0) {
+  const s = hx < VW / 2 ? 1 : -1, px = 45 * size, pe = 29 * size, gap = 40 + (s > 0 ? prop : 0), room = (s > 0 ? VW - 48 - hx : hx - 48) - r - gap, max = Math.min((l.w ?? 580) * size, room);
   c.save(); c.textBaseline = "alphabetic"; c.textAlign = "left"; c.lineJoin = c.lineCap = "round";
   const ff = (k = 1) => face(c, `900 ${(px * k).toFixed(1)}px ${archivo(112)}`), fe = () => face(c, `600 ${pe.toFixed(1)}px ${archivo(100)}`), ft = (q: number) => face(c, l.name ? `italic 900 ${q.toFixed(1)}px ${archivo(122)}` : `900 ${q.toFixed(1)}px ${archivo(118)}`);
   ff(); const A = balance(c, l.fr, max); fe(); const B = l.en ? balance(c, l.en, max * 0.94) : [];
@@ -165,5 +165,5 @@ function appear(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
   c.translate(X + s.dx, Y + s.dy); c.rotate(m.tilt ?? 0); c.scale(k * (1 + s.sq * 0.6), k * (1 - s.sq)); c.translate(0, -FLOOR);
   drawBot(c, poseAt(acts, t, voice, (q) => { const p = spot(q); return [p.dx / z, p.dy / z]; }), t, { sign: m.text, bust: m.bust, shadow: way === "peek" ? 0 : 1 });
   c.restore();
-  if (now) words(c, now, t - t0, dur, X + s.dx, Y + s.dy - (FLOOR + 9) * z, r, VH, m.bubble ?? 1);
+  if (now) words(c, now, t - t0, dur, X + s.dx, Y + s.dy - (FLOOR + 9) * z, r, VH, m.bubble ?? 1, (m.beats ?? []).some((q) => q.act === "sign") ? 128 * z : 0);   // (his words go round the sign he holds)
 }

@@ -81,8 +81,8 @@ export type MotionKind = "chip" | "count" | "map" | "profile" | "link" | "pulse"
   | "bot" | "brief" | "tally" | "fiche" | "freeze"
   // the documentary cut: the picture itself remade (render/doc.ts)
   | "doc"
-  // a till receipt, and the end card (render/motion5.ts)
-  | "ticket" | "outro";
+  // a till receipt, the end card, hearts to lose (render/motion5.ts)
+  | "ticket" | "outro" | "coeurs";
 
 /** A word behind him (or in front), as wide as `fit` of the frame, its foot at `y`. With `to`, a number counting up. */
 export interface DocWord { s: string; t: number; y: number; x?: number; fit?: number; high?: number; tall?: number; until?: number; front?: boolean; tone?: "ink" | "light" | "tint"; from?: number; to?: number; len?: number }
