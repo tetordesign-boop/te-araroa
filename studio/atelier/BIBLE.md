@@ -76,6 +76,9 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
 - **Sa playlist** (30 déc.) : yukan « Matrix », PNL (Comme pas deux, Menace, Hasta la vista, Deux frères, À la recherche du bonheur,
   Mowgli II), « Life is real », Vidéoclub, PureSnow, fakemink, Chief Keef. Donc : planant et mélancolique sur de grosses basses,
   autour de 140 bpm ; trap ; pop synthé. Styles `cloud`, `trap` et `pop` de musique.json, avant le lo-fi et le funk.
+- **C'est moi qui mets toute la musique**, une seule version par vidéo (30 déc. : « je veux que ce soit toi », « pas deux versions »). Il
+  garde les 18 morceaux trouvés. Un morceau à intro planante (Introvert, Cry) : l'intro sous sa voix, les basses qui entrent pile
+  sur la première belle image.
 - **Ses musiques à lui** : s'en servir pour trouver le même genre en libre de droits, à mettre dans la
   vidéo. Un morceau connu ne s'incruste pas : TikTok peut couper le son. Pour un morceau précis : export sans musique (étape 3,
   décocher « Musique »), puis « Ajouter un son » dans TikTok ; là, un seul volume pour tout le morceau.

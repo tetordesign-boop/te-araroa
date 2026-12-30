@@ -107,7 +107,10 @@ def bande(plan, longueur, sortie, dossier, parle=(), volume=-19.0, creux=-12.0, 
         if len(s) < i1 - i0: s = np.concatenate([s, np.zeros((i1 - i0 - len(s), 2))])
         n = len(s); t = np.arange(n) / SR; e = np.clip(t / max(.004, p.get("entree", .02)), 0, 1); e = e * (np.clip((n / SR - t) / (.012 if p.get("coupe") else max(.02, p.get("sortie", .6))), 0, 1)); y[i0:i1] += s * np.sin(e * np.pi / 2)[:, None]
     d, _ = niveaux(longueur, parle, creux, devant, montre, explique); y *= (10 ** (np.interp(np.arange(N) / SR, np.arange(len(d)) / 200, d) / 20))[:, None]
-    pk = np.abs(y).max(); y = y / pk * .89 if pk > .89 else y
+    # les 808 font des pointes : on les retient une par une (5 ms d'avance), sans baisser tout le morceau
+    k = 240; h = np.abs(y).max(1); h = np.pad(h, (0, -len(h) % k)).reshape(-1, k).max(1); g = np.minimum(1, .89 / np.maximum(h, 1e-6)); g = np.minimum(np.minimum(g, np.append(g[1:], 1)), np.append(1, g[:-1]))
+    for i in range(1, len(g)): g[i] = min(g[i], g[i - 1] + .012)
+    y *= np.minimum(np.interp(np.arange(N), np.arange(len(g)) * k + k / 2, g), 1)[:, None]; y = np.clip(y, -.95, .95)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "aac", "-b:a", "112k", "-movflags", "+faststart", sortie], input=y.astype(np.float32).tobytes(), check=True)
     return {"pic": round(float(np.abs(y).max()), 3), "mo": round(os.path.getsize(sortie) / 1e6, 2), "lufs": lufs(sortie)}
 
