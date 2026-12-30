@@ -7,9 +7,9 @@ import type { WordFx } from "../types";
 import { C, block, burst, clamp, easeIn, easeInOut, easeOut, easeOutExpo, flat, font, hash, lerp, mix, ring, shadow, spring, tri, units } from "./motion3";
 
 type Ctx = CanvasRenderingContext2D;
-export const FX: readonly WordFx[] = ["eau", "monte", "descend", "dort", "casse", "tombe", "lourd", "marche", "brille", "froid", "compte", "tampon", "vite", "cri"];
+export const FX: readonly WordFx[] = ["eau", "monte", "descend", "dort", "casse", "tombe", "lourd", "marche", "brille", "froid", "compte", "tampon", "vite", "cri", "feu", "glisse"];
 /** how much room a word needs over and under its line, in parts of its size */
-export const ROOM: Partial<Record<WordFx, [number, number]>> = { monte: [0.5, 0.3], descend: [0.5, 0.3], dort: [0.45, 0], marche: [0.1, 0.34], compte: [0, 0.22], cri: [0.3, 0.05], tampon: [0.18, 0.22] };
+export const ROOM: Partial<Record<WordFx, [number, number]>> = { monte: [0.5, 0.3], descend: [0.5, 0.3], dort: [0.45, 0], marche: [0.1, 0.34], compte: [0, 0.22], cri: [0.3, 0.05], tampon: [0.18, 0.22], feu: [0.42, 0.02], glisse: [0.05, 0.12] };
 
 export const heroFont = (c: Ctx, px: number) => font(c, px, 900, 118, true);
 
@@ -129,6 +129,23 @@ export function drawWord(c: Ctx, U: number, VH: number, fx: WordFx, s: string, w
       const p = easeOutExpo(a / 0.3), dx = (1 - p) * 1100, sk = -0.5 * (1 - p) + 0.24 * ring(a - 0.16, 26, 8), out = d < 0.22 ? easeIn(1 - d / 0.22) : 0; fade(a / 0.04);
       c.strokeStyle = C.orange; for (let i = 0; i < 7; i++) { const q = clamp(1 - Math.abs(a - 0.14 - i * 0.02) / 0.28) + out, y = -px * (0.08 + 0.12 * i), ln = (160 + 260 * hash(i, 2)) * q; if (q <= 0.01) continue; c.save(); c.globalAlpha *= clamp(q); c.strokeStyle = i % 2 ? "#FFFFFF" : C.orange; c.lineWidth = 6 + 5 * hash(i, 3); c.beginPath(); c.moveTo(w + dx * 0.8 + 30, y); c.lineTo(w + dx * 0.8 + 30 + ln, y); c.stroke(); c.restore(); }
       c.translate(dx - out * 1200, 0); c.transform(1, 0, sk - out * 0.4, 1, 0, 0); block(c, s, 0, 0, px, D);
+      break;
+    }
+    case "feu": {
+      const up = spring(a, 15, 0.55), hot = clamp((a - 0.05) / 0.3); fade(a / 0.05); c.translate(w / 2, 0); c.scale(lerp(0.8, 1, up), lerp(0.6, 1, up)); c.translate(-w / 2, 0);
+      // tongues of fire: behind the letters, then a few in front
+      const tongue = (x: number, h: number, b: number, ph: number, col: [string, string]) => { const sw = Math.sin(t * 9 + ph) * b * 0.55, g = c.createLinearGradient(0, 0, 0, -h); g.addColorStop(0, col[0]); g.addColorStop(1, col[1]); c.fillStyle = g; c.beginPath(); c.moveTo(x - b, 0); c.bezierCurveTo(x - b * 1.25, -h * 0.4, x - b * 0.15 + sw * 0.4, -h * 0.5, x + sw, -h); c.bezierCurveTo(x + b * 0.45 + sw * 0.3, -h * 0.5, x + b * 1.25, -h * 0.36, x + b, 0); c.closePath(); c.fill(); };
+      const row = (n1: number, base: number, high: number, k: number, col: [string, string]) => { for (let i = 0; i < n1; i++) { const f = (i + 0.5) / n1, fl = 0.72 + 0.28 * Math.sin(t * (13 + 5 * hash(i, k)) + i * 2.1) + 0.18 * Math.sin(t * 27 + i); c.save(); c.translate(0, base); tongue(f * w, high * hot * fl * (0.75 + 0.5 * hash(i, k + 3)), (w / n1) * 0.85, i * 1.7 + k, col); c.restore(); } };
+      c.save(); shadow(c, "rgba(255,90,10,0.9)", 60); row(Math.ceil(w / 62), -px * 0.1, px * 1.12, 1, ["#FF4B0A", "rgba(214,24,2,0.0)"]); flat(c); row(Math.ceil(w / 52), -px * 0.08, px * 0.98, 5, ["#FF8A1E", "rgba(255,96,8,0.05)"]); c.restore();
+      L.forEach((l, i) => put(l, 0, 3 * Math.sin(t * 21 + i * 1.3) * hot, 0.015 * Math.sin(t * 17 + i), 1, 1, "#FFF6C8", "#FFA51F", "#D93A06", "#5C1002"));
+      row(Math.ceil(w / 58), px * 0.03, px * 0.34, 9, ["#FFD23E", "rgba(255,120,10,0.05)"]);
+      for (let i = 0; i < 16; i++) { const q = (t * (0.7 + 0.5 * hash(i, 2)) + hash(i, 4)) % 1; c.save(); c.globalAlpha *= hot * (1 - q); c.fillStyle = i % 3 ? "#FFB02E" : "#FFF0B0"; c.beginPath(); c.arc(hash(i, 6) * w + Math.sin(q * 8 + i) * 18, -px * 0.5 - q * px * 1.15, 3.2 + 4 * (1 - q) * hash(i, 8), 0, 7); c.fill(); c.restore(); }
+      break;
+    }
+    case "glisse": { // on ice: it comes in too fast, its feet go, it ends on its side
+      const p = 1 - Math.pow(1 - clamp(a / 0.62), 2.4), dx = (1 - p) * -900, over = 46 * Math.sin(clamp((a - 0.34) / 0.6) * Math.PI) * Math.exp(-1.2 * a); fade(a / 0.05);
+      c.save(); c.strokeStyle = "rgba(200,240,255,0.85)"; c.lineWidth = 5; for (let i = 0; i < 4; i++) { const q = clamp(1 - Math.abs(a - 0.25) / 0.45); c.globalAlpha *= 1; c.beginPath(); c.moveTo(dx - 60 - 90 * i, 8 + i * 9); c.lineTo(dx - 60 - 90 * i - 230 * q, 8 + i * 9); c.stroke(); } c.restore();
+      L.forEach((l, i) => { const f = a - 0.36 - i * 0.05, lean = -0.34 * (1 - p) * 1.6, slip = f > 0 ? 0.4 * (i % 2 ? 1 : -1) * Math.exp(-3.4 * f) * Math.sin(f * 15) + (i % 3 === 1 ? 0.13 : -0.05) * easeOut(f / 0.5) : 0; put(l, dx + over + (f > 0 ? 9 * Math.sin(f * 9 + i) * Math.exp(-2 * f) : 0), f > 0 ? -Math.abs(Math.sin(f * 12)) * 26 * Math.exp(-4 * f) : 0, lean + slip, 1, 1, "#FFFFFF", "#BFEAF7", "#2E9FC4", "#0D3B52"); });
       break;
     }
     case "cri": {

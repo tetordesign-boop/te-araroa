@@ -38,17 +38,24 @@ Ce que Claude relit avant chaque vidéo. Le duo fait la série : le sentier est 
   blessure ou d'un vrai coup de moins bien : là, il aide ou il se tait.
 - Parler par-dessus Ewan pour un détail, couvrir son visage, ou se mettre sur ce qu'il montre.
 
-## Un seul texte à la fois (Ewan, 29 déc. : « sinon ça fera trop de données sur l'écran »)
+## À quoi il sert (Ewan, 30 déc. au soir : « ses apparitions sont pas hyper pertinentes »)
 
-- Quand Ewan parle, Claude se tait : au mieux une mimique, petit, sans texte. Il ne parle que dans un silence ou pendant une pause
-  (`pauses=`, l'image attend). `habiller.py` prévient quand deux textes se croisent.
+- **Il apporte ce qu'Ewan ne dit pas.** Ewan reste vague (« beaucoup de kilomètres en vue ») → Claude passe sur le côté et donne le vrai chiffre
+  (« 141,6 km, maître. Jusqu'à St Arnaud. ») avec une petite animation dans l'image. C'est SON exemple : la référence.
+- Ewan pose une question → il répond, court (« Vous voyez un chemin ? — Non, maître. », musique coupée : « hyper pertinent », à garder).
+- Ewan montre quelque chose sans parler → une vraie info sur ce qu'on voit (la chèvre : le capitaine Cook, 1773), vérifiée.
+- Une chose à expliquer (la sandfly) → une petite animation qui montre, lui qui commente, à la fin plutôt qu'au milieu.
+- Une blague seule ne suffit pas. Rien d'utile à dire : il ne vient pas. Il peut parler pendant qu'Ewan parle (`aparte=True`) si c'est un chiffre
+  court et si les deux textes ne se touchent pas.
+
+## Peu de texte à la fois (Ewan, 29 déc. : « sinon ça fera trop de données sur l'écran »)
+
+- Quand Ewan parle, Claude se tait, sauf pour un chiffre qui complète sa phrase (plus haut). `habiller.py` prévient quand deux textes se croisent.
 - Pas de bulle, pas de fond blanc : à côté de lui, sur l'image, **les lettres des sous-titres, en violet** (Ewan, 30 déc. : « la DA de son
   texte est chelou », c'était une écriture à la main). La bande violette glisse de mot en mot comme l'orange sous Ewan : orange = Ewan,
   violet = Claude. Son nom sur une petite étiquette au-dessus, à chaque fois.
-- **Il se présente dans chaque vidéo** (Ewan, 30 déc. : « il faut que le Claude s'introduise sinon c'est bizarre ») : `v.presente(...)`, vers
-  3 s, après la première phrase. L'image s'arrête 3,3 s, il tombe du haut, CLAUDE en grosses lettres violettes, et une ligne :
-  « Son IA de poche. Il …, je … » (jour 4 : « Il marche, je commente », jour 5 : « Il dépense, je compte »). La pause se cale sur un
-  vrai silence (`calme(dossier, a, b)`), jamais au milieu d'un mot.
+- **On ne stoppe plus la vidéo pour lui** (Ewan, 30 déc. au soir : « ça coupe le rythme ») : plus de pause, plus de `v.presente`. À sa première
+  apparition, l'étiquette dit « CLAUDE, SON IA » (`{"tag": …}`), et c'est tout.
 - Il reste petit (`size` autour de 1, 1,4 au plus quand il arrête la bande). C'est un élément en plus, jamais l'image.
 - Le texte est vers le milieu de l'écran (`y` = .6), petit, l'anglais dessous en lettres droites, jamais en italique.
 
@@ -65,6 +72,15 @@ Ce que Claude relit avant chaque vidéo. Le duo fait la série : le sentier est 
 **Rarement** (Ewan, 28 déc. : « intervenir un peu moins souvent »). Une apparition toutes les 25 à 40 s, une seule réplique à la
 fois, une seule grande explication par vidéo, et de vrais passages sans lui. `habiller.py` prévient quand il parle trop. Moins de
 motions qu'avant : quand ses images parlent, on les laisse parler.
+
+## Les motions : inventer (Ewan, 30 déc. au soir : « essaye d'innover, là c'est un peu répétitif »)
+
+- **Ne pas resservir une scène déjà vue** dans les trois dernières vidéos (la liste est dans « Les épisodes »), sauf la signature : le titre JOUR N (avec
+  une variante liée au jour : au 6, le panneau perd un clou), la carte de fin, les sous-titres.
+- **Partir de SON image**, pas d'un modèle : qu'est-ce qu'il y a dans ce plan qui peut devenir un décor ? La table du van → un petit van roule
+  dessus. Le chemin → le mot planté dans la forêt, Clem passe devant. La rivière → une pipette prend sa vraie couleur.
+- **Accrocher à l'image** : `suivre.py` donne la piste de la caméra (`track=`) et le bord des gens (`mask=`). Ce qui tient au décor paraît vrai.
+- Par épisode : deux ou trois idées neuves, une en vraie 3D (`src/render/toy3d.ts`), des mots qui jouent, et des plans laissés tranquilles.
 
 ## Les sous-titres
 
@@ -96,7 +112,9 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
 - **La musique** : moderne (lo-fi, hip-hop, électro, funk, synthé), jamais les morceaux « vidéo d'entreprise » ou de dessin animé.
   18 dB sous sa voix quand il parle, 5 dB dessous dans un court silence, 1 dB dessous quand il montre.
 - **La musique s'écoute sur un téléphone** : un morceau tout en basses y disparaît. `bande()` allège ses basses et remonte le reste ; préférer
-  des morceaux avec du médium et des charlestons. « Un peu plus rythmé » (Ewan, 30 déc.) : coupée net sur une chute, elle reprend sur une image.
+  des morceaux avec du médium et des charlestons. **Celui qu'il aime beaucoup : « HoliznaCC0 - Way Of The Samurai »** (trap, 87) ; chercher dans ce sens.
+- **La musique part à la première seconde** : il découpe un hook au début, le silence y « fait bizarre au niveau du rythme ». Changer de morceau en
+  cours de route lui plaît. La couper net quand il pose une question, aussi. Pas ailleurs.
 - **Les effets** : peu, et bas.
 - **Sa voix, d'abord** (Ewan, 30 déc. : « on entend pas très bien la voix par moment »). Elle varie de 15 dB d'un plan à l'autre. `v.egalise()`
   met chaque morceau de phrase au même volume, sur la voix seule, et Rushs coupe les graves du vent et des moteurs ; lire ses « ! ».
@@ -145,6 +163,6 @@ noir. Il est détouré de sa propre image, un mot énorme passe derrière sa tê
   Claude fait du stop, pancarte NELSON, sans un mot ; « À Nelson, il y a des douches. »
 - *Jour 5 (30 déc.)*, repos à Nelson : le ticket de caisse (`v.ticket` : ce qu'on voit dans le caddie, le total qu'il dit), « C'est qui
   qui porte ? Pas moi. », la semoule notée « à Claude ». Fin : « Profite de la douche : neuf jours sans. » (9 jours d'autonomie, sur son site).
-- *Jour 6 (30 déc.)*, Nelson → les Richmond : il tombe dès la première seconde, la chèvre le fixe, Claude se présente et note (« 4/10 »).
-  Ses cinq cœurs (`v.coeurs`) : un bobo qu'il cite, un cœur ; la chèvre garde les siens. « Vous voyez un chemin ? — Non, maître. »
-  Quand la douleur est vraie (le lendemain, dans la tente), plus de blague : « Repose ce pied. »
+- *Jour 6 (30 déc., refait le soir)*, Nelson → les Richmond. Scènes : panneau qui perd un clou, van sur la table (3D), feux de départ, neuf bâtons,
+  cœurs, mot planté dans la forêt puis 141,6 KM, balise, pipette à couleur, ENFER en feu, « glissant », viseur + « Non, maître », pile de BAZAR,
+  REPLAY, la sandfly en gros plan (3D). Claude : « Elle a tout vu », le chiffre, le capitaine Cook, « Non, maître », la sandfly, l'au revoir.

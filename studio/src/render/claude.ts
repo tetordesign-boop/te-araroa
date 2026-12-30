@@ -78,7 +78,7 @@ function words(c: Ctx, l: BotLine, t: number, len: number, hx: number, hy: numbe
   c.save(); c.textBaseline = "alphabetic"; c.textAlign = "left"; c.lineJoin = c.lineCap = "round";
   const ff = (k = 1) => face(c, `900 ${(px * k).toFixed(1)}px ${archivo(112)}`), fe = () => face(c, `600 ${pe.toFixed(1)}px ${archivo(100)}`), ft = (q: number) => face(c, l.name ? `italic 900 ${q.toFixed(1)}px ${archivo(122)}` : `900 ${q.toFixed(1)}px ${archivo(118)}`);
   ff(); const A = balance(c, l.fr, max); fe(); const B = l.en ? balance(c, l.en, max * 0.94) : [];
-  let pt = (l.name ? 104 : 25) * size; ft(pt); let wt = c.measureText("CLAUDE").width; if (wt > max) { pt *= max / wt; ft(pt); wt = c.measureText("CLAUDE").width; }
+  let pt = (l.name ? 104 : 25) * size; ft(pt); const who = l.name ? "CLAUDE" : l.tag ?? "CLAUDE"; let wt = c.measureText(who).width; if (wt > max) { pt *= max / wt; ft(pt); wt = c.measureText(who).width; }
   const la = px * 1.2, le = pe * 1.22, tag = l.name ? pt * 1.06 : pt * 1.52 + 12 * size, h = tag + A.length * la + (B.length ? 8 * size + B.length * le : 0), w = Math.max(wt, ...A.map((q) => q.w), ...B.map((q) => q.w));
   const x0 = s > 0 ? hx + r + gap : hx - r - gap - w, y0 = clamp(hy - h / 2, VH * 0.05, VH * 0.83 - h), out = clamp((t - (len - 0.16)) / 0.16);
   c.globalAlpha *= 1 - out;
@@ -93,7 +93,7 @@ function words(c: Ctx, l: BotLine, t: number, len: number, hx: number, hy: numbe
       const D = pt * 0.12, n = Math.max(3, Math.ceil(D * U / 1.3)); for (let q = n; q > 0; q--) { if (q === n) shadow("rgba(0,0,0,0.5)", 26, 12); else none(); c.fillStyle = q > n * 0.55 ? "#3A1690" : VIOLET2; c.fillText(ch, (q / n) * D * 0.32, (q / n) * D); }
       none(); const g = c.createLinearGradient(0, -pt * 0.74, 0, 0); g.addColorStop(0, "#FFFFFF"); g.addColorStop(1, "#DCCBFF"); c.fillStyle = g; c.fillText(ch, 0, 0); c.restore(); return x + cw;
     }, x0);
-  } else { const k = spring(t + 0.02, 20, 0.6); if (k > 0.01) { strip(x0 + pt * 0.2, y0 + pt * 1.02, wt, pt, k); c.save(); c.globalAlpha *= clamp(k * 1.5); ft(pt); c.fillStyle = "#FFFFFF"; c.fillText("CLAUDE", x0 + pt * 0.2, y0 + pt * 1.02); c.restore(); } }
+  } else { const k = spring(t + 0.02, 20, 0.6); if (k > 0.01) { strip(x0 + pt * 0.2, y0 + pt * 1.02, wt, pt, k); c.save(); c.globalAlpha *= clamp(k * 1.5); ft(pt); c.fillStyle = "#FFFFFF"; c.fillText(who, x0 + pt * 0.2, y0 + pt * 1.02); c.restore(); } }
   const lag = l.name ? 0.42 : 0.06, sy = syllables(l.fr, l.speed ?? 1), at = new Map<number, number>(); for (const q of sy) if (!at.has(q.w)) at.set(q.w, q.t + lag);
   const nf = wordsIn(l.fr).length, ne = l.en ? wordsIn(l.en).length : 1, hot = new Set(wordsIn((l.hot ?? "").toLowerCase()).map((q) => q.replace(/\u00a0/g, " "))), bare = (q: string) => q.toLowerCase().replace(/^[^\p{L}\d+-]+|[^\p{L}\d%€]+$/gu, "").replace(/\u00a0/g, " ");
   let now = -1; for (const [i, q] of at) if (t >= q) now = Math.max(now, i);
