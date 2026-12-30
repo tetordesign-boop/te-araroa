@@ -1,6 +1,6 @@
 """La bibliothèque de musiques de Claude et la bande musicale d'une vidéo. Que du moderne (demandé par Ewan le 28 déc. :
 lo-fi, hip-hop, électro, funk, synthé), instrumental, domaine public (CC0) : HoliznaCC0, Loyalty Freak Music, Soft and Furious,
-Twelvety9, Zane Little, Rafael Archangel, publiés sur freemusicarchive.org ; copie : github.com/SoundSafari/CC0-1.0-Music.
+Twelvety9, Zane Little, Rafael Archangel, Sapio, publiés sur freemusicarchive.org ; copie : github.com/SoundSafari/CC0-1.0-Music.
   python3 musique.py morceaux <dossier du dépôt> <dossier des mp3>   prend seulement les morceaux choisis (clone partiel)
   python3 musique.py catalogue <dossier des mp3>                     les mesure → musique.json
 Depuis un script : bande(plan, voix, longueur, sortie), voir plus bas."""
@@ -11,6 +11,10 @@ ICI = os.path.dirname(os.path.abspath(__file__)); SR = 48000
 # style → morceaux (« artiste - titre », comme dans le dépôt). lofi : le quotidien, le bivouac ; hip-hop : ça avance ; électro, funk :
 # bonne humeur ; synthé : route, nuit ; émotion : les vrais moments ; intense : montée, galère, accéléré
 HUMEURS = {
+    # (sa playlist, 30 déc. : PNL, yukan, PureSnow, fakemink → cloud ; Chief Keef → trap ; Vidéoclub → pop)
+    "cloud": ["Sapio - Introvert", "Sapio - Cry", "Sapio - Dreams Are Better Awake", "Sapio - The End", "Rafael Archangel - So Cold", "HoliznaCC0 - Lost In Your Eyes", "Twelvety9 - History", "Twelvety9 - Coming Home"],
+    "trap": ["Twelvety9 - Hollow Shield", "HoliznaCC0 - Sad Boi", "Sapio - Boogie", "HoliznaCC0 - Please Don't Go", "HoliznaCC0 - Way Of The Samurai"],
+    "pop": ["Soft and Furious - Falling into the game", "Soft and Furious - Passionate Ending", "Soft and Furious - Rumbling Roof", "Soft and Furious - Violet Son", "Twelvety9 - No Escape"],
     "lofi": ["HoliznaCC0 - Mushrooms", "HoliznaCC0 - Kids", "HoliznaCC0 - Spring At Last", "HoliznaCC0 - Sense Of Purpose", "HoliznaCC0 - Vintage", "HoliznaCC0 - Laundry On The Wire", "HoliznaCC0 - Blue Skies", "HoliznaCC0 - Ramen", "HoliznaCC0 - Cellar Door", "HoliznaCC0 - Morning Coffee", "HoliznaCC0 - Something In the Air", "HoliznaCC0 - On Foot", "HoliznaCC0 - Credit Cards", "HoliznaCC0 - Day Trips", "HoliznaCC0 - Relax A While", "HoliznaCC0 - Quiet Houses", "HoliznaCC0 - First Snow", "HoliznaCC0 - Not It (Lofi)", "HoliznaCC0 - Unwind"],
     "hip-hop": ["HoliznaCC0 - Bikini Bottom", "HoliznaCC0 - Legends", "HoliznaCC0 - Remember When", "HoliznaCC0 - Coins", "HoliznaCC0 - Never Giving Up", "HoliznaCC0 - Endless Grind", "HoliznaCC0 - Movement", "HoliznaCC0 - Good Vibes", "HoliznaCC0 - Mercury", "Loyalty Freak Music - Walking Shoes", "Loyalty Freak Music - Sunglasses", "Loyalty Freak Music - Take A Break", "Loyalty Freak Music - Friend to friend", "Rafael Archangel - Distant", "Rafael Archangel - Smoke"],
     "électro": ["HoliznaCC0 - Happy Dance", "HoliznaCC0 - Drama", "HoliznaCC0 - Love Love Love", "HoliznaCC0 - transcendental earth people", "HoliznaCC0 - Lost In The City", "HoliznaCC0 - Lost In Thought", "Soft and Furious - Shake me, Baby", "Soft and Furious - Morph", "Soft and Furious - Granular Dreams", "Twelvety9 - Touch The Sky", "Twelvety9 - Unknown Angel", "Loyalty Freak Music - Talk to me"],

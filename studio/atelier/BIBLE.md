@@ -73,9 +73,12 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
 - **Le volume de la musique** (Ewan, 30 déc.) : elle monte quand il montre quelque chose sans parler, elle descend quand il parle
   ou qu'on explique. `v.musique()` le fait seul à partir de ses phrases ; `v.montre(a, b)` pour un beau moment plus court que
   2,5 s, `v.explique(a, b)` pour un schéma sans voix. Choisir le passage du morceau pour que le refrain tombe sur les images.
-- **Ses musiques à lui** : il donnera une playlist. S'en servir pour trouver le même genre en libre de droits, à mettre dans la
-  vidéo. Un morceau connu ne s'incruste pas : TikTok peut couper le son. Pour un morceau précis : export sans musique (Réglages,
-  « Musique »), puis « Ajouter un son » dans TikTok ; là, un seul volume pour tout le morceau.
+- **Sa playlist** (30 déc.) : yukan « Matrix », PNL (Comme pas deux, Menace, Hasta la vista, Deux frères, À la recherche du bonheur,
+  Mowgli II), « Life is real », Vidéoclub, PureSnow, fakemink, Chief Keef. Donc : planant et mélancolique sur de grosses basses,
+  autour de 140 bpm ; trap ; pop synthé. Styles `cloud`, `trap` et `pop` de musique.json, avant le lo-fi et le funk.
+- **Ses musiques à lui** : s'en servir pour trouver le même genre en libre de droits, à mettre dans la
+  vidéo. Un morceau connu ne s'incruste pas : TikTok peut couper le son. Pour un morceau précis : export sans musique (étape 3,
+  décocher « Musique »), puis « Ajouter un son » dans TikTok ; là, un seul volume pour tout le morceau.
 - **La musique** : moderne (lo-fi, hip-hop, électro, funk, synthé), jamais les morceaux « vidéo d'entreprise » ou de dessin animé.
   17 dB sous sa voix quand il parle, 5 dB dessous dans un court silence, 1 dB dessous quand il montre.
 - **Les effets** : peu, et bas.
