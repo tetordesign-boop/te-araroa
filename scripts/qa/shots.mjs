@@ -435,6 +435,31 @@ const studioDuo = (id) => async (p) => {
   console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 200)).catch(() => "no result"));
 };
 
+// the documentary cut (made-up video and matte): cut-out, 3D objects, breaking wall, preview and export
+const studioDoc = (id) => async (p) => {
+  const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname, logs = []; p.on("console", (m) => { if (/cut|studio|WebGL|THREE|shader/i.test(m.text())) logs.push(m.text().slice(0, 300)); });
+  p.on("dialog", (d) => void d.accept());
+  await p.evaluate(([json, film]) => {
+    const real = window.fetch, bytes = Uint8Array.from(atob(film), (c) => c.charCodeAt(0));
+    window.fetch = (u, o) => { const s = String(u?.url ?? u); return /\/packs\/doc-cut\.mp4/.test(s) ? Promise.resolve(new Response(bytes, { headers: { "content-type": "video/mp4", "content-length": String(bytes.length) } })) : /\/packs\/[^/]+\.json/.test(s) ? Promise.resolve(new Response(json, { headers: { "content-type": "application/json" } })) : real(u, o); };
+  }, [readFileSync(fx("doc.json"), "utf8"), readFileSync(fx("doc-cut.mp4")).toString("base64")]);
+  await p.locator(".cta input[type=file]").setInputFiles(fx("rush-talk.mp4"));
+  await p.waitForSelector(".finish .step", { timeout: 120000 }); await p.waitForSelector(".busy", { state: "detached", timeout: 120000 }).catch(() => {});
+  await p.screenshot({ path: `${OUT}/${id}-step.png` });
+  await p.getByRole("button", { name: "Récupérer de Claude" }).click(); await p.waitForTimeout(5000);
+  console.log(`  ${id} SAYS import: ${await p.locator(".toast").allInnerTexts().then((l) => l.join(" | ")).catch(() => "?")}`);
+  const ts = [0.8, 1.7, 2.05, 3, 4.4, 5.4, 6, 6.9, 7.8, 8.2, 8.45, 8.65, 9.2, 9.8], cols = 7;
+  await p.evaluate(([n, cols]) => { const c = document.createElement("canvas"); c.width = cols * 300; c.height = Math.ceil(n / cols) * 533; window.__sheet = c; }, [ts.length, cols]);
+  for (const [i, t] of ts.entries()) {
+    await p.evaluate((t) => { const s = document.querySelector(".scrub"); s.value = String(t); s.dispatchEvent(new Event("input", { bubbles: true })); }, t); await p.waitForTimeout(1200);
+    await p.evaluate(([i, cols]) => { const c = document.querySelector(".stage__canvas"), h = Math.min(533, (300 * c.height) / c.width); window.__sheet.getContext("2d").drawImage(c, (i % cols) * 300, Math.floor(i / cols) * 533, 300, h); }, [i, cols]);
+  }
+  writeFileSync(`${OUT}/${id}-scenes.jpg`, Buffer.from((await p.evaluate(() => window.__sheet.toDataURL("image/jpeg", 0.88))).split(",")[1], "base64"));
+  await p.getByRole("button", { name: "Exporter la vidéo" }).click();
+  await p.locator(".sheet__card").getByText(/C'est prêt|L'export n'a pas marché/).first().waitFor({ timeout: 330000 }).catch(() => {});
+  console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 200)).catch(() => "no result"), "|", [...new Set(logs)].join(" / ") || "no message");
+};
+
 // Rushs says when a newer version is online, and one tap reloads it (version.json made to differ from this build)
 const studioUpdate = (id) => async (p) => {
   await p.route("**/studio/version.json*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "zzzzzzzz" }) }));
@@ -544,6 +569,7 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "r-studio-publier-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioPublier("r-studio-publier-wk") },
   { id: "r-studio-fig-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFig("r-studio-fig-wk") },
   { id: "r-studio-duo-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDuo("r-studio-duo-wk") },
+  { id: "r-studio-doc-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDoc("r-studio-doc-wk") },
   { id: "r-studio-update", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update") },
   { id: "r-studio-update-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update-wk") },
   // the map's loading settings (December 2026): the card, the light map, the relief up close, the diagnostic panel
