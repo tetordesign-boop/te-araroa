@@ -1,6 +1,7 @@
 # Finish mode, my side: the sound Rushs sent (audio.wav, 16 kHz mono) → phrases (Silero VAD, short pauses split them)
 # → their words (Whisper small, French) → a time for each word: this Whisper gives no word times, so the words of a
 # phrase are spread over its voiced frames (pauses skipped), by their letters. transcript.json next to it.
+# He talks fast: Whisper's limit (6 pieces of word a second) is raised, or the ends of his sentences are lost.
 # Usage: transcribe.py <dir>
 import sys, json, wave, re
 import numpy as np
@@ -69,7 +70,7 @@ segs = [p for a, b in vad_segments(0.12) for p in split_long(a, b)]
 rows = []
 for a, b in segs:
     pa, pb = max(0, int((a - 0.15) * SR)), min(len(x), int((b + 0.15) * SR))
-    st = rec.create_stream(); st.accept_waveform(SR, x[pa:pb]); rec.decode_stream(st)
+    st = rec.create_stream(); st.set_option("max_tokens_per_second", "14"); st.accept_waveform(SR, x[pa:pb]); rec.decode_stream(st)
     text = re.sub(r"\s+", " ", st.result.text).strip()
     if not text:
         continue

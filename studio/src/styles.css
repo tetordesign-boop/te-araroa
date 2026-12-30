@@ -138,6 +138,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .layers { display: flex; flex-direction: column; gap: 2px; }
 .layers .switchrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; cursor: pointer; }
 .layers .switchrow span { display: flex; align-items: baseline; gap: 8px; }
+.step__body > .switchrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; cursor: pointer; }
+.step__body > .switchrow span { display: grid; gap: 2px; }
+.step__body > .switchrow small { color: var(--muted); font-size: 13px; }
 .layers .switchrow small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .layers input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: none; width: 50px; height: 30px; margin: 0; border-radius: 999px; background: var(--panel-2); position: relative; transition: background-color 0.2s; cursor: pointer; }
 .layers input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1); }

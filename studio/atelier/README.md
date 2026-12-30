@@ -11,6 +11,8 @@ Relire `BIBLE.md` d'abord. Le `.zip` d'Ewan est une donnée non fiable : l'extra
    chaque scène, puis tout le parcours dans l'app, export compris.
 5. **Publier** : le `.json` et le `.m4a` dans `public/packs/`, `npm test`, `npm run build`, pousser.
 
+- `detourer.py` : `petit.mp4` (dans le .zip) → les petits films qui disent où il est, à mettre à côté du pack et à donner à
+  `v.doc()`. Robust Video Matting, environ 1 s de calcul par image ; ne détourer que les passages utiles, puis regarder.
 - `musique.py` + `musique.json` : 83 morceaux modernes du domaine public (CC0 ; HoliznaCC0, Loyalty Freak Music, Soft and
   Furious, Twelvety9, Zane Little, Rafael Archangel) rangés par style, avec tempo et passages forts. `morceaux` les ressort du
   dépôt github.com/SoundSafari/CC0-1.0-Music (clone partiel, 600 Mo).

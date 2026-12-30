@@ -108,6 +108,7 @@ export async function setVideo(id: string, f: File) {
     });
     for (const r of old?.rushes ?? []) await deleteFile(r.fileKey);
     if (old?.edit.music?.key) await deleteFile(old.edit.music.key);
+    for (const m of old?.edit.mattes ?? []) if (m.key) await deleteFile(m.key);
     say(where === "mem" ? "Le téléphone n'a pas voulu garder la vidéo : finis avant de fermer l'app" : "Vidéo prête : envoie-la à Claude", where === "mem" ? 8000 : 3000);
   } catch (e) {
     await deleteFile(key).catch(() => {});
@@ -123,6 +124,7 @@ async function forget(p: Project) {
   for (const r of p.rushes ?? []) await deleteFile(r.fileKey);
   const music = (p as unknown as { music?: { fileKey?: string } }).music?.fileKey ?? p.edit?.music?.key;
   if (music) await deleteFile(music);
+  for (const m of p.edit?.mattes ?? []) if (m.key) await deleteFile(m.key);
 }
 export async function removeProject(id: string) {
   const p = projects.value.find((x) => x.id === id);

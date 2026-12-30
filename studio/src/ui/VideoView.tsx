@@ -9,7 +9,7 @@ import { fetchFinish, fetchMusic, makeFinishZip, readImport, shareFile } from ".
 import { deleteFile, errText, saveFile } from "../db";
 import { Player } from "../render/player";
 import { busy, go, removeProject, say, setEdit, setVideo, update } from "../store";
-import type { Project, Show, SubLang, Track } from "../types";
+import type { Project, Show, SubLang, Track, Matte } from "../types";
 import { checkUpdate, updateReady } from "../update";
 import { fmt, Icon, Seg } from "./bits";
 import { ExportSheet } from "./ExportSheet";
@@ -87,6 +87,27 @@ export function VideoView({ project }: { project: Project }) {
     }
   };
 
+  /** the films that cut him out, one by one, kept on the phone; false if one couldn't be had */
+  const getMattes = async (list: Matte[]): Promise<boolean> => {
+    let ok = true;
+    for (const [i, m] of list.entries()) {
+      if (m.key) continue;
+      try {
+        busy.value = { label: "Je télécharge les détourages", progress: (i + 0.2) / list.length };
+        const blob = await fetchMusic(m), key = `matte-${uid()}`;
+        await saveFile(key, blob);
+        setEdit(project.id, (ed) => { ed.mattes = ed.mattes?.map((x) => (x.file === m.file ? { ...x, key } : x)); });
+      } catch (_) { ok = false; }
+    }
+    busy.value = null;
+    return ok;
+  };
+  const lacking = !!(e.music && !e.music.key) || !!e.mattes?.some((m) => !m.key);
+  const getRest = async () => {
+    const a = e.music && !e.music.key ? await getMusic(e.music) : true, b = e.mattes ? await getMattes(e.mattes) : true;
+    say(a && b ? "Tout est là" : "Toujours pas de réseau : réessaie plus tard", 4000);
+  };
+
   const fetchIt = async () => {
     try {
       busy.value = { label: "Je récupère ce que Claude a fait", progress: 0.5 };
@@ -105,14 +126,15 @@ export function VideoView({ project }: { project: Project }) {
       const r = readImport(text, project);
       if (got && !confirm("Remplacer ce qui est déjà là par la dernière version de Claude ?")) return;
       player().pause();
-      const x = r.edit;
+      const x = r.edit, before = (e.mattes ?? []).map((m) => m.key).filter((k): k is string => !!k);
       setEdit(project.id, (ed) => { Object.assign(ed, { ...x, music: x.music && { ...x.music, key: undefined }, show: { ...SHOW, lang: ed.show?.lang ?? "both" } }); });
-      const music = x.music ? await getMusic(x.music) : true;
+      for (const k of before) await deleteFile(k);
+      const films = x.mattes ? await getMattes(x.mattes) : true, music = x.music ? await getMusic(x.music) : true;
       if (r.unknown) {
         updateReady.value = true;
         void checkUpdate();
         say(`Ce fichier a ${r.unknown} éléments que ta version de Rushs ne connaît pas : touche « Mettre à jour » en haut, puis « Récupérer » à nouveau`, 10000);
-      } else if (!music) say("Tout est là sauf la musique : le réseau a lâché. Touche « Récupérer la musique »", 9000);
+      } else if (!music || !films) say(`Tout est là sauf ${!music && !films ? "la musique et les détourages" : !music ? "la musique" : "les détourages"} : le réseau a lâché. Touche « Récupérer ce qui manque »`, 9000);
       else say(`Importé : ${(x.subs?.length ?? 0) + x.texts.length} sous-titres · ${x.motion?.length ?? 0} motions · ${x.sfx?.length ?? 0} sons${x.music ? " · musique" : ""}`, 4500);
       void player().seek(0);
     } catch (err) {
@@ -171,8 +193,9 @@ export function VideoView({ project }: { project: Project }) {
                   <textarea class="input textarea" rows={2} maxLength={1200} placeholder="La hutte de ce soir, un truc à expliquer, une blague à caser…" value={project.note ?? ""} onInput={(ev) => { const v = (ev.target as HTMLTextAreaElement).value; update(project.id, (p) => { p.note = v || undefined; }); }} />
                 </label>
                 <label class="dayrow"><span>Jour du trek</span><input class="input" type="number" inputMode="numeric" min={1} max={200} value={project.day ?? ""} aria-label="Jour du trek" onInput={(ev) => { const v = Math.round(Number((ev.target as HTMLInputElement).value)); update(project.id, (p) => { p.day = v >= 1 && v <= 200 ? v : undefined; }); }} /></label>
+                <label class="switchrow"><span>Copie légère pour les effets<small>Pour te détourer · environ {Math.max(1, Math.round((video.duration * 5.2) / 60))} Mo de plus</small></span><input type="checkbox" role="switch" checked={project.small !== false} onChange={() => update(project.id, (p) => { p.small = p.small === false ? undefined : false; })} /></label>
                 <button type="button" class="btn btn--primary" onClick={() => void send()}><Icon name="share" size={18} />Envoyer à Claude</button>
-                <p class="muted small">Un petit .zip avec ta voix et quelques images, pas la vidéo. Envoie-le dans notre conversation.</p>
+                <p class="muted small">Un petit .zip avec ta voix et quelques images. Envoie-le dans notre conversation. Ta vidéo d'origine reste sur ton téléphone.</p>
               </div>
             </li>
             <li class={`step${got ? " is-done" : ""}`}>
@@ -181,7 +204,7 @@ export function VideoView({ project }: { project: Project }) {
                 <strong>Récupérer</strong>
                 <p class="muted small">Quand je te dis que c'est prêt. Il faut du réseau pour la musique.</p>
                 <button type="button" class="btn btn--primary" onClick={() => void fetchIt()}><Icon name="spark" size={18} />Récupérer de Claude</button>
-                {e.music && !e.music.key && <button type="button" class="btn" onClick={() => void getMusic(e.music!).then((ok) => say(ok ? "Musique récupérée" : "Toujours pas de réseau : réessaie plus tard", 4000))}><Icon name="music" size={18} />Récupérer la musique</button>}
+                {lacking && <button type="button" class="btn" onClick={() => void getRest()}><Icon name="music" size={18} />Récupérer ce qui manque</button>}
                 <label class="linkfile">
                   <input class="file-hit" type="file" accept=".json,application/json,text/plain" aria-label="Importer de Claude" onChange={(ev) => { const f = (ev.target as HTMLInputElement).files?.[0]; (ev.target as HTMLInputElement).value = ""; if (f) void f.text().then(apply); }} />
                   ou importer un fichier .json

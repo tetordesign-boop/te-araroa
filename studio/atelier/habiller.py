@@ -104,6 +104,31 @@ class Vlog:
         self.motion.append({"id": f"m{len(self.motion)}", "kind": kind, "start": a, "end": b, "x": .5, "y": .5, "size": 1, **kw})
         if kind in ("brief", "tally", "fiche"): self.son("whoosh-medium-soft", a + .28, -14); self.son("boom-hit-soft", a + .5, -13); self.son("reverse-whoosh-short-soft", b, -16)
 
+    # ---- le montage « documentaire » (docs dans la BIBLE) : des plans refaits à partir de son image détourée. plans : des
+    #      dict(t, end, look, words, ...) en temps de la vidéo finie ; détourages : [(fichier.mp4, instant de SA vidéo)]
+    def doc(self, plans, detourages=(), bruit=True):
+        W = []
+        for i, s in enumerate(plans):
+            ap = plans[i + 1] if i + 1 < len(plans) else None; assert s["end"] > s["t"] and (not ap or ap["t"] >= s["end"] - 1e-6), f"plan {i} : temps"
+            if not s.get("en"): print(f"  ! plan {i} sans anglais")
+            if s["end"] - s["t"] > 3.6: print(f"  ! plan {i} trop long ({s['end'] - s['t']:.1f} s) : une coupe toutes les 2 à 3 s")
+            if s.get("look", "poster") != "object" and any(w.get("front") for w in s.get("words", [])): print(f"  ! plan {i} : un mot devant lui. Jamais sur son visage")
+            for w in s.get("words", []): W.append((w["t"], w, s))
+            if not bruit: continue
+            if s.get("out") == "whip": self.son("whoosh-fast-medium", s["end"] - .02, -19)
+            if s.get("out") == "shatter": n = s.get("outLen", .75); self.son("verre-fissure", s["end"] - n, -18); self.son("verre-casse", s["end"] - n * .58, -13); self.son("bass-sub-drop-short", s["end"] - n * .56, -15)
+            if s.get("object") == "peaks":
+                for k, m in enumerate(s["marks"]): self.son("impact-deep-soft", m + .12, -17 + k, 1.12 - .1 * k)
+            if s.get("object") == "island": self.son("whoosh-slow-soft", s["t"] + .3, -21); self.son("shimmer-medium-soft", s["marks"][-1], -24)
+        if bruit:
+            dernier = -9
+            for t, w, s in sorted(W, key=lambda x: x[0]):
+                if w.get("to") is not None: self.son("data-countup-short", t, -22); t += w.get("len", .9) * .8
+                if t - dernier < .3 or s.get("object") == "peaks" and not w.get("front"): continue
+                self.son(*(("click-snap-soft", t, -22) if w.get("front") else ("cinematic-drum-big", t, -15) if s.get("dark") or not self.motion and dernier < 0 else ("boom-hit-medium", t, -17))); dernier = t
+        a, b = plans[0]["t"], plans[-1]["end"]; self.motion.append({"id": f"m{len(self.motion)}", "kind": "doc", "start": a, "end": b, "x": .5, "y": .5, "size": 1, "shots": plans})
+        self.detourages = getattr(self, "detourages", []) + [{"file": f, "at": x} for f, x in detourages]
+
     def musique(self, plan, dossier, volume=None, creux=-11.5):
         """5 dB sous la voix quand il se tait, 16 dB dessous quand il parle (Ewan la veut discrète, 28 déc.)"""
         if volume is None: volume = round(musique.lufs(f"{self.d}/audio.wav") + 3 - 5, 1); print("musique à", volume, "LUFS")
@@ -117,6 +142,7 @@ class Vlog:
 
     def ecrire(self, sortie, nom, note="", titre=None):
         self.sfx.sort(key=lambda c: c["t"]); e = {"pauses": [{"at": a, "len": l} for a, l in self.pauses], "subs": self.subs, "motion": self.motion, "sfx": self.sfx}
+        if getattr(self, "detourages", None): e["mattes"] = self.detourages
         if getattr(self, "post", None): e["post"] = self.post
         else: print("  ! pas de légende pour la poster : v.legende(titre, texte, *tags)")
         if self.piste:

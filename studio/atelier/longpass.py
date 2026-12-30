@@ -20,7 +20,7 @@ out = []
 for name in ("audio.wav", "audio-mix.wav"):
     x = rd(f"{d}/{name}")
     for a, b in groups:
-        s = rec.create_stream()
+        s = rec.create_stream(); s.set_option("max_tokens_per_second", "14")
         seg = x[max(0, int((a - 0.3) * SR)): int((b + 0.4) * SR)]
         seg = seg / max(1e-3, np.max(np.abs(seg))) * 0.9
         s.accept_waveform(SR, seg); rec.decode_stream(s)

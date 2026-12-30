@@ -8,6 +8,8 @@ import { audibleMusic, audibleSfx, outSize, visibleMotion } from "../brain/finis
 import type { Project } from "../types";
 import { drawOver, drawPicture, fontsReady } from "./draw";
 import { loadMotionAssets } from "./island";
+import { loadMattes } from "./cut";
+import { docAt, drawDoc } from "./doc";
 import { coversAt } from "./motion";
 import { playCue, prepareSfx, startOf } from "../media/sfx";
 
@@ -57,7 +59,7 @@ export class Player {
     const out = outSize(p), k = 720 / Math.min(out.w, out.h);
     const W = Math.round(out.w * k), H = Math.round(out.h * k);
     if (W !== this.W || H !== this.H) { this.W = W; this.H = H; this.canvas.width = W; this.canvas.height = H; this.lastPic = null; }
-    if (p.edit.motion?.length) await loadMotionAssets().catch(() => {});
+    if (p.edit.motion?.length) { await loadMotionAssets().catch(() => {}); await loadMattes(p.edit.mattes).catch(() => {}); }
     const r = p.rushes[0];
     if (r && r.fileKey !== this.videoKey) {
       const blob = await loadFile(r.fileKey).catch(() => null);
@@ -94,7 +96,18 @@ export class Player {
     const p = this.project;
     if (!p) return;
     const W = this.W, H = this.H, v = this.video;
-    if (!coversAt(visibleMotion(p), this.t)) {
+    const motion = visibleMotion(p), doc = docAt(motion, this.t);
+    if (doc) {
+      const cur = pieceAt(p.edit, this.t), ready = v && v.readyState >= 2 && v.videoWidth && !v.seeking;
+      if (!ready && this.lastPic) this.ctx.drawImage(this.lastPic, 0, 0);
+      else {
+        // (where the video element really is: its mask must be that picture's)
+        drawDoc(this.ctx, W, H, motion, this.t, v ? v.currentTime : cur ? cur.seg.in + this.t - cur.start : this.t, ready ? { image: v, w: v.videoWidth, h: v.videoHeight } : null, p.edit.mattes);
+        this.lastPic ??= document.createElement("canvas");
+        if (this.lastPic.width !== W || this.lastPic.height !== H) { this.lastPic.width = W; this.lastPic.height = H; }
+        this.lastPic.getContext("2d")!.drawImage(this.canvas, 0, 0);
+      }
+    } else if (!coversAt(motion, this.t)) {
       if (v && v.readyState >= 2 && v.videoWidth && !v.seeking) {
         drawPicture(this.ctx, W, H, { image: v, w: v.videoWidth, h: v.videoHeight });
         this.lastPic ??= document.createElement("canvas");

@@ -7,7 +7,8 @@ l'iPhone (Safari › Partager › Sur l'écran d'accueil) et s'ouvre hors ligne.
 
 1. **CapCut** : Ewan coupe et pose sa voix off. Pas de sous-titres, pas de musique.
 2. **Nouvelle vidéo → Envoyer à Claude** : un petit `.zip` (sa voix en 16 kHz, une image toutes les 2 s, `meta.json` avec
-   le jour du trek et son mot pour Claude). La vidéo ne quitte jamais le téléphone.
+   le jour du trek et son mot pour Claude), et s'il le veut une petite copie muette de l'image (`petit.mp4`, environ 5 Mo
+   par minute) pour le détourer. La vidéo d'origine ne quitte jamais le téléphone.
 3. Claude écrit le **pack** (voir `atelier/`) et le met dans `public/packs/<id du projet>.json`, la musique à côté
    (`<id>.m4a`), puis pousse sur `main`.
 4. **Récupérer de Claude** : le pack arrive en un tap, la musique est téléchargée et gardée sur le téléphone.

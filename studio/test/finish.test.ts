@@ -9,6 +9,7 @@ import { kitId, leadOf, startOf } from "../src/media/sfx";
 import { KIT } from "../src/media/sfx-kit";
 import { limitPeaks } from "../src/media/limit";
 const FILES = Object.keys(import.meta.glob("../public/sfx/*.mp3", { query: "?url", import: "default", eager: true }));
+import { docAt } from "../src/render/doc";
 import type { Project, Rush } from "../src/types";
 
 const rush = (w: number, h: number, d = 160): Rush => ({ id: "r1", name: "v.mov", fileKey: "k", size: 1, shotAt: 0, duration: d, width: w, height: h, hasAudio: true, thumbs: [] });
@@ -23,6 +24,27 @@ describe("finish mode", () => {
     // wider than 16:9: the long side stops at 1920
     expect(finishSize({ width: 2400, height: 1000 })).toEqual({ w: 1920, h: 800 });
     expect(outSize(project(rush(1920, 1080)))).toEqual({ w: 1920, h: 1080 });
+  });
+  it("takes the documentary cut's shots, in order and within the video, and only plain matte names", () => {
+    const p = project(rush(1080, 1920, 20));
+    const e = sanitizeFinish({
+      mattes: [{ file: "v11-1.mp4", at: 3 }, { file: "../x.mp4", at: 0 }, { file: "https://x.y/z.mp4", at: 0 }, { file: "a.mov", at: 1 }],
+      motion: [{ kind: "doc", start: 0, end: 8, shots: [
+        { t: 4, end: 99, look: "object", object: "peaks", marks: [4.5, 5], out: "shatter", at: [0.3, 0.4], tint: "red" },
+        { t: 0, end: 4, look: "poster", tint: "#FF5A0A", y: 0.18, cut: "no", words: [{ s: "1350 KM", t: 0.1, y: 0.3, to: 1350 }, { s: "", t: 1 }, { s: "X".repeat(90), t: 1 }], en: "on foot" },
+      ] }, { kind: "bot", start: 1, end: 2, shots: [{ t: 0, end: 1 }] }],
+    }, p);
+    expect(e.mattes).toEqual([{ file: "v11-1.mp4", at: 3 }]);
+    const s = e.motion![0].shots!;
+    expect(s.map((x) => [x.t, x.end, x.look])).toEqual([[0, 4, "poster"], [4, 20, "object"]]);
+    expect(s[0].words).toHaveLength(2);
+    expect(s[0]).toMatchObject({ tint: "#FF5A0A", y: 0.18, en: "on foot" });
+    expect(s[0].cut).toBeUndefined();
+    expect(s[1]).toMatchObject({ object: "peaks", marks: [4.5, 5], out: "shatter", at: [0.3, 0.4] });
+    expect(s[1].tint).toBeUndefined();
+    expect(e.motion![1].shots).toBeUndefined();
+    expect(docAt(e.motion!, 3)).toBeTruthy();
+    expect(docAt(e.motion!, 8.1)).toBeFalsy();
   });
   it("is the whole video, one piece", () => {
     const e = freshEdit(rush(1080, 1920, 160.4));

@@ -74,6 +74,24 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
   Discrète : 5 dB sous sa voix quand il se tait, 16 dB dessous quand il parle.
 - **Les effets** : peu, et bas.
 
+## Le montage « documentaire » (Ewan, 30 déc. : « apprends à faire ça »)
+
+Vu dans deux vidéos qu'il a envoyées, refait à sa façon : `v.doc(plans, détourages)`. Une seule couleur, son orange, et du
+noir. Il est détouré de sa propre image, un mot énorme passe derrière sa tête, la caméra avance toujours.
+
+- **Quand** : une bande-annonce, un bilan, l'ouverture d'un épisode (5 à 15 s). Jamais toute une vidéo, et jamais quand il
+  montre quelque chose : là, on voit son image. Pas de sous-titres ni de Claude pendant ces plans.
+- **Les plans** : 2 à 3 s chacun, une coupe sur une nouvelle idée. `poster` (lui sur le mur orange), `duo` (son image en
+  orange et noir, lui en vraies couleurs avec `color`), `object` (`island` : l'île et le sentier qui s'allume ; `peaks` :
+  des sommets qui sortent du sol). `dark` pour le coup dur, `mono` pour lui en orange.
+- **Les mots** : un ou deux à la fois, au début du mot qu'il dit, 10 lettres au plus, entre 14 % et 40 % de la hauteur. Le
+  haut de sa tête vers 30 % : le descendre avec `y` (.12 à .20). Rien sur son visage. L'anglais, petit, tout en haut (`en`).
+- **Sa tête touche le bord haut de l'image** : elle paraît coupée net quand on le descend. Changer d'instant ou d'objet.
+- **Les coupes** : `whip` une fois sur deux, `shatter` (le mur qui casse) une seule fois, sur le mot le plus fort.
+- **Le son** : la musique démarre vraiment sur le plan 3 ou 4, s'arrête net au bris, repart sur la fin.
+- **Les chiffres** : ceux qu'il dit ou ceux du site. Rien d'inventé.
+- Rien des vidéos de référence : ni image, ni son, ni leur rouge.
+
 ## Pour la poster (depuis le 29 déc. : l'onglet Publier de Rushs)
 
 - Chaque vidéo part avec de quoi la poster : `v.legende(titre, texte, *tags)`. Ewan n'a plus qu'à relire et choisir l'heure.

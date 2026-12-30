@@ -78,7 +78,26 @@ export type MotionKind = "chip" | "count" | "map" | "profile" | "link" | "pulse"
   // the third generation, scenes (render/motion3.ts)
   | "day" | "pour" | "night" | "list" | "tape" | "wall" | "relief" | "loupe" | "fuse" | "nap" | "reboot" | "errors" | "beats" | "player" | "gauge" | "flap" | "range" | "drops" | "finder" | "badge" | "flies" | "cloche"
   // Claude, the little chibi (render/claude.ts), and his full-screen explanations (render/motion4.ts)
-  | "bot" | "brief" | "tally" | "fiche" | "freeze";
+  | "bot" | "brief" | "tally" | "fiche" | "freeze"
+  // the documentary cut: the picture itself remade (render/doc.ts)
+  | "doc";
+
+/** A word behind him (or in front), as wide as `fit` of the frame, its foot at `y`. With `to`, a number counting up. */
+export interface DocWord { s: string; t: number; y: number; x?: number; fit?: number; high?: number; tall?: number; until?: number; front?: boolean; tone?: "ink" | "light" | "tint"; from?: number; to?: number; len?: number }
+/** A shot of the documentary cut. "poster": him cut out on a wall of colour; "duo": his picture in two tones; "object": a
+ * thing in 3D on a studio floor. Times on the timeline, s. */
+export interface DocShot {
+  t: number; end: number; look: "poster" | "duo" | "object"; tint?: string; dark?: boolean; words?: DocWord[];
+  object?: "island" | "peaks"; marks?: number[];
+  /** him: in his own colours (duo), in two tones (poster), moved, bigger; cut false: not cut out */
+  color?: boolean; mono?: boolean; x?: number; y?: number; scale?: number; lift?: number; cut?: boolean;
+  /** the wall turns black from behind him at this moment */
+  iris?: number; push?: number; drift?: number;
+  out?: "whip" | "shatter"; outLen?: number; /** where the wall is hit, 0..1 */ at?: number[];
+  en?: string; enY?: number;
+}
+/** Where he is in the picture: a small black and white film next to the pack, from `at` of the video (its own time). */
+export interface Matte { file: string; at: number; key?: string }
 
 /** A pin (or, tone "water", a name written on the water) on the relief model (motion3.ts). */
 export interface MotionPin {
@@ -151,6 +170,7 @@ export interface MotionLayer {
   /** relief: its pins and the names on the water */
   pins?: MotionPin[];
   /** bot: what he does and says, how he comes and goes; x, y are his boots */
+  shots?: DocShot[];
   beats?: { t: number; act: string; dir?: number }[];
   lines?: BotLine[];
   enter?: BotWay;
@@ -225,6 +245,7 @@ export interface Edit {
   motion?: MotionLayer[];
   sfx?: SfxCue[];
   music?: Track;
+  mattes?: Matte[];
   show?: Show;
   /** the volumes of the sound effects, of Claude's voice and of the music, 1 = as Claude mixed them (0..1.5) */
   sfxGain?: number;
@@ -244,6 +265,8 @@ export interface Project {
   edit: Edit;
   /** day of the trek it tells */
   day?: number;
+  /** "Envoyer à Claude" also takes a small copy of the picture (unless he says no: it weighs) */
+  small?: boolean;
   /** a word for Claude: what he should know, joke about, or explain */
   note?: string;
   /** "finish" for every project since December 2026; the older ones (automatic montages) have none and can't be opened */

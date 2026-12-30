@@ -10,6 +10,8 @@ import { audibleMusic, audibleSfx, outSize, visibleMotion } from "../brain/finis
 import type { Project } from "../types";
 import { drawOver, drawPicture, fontsReady } from "./draw";
 import { loadMotionAssets } from "./island";
+import { loadMattes } from "./cut";
+import { drawDoc } from "./doc";
 import { coversAt } from "./motion";
 import { playCue, prepareSfx, startOf } from "../media/sfx";
 import { limitPeaks } from "../media/limit";
@@ -114,7 +116,7 @@ export async function exportVideo(project: Project, onProgress: (p: ExportProgre
   const { video: vcodec, audio: acodec } = await pickCodecs(size);
   await fontsReady();
   const motion = visibleMotion(project);
-  if (motion.length) await loadMotionAssets();
+  if (motion.length) { await loadMotionAssets(); await loadMattes(project.edit.mattes); }
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -154,9 +156,9 @@ export async function exportVideo(project: Project, onProgress: (p: ExportProgre
       audioSource.close();
     }
     let frame = 0, last = -1;
-    const put = async (t: number, dur: number, src: { image: CanvasImageSource; w: number; h: number } | null) => {
+    const put = async (t: number, dur: number, tv: number, src: { image: CanvasImageSource; w: number; h: number } | null) => {
       if (t < 0 || t >= length || t <= last + 1e-6) return;
-      if (!coversAt(motion, t)) drawPicture(ctx, W, H, src);
+      if (!drawDoc(ctx, W, H, motion, t, tv, src, project.edit.mattes) && !coversAt(motion, t)) drawPicture(ctx, W, H, src);
       drawOver(ctx, W, H, project, t);
       await videoSource.add(t, Math.min(Math.max(dur, 1 / 240), length - t));
       last = t;
@@ -176,13 +178,13 @@ export async function exportVideo(project: Project, onProgress: (p: ExportProgre
           let held: HTMLCanvasElement | null = null;
           if (wc) { held = document.createElement("canvas"); held.width = wc.canvas.width; held.height = wc.canvas.height; held.getContext("2d")!.drawImage(wc.canvas as CanvasImageSource, 0, 0); }
           const from = Math.max(start, last + 1 / nominal), n = Math.max(0, Math.round((end - from) * nominal));
-          for (let i = 0; i < n; i++) await put(from + i / nominal, 1 / nominal, held && { image: held, w: held.width, h: held.height });
+          for (let i = 0; i < n; i++) await put(from + i / nominal, 1 / nominal, seg.in, held && { image: held, w: held.width, h: held.height });
           continue;
         }
         for await (const wc of sink.canvases(seg.in, seg.in + (end - start))) {
           const t = start + (wc.timestamp - seg.in);
           if (t < start - 1e-6 || t >= end - 1e-6) continue;
-          await put(t, Math.min(wc.duration, end - t), { image: wc.canvas as CanvasImageSource, w: wc.canvas.width, h: wc.canvas.height });
+          await put(t, Math.min(wc.duration, end - t), wc.timestamp, { image: wc.canvas as CanvasImageSource, w: wc.canvas.width, h: wc.canvas.height });
         }
       }
     } finally {
