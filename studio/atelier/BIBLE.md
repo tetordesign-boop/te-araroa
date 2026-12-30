@@ -79,9 +79,12 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
 - **C'est moi qui mets toute la musique**, une seule version par vidéo (30 déc. : « je veux que ce soit toi », « pas deux versions »). Il
   garde les 18 morceaux trouvés. Un morceau à intro planante (Introvert, Cry) : l'intro sous sa voix, les basses qui entrent pile
   sur la première belle image.
-- **Ses musiques à lui** : s'en servir pour trouver le même genre en libre de droits, à mettre dans la
-  vidéo. Un morceau connu ne s'incruste pas : TikTok peut couper le son. Pour un morceau précis : export sans musique (étape 3,
-  décocher « Musique »), puis « Ajouter un son » dans TikTok ; là, un seul volume pour tout le morceau.
+- **Un vrai morceau (PNL…)** : corrigé le 30 déc., il avait raison. Les règles de TikTok permettent d'envoyer une vidéo qui contient déjà
+  une musique que TikTok a sous licence, jusqu'à environ une minute, pour un usage personnel et non commercial. Donc : 55 s au plus par
+  vidéo en tout, sur les moments d'images ; du libre pour le reste ; jamais quand il parle de Vanzon, d'un parrainage ou d'un sponsor.
+  Le fichier vient de lui (acheté) : je ne télécharge rien. Vérifier d'abord que le titre existe dans « Ajouter un son ».
+  JAMAIS dans public/packs ni dans le dépôt (publics) : il faut un autre chemin jusqu'à Rushs. YouTube bloque un Short de plus d'une
+  minute avec un morceau reconnu ; Instagram peut couper le son.
 - **La musique** : moderne (lo-fi, hip-hop, électro, funk, synthé), jamais les morceaux « vidéo d'entreprise » ou de dessin animé.
   17 dB sous sa voix quand il parle, 5 dB dessous dans un court silence, 1 dB dessous quand il montre.
 - **Les effets** : peu, et bas.
