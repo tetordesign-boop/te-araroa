@@ -514,6 +514,28 @@ const studioUpdate = (id) => async (p) => {
 };
 
 const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
+  // 31 Dec: the site as it is today, for two animated posts: the flight to where he is, picture by picture, and its pages (no photo is ever loaded)
+  ...(() => {
+    const noPhoto = (p) => p.route(/\/storage\/v1\/.*\/media\//, (r) => r.abort());
+    const sat = seq(noPhoto, prefs({ base: "satellite", contours: true, sun: false, relief3d: true, quality: "full" }));
+    const page = (id, url, top = 0) => ({ id, ctx: mobile(true), url, pre: sat, plain: 15000, act: seq(full, wait(1200), (p) => p.evaluate((t) => { const b = document.querySelector(".sheet__body"); if (b) b.scrollTop = t; }, top), wait(1500)), probe: "document.querySelector('.sheet')?.innerText" });
+    const fly = async (p) => {
+      const K = [[0, 171.35, -43.75, 5.55, 0, 0], [0.12, 171.35, -43.75, 5.6, 0, 0], [0.42, 173.55, -41.45, 8.5, 34, -14], [0.7, 173.25, -41.62, 10.0, 58, -42], [1, 172.86, -41.805, 12.1, 66, -78]];
+      const at = (q) => { let i = 0; while (i < K.length - 2 && q > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], r = Math.min(1, Math.max(0, (q - a[0]) / (b[0] - a[0]))), e = r * r * (3 - 2 * r); return a.map((v, j) => v + (b[j] - v) * e); };
+      await ui("u.detent.value = 'peek'")(p); await p.waitForTimeout(1500); const N = 116;
+      for (let i = 0; i < N; i++) {
+        const [, lng, lat, zoom, pitch, bearing] = at(i / (N - 1)); await camera(p, { center: [lng, lat], zoom, pitch, bearing });
+        await p.waitForFunction(() => { const m = window.__tm?.map; return !!m && m.loaded() && m.areTilesLoaded(); }, null, { timeout: 6000, polling: 120 }).catch(() => {});
+        await p.waitForTimeout(140); await p.screenshot({ path: `${OUT}/ss-fly-${String(i).padStart(3, "0")}.jpg`, type: "jpeg", quality: 84 });
+      }
+    };
+    return [
+      { id: "ss-fly", ctx: mobile(true), url: "", pre: sat, plain: 18000, act: fly },
+      page("ss-home", ""), page("ss-home2", "", 620), page("ss-home3", "", 1240), page("ss-stats", "#/stats"), page("ss-stats2", "#/stats", 640), page("ss-explore", "#/explorer"), page("ss-sac", "#/sac"),
+      page("ss-parrain", "#/parrainer"), page("ss-jour", "#/jour/13"), page("ss-jour2", "#/jour/13", 560), page("ss-journal", "#/journal", 600), page("ss-apropos", "#/apropos"),
+      { id: "ss-hut", ctx: mobile(true), url: "#/lieu/w1133817447", pre: sat, plain: 22000 },
+    ];
+  })(),
   { id: "m-intro", ctx: mobile(false), url: "?mock&intro", intro: true },
   { id: "d-intro", ctx: desktop(false), url: "?mock&intro", intro: true },
   { id: "m-home-peek", ctx: mobile(false), url: "?mock" },
