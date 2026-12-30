@@ -473,10 +473,10 @@ const studioSong = (id) => async (p) => {
   }, [readFileSync(fx("song.json"), "utf8"), readFileSync(fx("song-bed.m4a")).toString("base64")]);
   await p.locator(".cta input[type=file]").setInputFiles(fx("rush-talk.mp4")); await p.waitForSelector(".finish .step", { timeout: 120000 }); await quiet();
   await p.getByRole("button", { name: "Récupérer de Claude" }).click(); await p.waitForTimeout(4000); await quiet();
-  for (const f of ["rush-talk.mp4", "song-tones.mp3", "song-cc0.mp3"]) { await p.locator(".songpick input").setInputFiles(fx(f)); await p.waitForTimeout(2500); await quiet(); console.log(`  ${id} SAYS pick ${f}: ${await toast()}`); }
-  await p.locator(".switchrow", { hasText: "Mon morceau" }).scrollIntoViewIfNeeded().catch(() => {}); await p.screenshot({ path: `${OUT}/${id}-step.png` });
+  for (const f of ["song-tones.mp3", "song-cc0.mp3"]) { await p.locator(".songpick input").setInputFiles(fx(f)); await p.waitForTimeout(2500); await quiet(); console.log(`  ${id} SAYS pick ${f}: ${await toast()}`); }
+  await p.locator(".switchrow", { hasText: "TikTok seulement" }).scrollIntoViewIfNeeded().catch(() => {}); await p.screenshot({ path: `${OUT}/${id}-step.png` });
   for (const name of ["avec", "sans"]) {
-    if (name === "sans") await p.locator(".switchrow", { hasText: "Mon morceau" }).click();
+    if (name === "sans") await p.locator(".switchrow", { hasText: "TikTok seulement" }).click();
     await p.getByRole("button", { name: "Exporter la vidéo" }).click(); await p.locator(".sheet__card").getByText(/C'est prêt|L'export n'a pas marché/).first().waitFor({ timeout: 330000 }).catch(() => {});
     console.log(`  ${id} SAYS ${name}:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 160)).catch(() => "no result"));
     const dl = p.waitForEvent("download", { timeout: 60000 }).catch(() => null); await p.locator('button:has-text("Enregistrer ou partager")').click().catch(() => {}); const d = await dl; if (d) await d.saveAs(`${OUT}/${id}-${name}.mp4`);
