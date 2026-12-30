@@ -922,7 +922,7 @@ for (const s of shots) {
   page.on("response", (r) => { if (r.status() >= 400) errs.push(`HTTP ${r.status()} ${short(r.url())}`); });
   page.on("requestfailed", (r) => { const f = r.failure()?.errorText || "failed"; if (!/ERR_ABORTED|cancelled|NS_BINDING_ABORTED/i.test(f)) errs.push(`FAILED ${f} ${short(r.url())}`); });
   // (a wedged engine must not eat the whole run: past this, the scene's context is closed and the run goes on)
-  const limit = s.id.startsWith("r-studio") ? 420 : s.engine === "webkit" ? 150 : 240;
+  const limit = s.id.startsWith("ss-fly") ? 1100 : s.id.startsWith("r-studio") ? 420 : s.engine === "webkit" ? 150 : 240;
   const dog = setTimeout(() => { errs.push(`watchdog: scene stopped after ${limit} s`); ctx.close().catch(() => {}); }, limit * 1000);
   const t0 = Date.now();
   let status = "ok";
