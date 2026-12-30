@@ -253,10 +253,11 @@ class Vlog:
 
     def chanson(self, fichier, titre, parties):
         """un vrai morceau, envoyé par Ewan, posé sur la musique libre (TikTok seulement) ; à appeler une fois par morceau (deux ou trois dans une
-        vidéo, ça marche). parties : [{"de": s dans le morceau, "a": début, "fin": fin, "entree": s, "sortie": s}], 55 s au plus EN TOUT.
+        vidéo, ça marche). parties : [{"de": s dans le morceau, "a": début, "fin": fin, "entree": s, "sortie": s}], 59 s au plus EN TOUT
+        (TikTok compte une minute de musique sous licence par vidéo, pas par morceau ; au-delà, le son est coupé).
         Seuls les instants et les niveaux partent dans le pack : le fichier reste sur son téléphone, il le choisit une fois dans Rushs, qui le
         reconnaît à sa durée. JAMAIS de copie dans le dépôt."""
-        L = self.vrai = (getattr(self, "vrai", None) or []) + [(fichier, titre, parties)]; tot = sum(p["fin"] - p["a"] for _, _, P in L for p in P); assert tot <= 55, f"{tot:.0f} s de vrais morceaux : 55 au plus"; assert "te-araroa" not in os.path.abspath(fichier), "ce fichier ne doit pas être dans le dépôt"
+        L = self.vrai = (getattr(self, "vrai", None) or []) + [(fichier, titre, parties)]; tot = sum(p["fin"] - p["a"] for _, _, P in L for p in P); assert tot <= 59.3, f"{tot:.0f} s de vrais morceaux : 59 au plus"; assert "te-araroa" not in os.path.abspath(fichier), "ce fichier ne doit pas être dans le dépôt"
         print(f"« {titre} » : {sum(p['fin'] - p['a'] for p in parties):.1f} s ({tot:.1f} s en tout)")
 
     def legende(self, titre, texte, *tags):

@@ -122,6 +122,9 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
   « Le Graal » (Kyo, instrumentale, gardée pour une autre vidéo). « Moins d'une minute, aussi des musiques d'animé ! »
 - **Caler sur le morceau** : la flûte arrive quand le pont apparaît, les tours et les coups tombent sur les temps, coupée net quand il a le vertige (juste
   des battements de cœur), elle revient sur la rive. Plusieurs vrais morceaux dans une vidéo : un `v.chanson(...)` chacun, 55 s en tout.
+- **UNE SEULE VERSION, avec SES musiques** (Ewan, 30 déc., 21 h 47 : « on fait qu'une version, je te le RÉPÈTE ») : ne plus lui proposer d'exporter
+  sans, ni une version pour un autre réseau. 59 s de ses morceaux au plus en tout (TikTok compte par vidéo, pas par morceau), placés là où ça s'entend :
+  le hook, les images, l'action, la carte de fin. Le reste, sous sa voix, une musique libre discrète.
 - **La musique part à la première seconde** : il découpe un hook au début, le silence y « fait bizarre au niveau du rythme ». Changer de morceau en
   cours de route lui plaît. La couper net quand il pose une question, aussi. Pas ailleurs.
 - **Les effets** : peu, et bas.
