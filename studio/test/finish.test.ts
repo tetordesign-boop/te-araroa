@@ -10,7 +10,7 @@ import { KIT } from "../src/media/sfx-kit";
 import { limitPeaks } from "../src/media/limit";
 const FILES = Object.keys(import.meta.glob("../public/sfx/*.mp3", { query: "?url", import: "default", eager: true }));
 import { docAt } from "../src/render/doc";
-import { bedAt, levelAt, partAt } from "../src/media/song";
+import { bedAt, levelAt, partAt, songFiles, whichSong } from "../src/media/song";
 import type { Project, Rush } from "../src/types";
 
 const rush = (w: number, h: number, d = 160): Rush => ({ id: "r1", name: "v.mov", fileKey: "k", size: 1, shotAt: 0, duration: d, width: w, height: h, hasAudio: true, thumbs: [] });
@@ -258,6 +258,12 @@ describe("Claude in the video", () => {
     expect(e.subs![1].start).toBe(33); // after the pause, past the video's own length
     expect(e.music).toEqual({ file: "35dbad08-7ec.m4a", title: "Barnville" });
     for (const file of ["../../x.m4a", "https://x.y/z.mp3", "a.js"]) expect(sanitizeFinish({ music: { file }, sfx: [{ kind: "pop", t: 1 }] }, p()).music).toBeUndefined();
+  });
+  it("takes several of his songs in one video, and tells them apart by their length", () => {
+    const e = sanitizeFinish({ sfx: [{ kind: "pop", t: 1 }], music: { file: "a.m4a", title: "Libre", song: { title: "くじら島より + Boys", duration: 121.9, files: [{ title: "くじら島より", duration: 121.9, url: "x" }, { title: "Boys", duration: 170.3 }], levels: [[0, -9]], parts: [{ from: 7, at: 0, end: 33 }, { from: 1, at: 37, end: 57, file: 1 }, { from: 0, at: 60, end: 80, file: 7 }] } } }, project(rush(1080, 1920, 100)));
+    const s = e.music!.song!; expect(s.files).toEqual([{ title: "くじら島より", duration: 121.9 }, { title: "Boys", duration: 170.3 }]); expect(s.parts.map((q) => q.file)).toEqual([undefined, 1]);
+    expect(songFiles(s).length).toBe(2); expect([whichSong(s, 121.2), whichSong(s, 170.9), whichSong(s, 193)]).toEqual([0, 1, -1]);
+    expect(songFiles({ title: "Seul", duration: 60, parts: [], levels: [] })).toEqual([{ title: "Seul", duration: 60 }]);
   });
   it("lays his own song over the free music, a minute at most, and never says where to find it", () => {
     const e = sanitizeFinish({ sfx: [{ kind: "pop", t: 1 }], music: { file: "a.m4a", title: "Libre", song: { title: "Deux frères", file: "https://x.y/z.mp3", url: "x", duration: 245, levels: [[8, 4], [0, -12], [7, -12], ["a", 1], [9, 99]], parts: [

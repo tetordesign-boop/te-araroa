@@ -116,6 +116,12 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
   18 dB sous sa voix quand il parle, 5 dB dessous dans un court silence, 1 dB dessous quand il montre.
 - **La musique s'écoute sur un téléphone** : un morceau tout en basses y disparaît. `bande()` allège ses basses et remonte le reste ; préférer
   des morceaux avec du médium et des charlestons. **Celui qu'il aime beaucoup : « HoliznaCC0 - Way Of The Samurai »** (trap, 87) ; chercher dans ce sens.
+- **Le jour 7** (Ewan, 30 déc., 20 h 32 : « j'aime pas la deuxième musique, ça va pas dans le thème, les musiques en général sont pas top ») : « Legends »
+  (boîte à rythmes 130), « Endless Grind », « Relax A While » : à éviter. Choisir pour l'aventure et la montagne, pas pour le tempo. Refait avec « Way Of The
+  Samurai », « Irreplaceable », et surtout **ses musiques d'animé** : il a envoyé « くじら島より » et « Boys be Courageous » (Hunter x Hunter 2011) et
+  « Le Graal » (Kyo, instrumentale, gardée pour une autre vidéo). « Moins d'une minute, aussi des musiques d'animé ! »
+- **Caler sur le morceau** : la flûte arrive quand le pont apparaît, les tours et les coups tombent sur les temps, coupée net quand il a le vertige (juste
+  des battements de cœur), elle revient sur la rive. Plusieurs vrais morceaux dans une vidéo : un `v.chanson(...)` chacun, 55 s en tout.
 - **La musique part à la première seconde** : il découpe un hook au début, le silence y « fait bizarre au niveau du rythme ». Changer de morceau en
   cours de route lui plaît. La couper net quand il pose une question, aussi. Pas ailleurs.
 - **Les effets** : peu, et bas.

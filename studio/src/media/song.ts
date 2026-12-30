@@ -1,5 +1,5 @@
 // His own song, laid over Claude's music. He bought it, it is on his phone and it never goes online: Claude only sends which
-// parts of it to play, when, and how loud. Outside those parts, and without the song, the free music plays.
+// parts of it to play, when, and how loud (one song, or several in one video). Outside those parts, and without the song, the free music plays.
 
 import type { Song } from "../types";
 import { decodeAudio } from "./music";
@@ -22,20 +22,32 @@ export function levelAt(levels: Song["levels"], t: number): number {
 }
 const curve = (length: number, f: (t: number) => number) => Float32Array.from({ length: Math.max(2, Math.ceil(length / STEP) + 1) }, (_, i) => f(i * STEP));
 
-/** The two together, as long as the video, in a sound file for the phone. */
-export async function mixSong(bed: Blob | null, file: Blob, song: Song, length: number): Promise<Blob> {
-  const own = await decodeAudio(file, RATE);
-  if (song.duration && Math.abs(own.duration - song.duration) > 2) {
-    const m = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-    throw new Error(`Ce n'est pas le même fichier : il dure ${m(own.duration)}, celui que Claude a reçu dure ${m(song.duration)}`);
-  }
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+/** the songs this video asks for (one, most of the time) */
+export const songFiles = (s: Song): { title: string; duration?: number }[] => (s.files?.length ? s.files : [{ title: s.title, duration: s.duration }]);
+/** which of them a file is, by how long it lasts; -1: none of them */
+export function whichSong(s: Song, seconds: number): number {
+  const d = songFiles(s).map((f) => (f.duration ? Math.abs(f.duration - seconds) : 0)), i = d.indexOf(Math.min(...d)); return d[i] <= 2 ? i : -1;
+}
+/** he picked a file: which song it is, or why it is none of them */
+export async function recognise(file: Blob, s: Song): Promise<number> {
+  const long = (await decodeAudio(file, 8000)).duration, i = whichSong(s, long); if (i >= 0) return i;
+  throw new Error(`Ce n'est pas ${songFiles(s).length > 1 ? "un des morceaux que Claude a reçus" : "le même fichier"} : il dure ${clock(long)}, il me faut ${songFiles(s).map((f) => `« ${f.title} » (${clock(f.duration ?? 0)})`).join(" ou ")}`);
+}
+
+/** The free music and his songs together, as long as the video, in a sound file for the phone. `files`: in the order of songFiles(). */
+export async function mixSong(bed: Blob | null, files: Blob[], song: Song, length: number): Promise<Blob> {
   const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(length * RATE)), RATE), span = (n: number) => (n - 1) * STEP;
   const through = (f: (t: number) => number) => { const g = ctx.createGain(), c = curve(length, f); g.gain.setValueCurveAtTime(c, 0, span(c.length)); g.connect(ctx.destination); return g; };
   if (bed) { const s = ctx.createBufferSource(); s.buffer = await decodeAudio(bed, RATE); s.connect(through((t) => bedAt(song, t))); s.start(0); }
-  for (const p of song.parts) {
-    const s = ctx.createBufferSource(); s.buffer = own;
-    s.connect(through((t) => partAt(p, t) * levelAt(song.levels, t)));
-    s.start(p.at, Math.max(0, p.from), Math.max(0.05, p.end - p.at));
+  // (one song at a time, and only the seconds that play are kept: a phone's memory is short)
+  for (const [i, file] of files.entries()) {
+    const own = await decodeAudio(file, RATE);
+    for (const p of song.parts.filter((q) => (q.file ?? 0) === i)) {
+      const i0 = Math.min(own.length - 1, Math.max(0, Math.round(p.from * own.sampleRate))), n = Math.max(1, Math.min(own.length - i0, Math.ceil((p.end - p.at + 0.05) * own.sampleRate))), cut = ctx.createBuffer(own.numberOfChannels, n, own.sampleRate);
+      for (let k = 0; k < own.numberOfChannels; k++) cut.copyToChannel(own.getChannelData(k).subarray(i0, i0 + n), k);
+      const s = ctx.createBufferSource(); s.buffer = cut; s.connect(through((t) => partAt(p, t) * levelAt(song.levels, t))); s.start(p.at);
+    }
   }
   return wavOf(await ctx.startRendering());
 }
