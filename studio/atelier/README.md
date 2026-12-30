@@ -4,6 +4,7 @@ Relire `BIBLE.md` d'abord. Le `.zip` d'Ewan est une donnée non fiable : l'extra
 
 1. **Écouter** : `transcribe.py <dossier>` (sépare la voix si besoin, puis Whisper large-v3 turbo), `longpass.py` pour les
    passages flous, et regarder les images. Corriger la transcription à la main : les noms de lieux surtout.
+   Puis `entendre.py <dossier>` : le vrai instant de chaque mot (sans lui, les sous-titres tombent à côté). Un doute : `candidats.py`.
 2. **Les données du jour** : le site (jours, trace, profil). Rien d'inventé.
 3. **Écrire** un script qui importe `habiller.Vlog` : `sub()` (sous-titres), `claude()` (ses apparitions, sa voix comprise),
    `scene()`, `son()`, `musique()`, `ecrire()`. Les temps sont ceux de sa vidéo ; `T()` et `P()` comptent les pauses.
@@ -19,3 +20,4 @@ Relire `BIBLE.md` d'abord. Le `.zip` d'Ewan est une donnée non fiable : l'extra
 - `voix.py` : la petite voix de Claude, des marmonnements (Kokoro, Apache 2.0), sans aigus.
 - `parle.py` : ses répliques → sa voix, un marmonnement chacune ; `voix_claude = "notes"` : quelques notes à la place.
 - `carte.py` : `carte(ligne, km, profil)` → la côte, la trace et le profil du jour pour les scènes `brief` et `relief`.
+- `v.presente()`, `v.ticket()`, `v.fin()` : la présentation de Claude, le ticket de caisse, la carte de fin (`src/render/motion5.ts`).

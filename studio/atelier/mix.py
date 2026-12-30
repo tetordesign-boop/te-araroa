@@ -8,7 +8,9 @@ ICI = os.path.dirname(os.path.abspath(__file__)); AT = {k: float(a) for k, a in 
 
 
 def main(d, pack, out):
-    P = json.load(open(pack))["edit"]; os.makedirs(out, exist_ok=True); v = lire(f"{d}/audio-mix.wav" if os.path.exists(f"{d}/audio-mix.wav") else f"{d}/audio.wav"); dur = json.load(open(f"{d}/meta.json"))["video"]["duration"]; pz = sorted((p["at"], p["len"]) for p in P.get("pauses", [])); L = dur + sum(l for _, l in pz)
+    P = json.load(open(pack))["edit"]; os.makedirs(out, exist_ok=True); src = f"{d}/audio-mix.wav" if os.path.exists(f"{d}/audio-mix.wav") else f"{d}/audio.wav"
+    if P.get("voice"): subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-af", "highpass=f=95,highpass=f=95,equalizer=f=2900:t=q:w=0.8:g=3", f"{out}/net.wav"], check=True); src = f"{out}/net.wav"
+    v = lire(src); dur = json.load(open(f"{d}/meta.json"))["video"]["duration"]; pz = sorted((p["at"], p["len"]) for p in P.get("pauses", [])); L = dur + sum(l for _, l in pz)
     N = int(L * SR); S = {k: np.zeros((N, 2)) for k in ("voix", "effets", "claude", "musique")}; a = shift = 0
     if P.get("voice"): t, g = zip(*P["voice"]); v = v * 10 ** (np.interp(np.arange(len(v)) / SR, t, g) / 20)[:, None]
     for at, l in pz + [(dur, 0)]:

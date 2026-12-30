@@ -1,7 +1,7 @@
 """Habiller une vidéo d'Ewan : sous-titres, Claude, scènes, sons, musique → le fichier que Rushs récupère.
 Tous les temps donnés ici sont ceux de SA vidéo (s) ; les pauses décalent la suite toutes seules (T()). Pendant une pause,
 on écrit T(at) + n secondes, ou P(at, n)."""
-import json, os, re, sys, uuid, wave
+import difflib, json, os, re, subprocess, sys, unicodedata, uuid, wave
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import musique, parle
@@ -19,6 +19,14 @@ def masque(texte):
     def m(x):
         nonlocal n; n += 1; w = x[0]; return re.sub(r"(?<=.)[aeiouy]", "*", w, count=1, flags=re.I)
     return re.sub(GROS, m, texte, flags=re.I), n
+nu_ = lambda w: re.sub(r"[^a-z0-9]", "", "".join(c for c in unicodedata.normalize("NFD", w.lower().replace("œ", "oe").replace("€", "euros")) if not unicodedata.combining(c)))
+def calme(dossier, a, b):
+    """l'instant le plus silencieux entre a et b : là où une pause ne coupe pas un mot"""
+    with wave.open(f"{dossier}/audio.wav") as w: x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+    q = np.arange(int(a * 100), int(b * 100)); return round(float(q[np.argmin([np.mean(x[max(0, i * 160 - 800):i * 160 + 800] ** 2) for i in q])]) / 100, 2)
+def filtre(f):
+    """son 16 kHz, comme src/media/voice.ts le rend"""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-af", "highpass=f=95,highpass=f=95,equalizer=f=2900:t=q:w=0.8:g=3", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], capture_output=True, check=True).stdout; return np.frombuffer(r, np.float32).copy()
 gain = lambda db: round(10 ** ((db + 1.94) / 20), 3)
 
 
@@ -27,7 +35,9 @@ class Vlog:
         self.d = dossier; self.meta = json.load(open(f"{dossier}/meta.json")); self.dur = self.meta["video"]["duration"]; self.pauses = sorted(pauses)
         with wave.open(f"{dossier}/audio.wav") as w: self.voix = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
         self.E = np.array([np.sqrt(np.mean(self.voix[i:i + 160] ** 2) + 1e-12) for i in range(0, len(self.voix), 160)])
-        self.subs, self.motion, self.sfx, self.parle, self.piste = [], [], [], [], None; self.voix_claude, self.ton, self.gros = "marmonne", 0, 0; self.brut, self.niv = [], None
+        self.subs, self.motion, self.sfx, self.parle, self.piste = [], [], [], [], None; self.voix_claude, self.ton, self.gros = "marmonne", 0, 0; self.brut, self.niv = [], None; self.vus = set(); self.nets = set()
+        self.vrais = json.load(open(f"{dossier}/mots.json")) if os.path.exists(f"{dossier}/mots.json") else []
+        if not self.vrais: print("  ! pas de mots.json : lancer entendre.py, sinon les mots tombent à côté")
         self.longueur = self.dur + sum(p[1] for p in self.pauses)
 
     # ---- le temps
@@ -35,24 +45,46 @@ class Vlog:
     def P(self, at, n): return round(at + sum(l for a, l in self.pauses if a < at - 1e-6) + n, 3)
 
     def mots(self, a, b, ws):
-        """le début de chaque mot : les mots d'une phrase étalés sur ses instants sonores, selon leur longueur"""
+        """(début de chaque mot, fin du dernier). Avec mots.json (entendre.py) : le vrai instant de chacun, a et b ne servent qu'à chercher
+        au bon endroit. Sans lui : les mots étalés sur les instants sonores de la phrase, selon leur longueur."""
+        n = len(ws); lettres = [max(1, len(nu_(w))) for w in ws]
+        if self.vrais:
+            V = [(i, w, t) for i, (w, t) in enumerate(self.vrais) if a - .9 <= t <= b + .7]; m = len(V); D = np.zeros((n + 1, m + 1)); D[:, 0] = np.arange(n + 1) * .8; D[0] = np.arange(m + 1) * .3
+            sim = lambda x, y: 1.0 if x == y else difflib.SequenceMatcher(None, x, y).ratio()
+            C = [[1.5 * (1 - sim(nu_(w), nu_(v[1]))) + .12 * abs(v[2] - (a + (b - a) * (i + .3) / n)) for v in V] for i, w in enumerate(ws)]
+            for i in range(1, n + 1):
+                for j in range(1, m + 1): D[i, j] = min(D[i - 1, j - 1] + C[i - 1][j - 1], D[i - 1, j] + .8, D[i, j - 1] + .3)
+            i, j, T = n, m, [None] * n
+            while i and j:
+                if D[i, j] == D[i - 1, j - 1] + C[i - 1][j - 1]: i, j = i - 1, j - 1; T[i] = V[j][2]; self.vus.add(V[j][0])
+                elif D[i, j] == D[i - 1, j] + .8: i -= 1
+                else: j -= 1
+            if any(t is not None for t in T):
+                ok = [k for k in range(n) if T[k] is not None]; seul = [ws[k] for k in range(n) if T[k] is None and lettres[k] > 3]
+                if seul: print(f"  ? {a:.1f}s sans instant sûr : {' '.join(seul)}")
+                for k in range(n):  # (un mot sans instant : entre ses voisins, selon les lettres)
+                    if T[k] is None:
+                        g, d = [x for x in ok if x < k], [x for x in ok if x > k]; l = lambda x, y: sum(lettres[x:y]) + (y - x)
+                        T[k] = T[g[-1]] + (T[d[0]] - T[g[-1]]) * l(g[-1], k) / l(g[-1], d[0]) if g and d else max(a, T[d[0]] - .065 * l(k, d[0])) if d else T[g[-1]] + .065 * l(g[-1], k)
+                T = [round(max(0, t - .05), 2) for t in T]; suite = [t for _, t in self.vrais if t > T[-1] + .1]; return T, round(min(suite[0] if suite else self.dur, T[-1] + .16 + .062 * lettres[-1]), 2)
         fa, fb = int(a * 100), max(int(a * 100) + 1, int(b * 100)); e = self.E[fa:fb]; v = (e > max(np.median(e) * .35, .004)).astype(float); c = np.cumsum(v); tot = c[-1] if len(c) and c[-1] > 0 else 1
-        w8 = [max(1, len(re.sub(r"[^\wÀ-ÿ']", "", w))) + 1 for w in ws]; acc = np.cumsum([0] + w8[:-1]) / sum(w8); first = int(np.argmax(v > 0)) if v.any() else 0
-        return [round(a + max(first, min(int(np.searchsorted(c, f * tot)), len(e) - 1)) / 100, 2) for f in acc]
+        w8 = [x + 1 for x in lettres]; acc = np.cumsum([0] + w8[:-1]) / sum(w8); first = int(np.argmax(v > 0)) if v.any() else 0
+        return [round(a + max(first, min(int(np.searchsorted(c, f * tot)), len(e) - 1)) / 100, 2) for f in acc], b
 
     # ---- ce que dit Ewan : "deux ou trois|bouts de *phrase*" ; *orange*, ^plus gros^, !SECOUÉ!
     #      <eau:l'eau> : le mot prend la forme de ce qu'il dit (src/render/mots.ts : eau monte descend dort casse tombe lourd
     #      marche brille froid compte tampon vite cri) ; <pin:mot> avec pins={"mot": (x, y, fin, "anglais")} : son ruban
     #      s'envole et devient une étiquette, jusqu'à `fin` (temps de la vidéo finie) ; look="pile" : une affiche
     #      Un par phrase au plus, et pas à chaque phrase : c'est la surprise qui marche.
-    def sub(self, a, b, fr, en, y=None, at=None, pins=None, look=None, bruit=True, tient=0):
+    def sub(self, a, b, fr, en, y=None, at=None, pins=None, look=None, bruit=True, tient=0, net=False):
         fr = re.sub(r"<(\w+):([^>]*)>", lambda m: f"<{m[1]}:{m[2].strip().replace(' ', chr(160))}>", fr)
-        self.brut.append((a, b)); self.parle.append((self.T(a), self.T(a) + b - a)); F, N = [parle.mots(x) for x in fr.split("|")], en.split("|"); assert len(F) == len(N), (fr, en)
+        F, N = [parle.mots(x) for x in fr.split("|")], en.split("|"); assert len(F) == len(N), (fr, en)
         def nu(w):
             m = re.match(r"^([^<]*)<(\w+):([^>]*)>(.*)$", w)
             if m: w = m[1] + m[3] + m[4]
             return re.sub(r"[*^!]", "", w) if re.search(r"[*^]|![^\s]+!", w) else w
-        ws = [w for x in F for w in x]; ts = at or self.mots(a, b, [nu(w) for w in ws]); i = 0
+        ws = [w for x in F for w in x]; ts, b = (at, b) if at else self.mots(a, b, [nu(w) for w in ws]); a = ts[0]; i = 0
+        self.brut.append((a, b)); self.parle.append((self.T(a), self.T(a) + b - a))
         for k, x in enumerate(F):
             t = ts[i:i + len(x)]; fin = ts[i + len(x)] if i + len(x) < len(ts) else b + .22; i += len(x); out = []
             for w, q in zip(x, t):
@@ -72,33 +104,49 @@ class Vlog:
             if self.subs and self.subs[-1]["end"] > s["start"]: self.subs[-1]["end"] = s["start"]
             self.subs.append(s)
         s["end"] = round(s["end"] + tient, 3)
+        if net: self.nets.add(s["id"])  # (il part avec l'image : la suivante montre autre chose, ou son visage)
         for s in self.subs[-len(F):]:
             for w in s["words"]:
                 if "fx" in w and s["end"] - w["t"] < .95: print(f"  ! {w['s']!r} n'a que {s['end'] - w['t']:.2f} s pour jouer : fondre deux sous-titres, ou tient=")
 
     # ---- sa voix à lui (temps de SA vidéo) : chaque phrase ramenée au même volume, le vent ou un moteur baissé
-    def egalise(self, cible=-18.0, calme=(), haut=9, bas=-5):
-        """après tous les sub(). cible : dB RMS des moments où il parle ; calme : [(début, fin, dB)] pour un bruit de fond trop fort"""
-        f = f"{self.d}/audio-mix.wav" if os.path.exists(f"{self.d}/audio-mix.wav") else f"{self.d}/audio.wav"
-        with wave.open(f) as w: x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
-        L = []
-        for a, b in sorted(self.brut):
-            e = np.array([np.sqrt(np.mean(x[i:i + 320] ** 2) + 1e-12) for i in range(int(a * 16000), int(b * 16000) - 320, 320)]); e = e[e > e.max() * .16]; L.append([a, b, float(np.clip(cible - 20 * np.log10(np.sqrt((e ** 2).mean())), bas, haut))])
-        print("voix :", " ".join(f"{a:.0f}s{g:+.0f}" for a, b, g in L)); n = int(self.dur * 50) + 2; c = np.zeros(n); q = np.full(n, np.nan)
-        for a, b, g in L: q[max(0, int((a - .12) * 50)):int((b + .15) * 50)] = g
-        for a, b, g in calme: q[int(a * 50):int(b * 50)] = g
-        i = 0  # (entre deux phrases proches, on glisse de l'une à l'autre ; dans un vrai silence, son volume d'origine)
+    def egalise(self, cible=-17.0, calme=(), haut=22, bas=-9, force=.92):
+        """après tous les sub(). Chaque morceau de phrase au même volume (0,4 s à la fois, sur la voix SEULE : le bruit autour ne compte pas),
+        les graves du vent et des moteurs coupés, comme Rushs le fera (src/media/voice.ts). calme : [(début, fin, dB)] quand il se tait dans
+        le bruit ; un 4e élément (True) : même s'il commence déjà à parler. Jour 4 : la voix était baissée dans le van à cause du moteur, et des phrases restaient 8 dB trop bas."""
+        x = filtre(self.d + "/audio.wav"); f = self.d + "/audio-mix.wav"; r = filtre(f) - x if os.path.exists(f) else np.zeros_like(x); n = int(self.dur * 50) + 2
+        e, b2 = [np.array([np.mean(y[i * 320:i * 320 + 320] ** 2) if i * 320 < len(y) else 0 for i in range(n)]) for y in (x, r)]; m = np.zeros(n)
+        S = [(t - .06, min(t + .16 + .062 * len(nu_(w)), self.vrais[i + 1][1] if i + 1 < len(self.vrais) else self.dur)) for i, (w, t) in enumerate(self.vrais)] or self.brut
+        for a, b in S: m[max(0, int(a * 50)):int(b * 50) + 1] = 1
+        # (dans un mot, les creux entre deux syllabes ne comptent pas)
+        haute = np.array([e[max(0, i - 15):i + 16].max() for i in range(n)]); m *= (e > haute * .03) & (e > 1e-7); k = np.exp(-.5 * (np.arange(-40, 41) / 10) ** 2); num, den = np.convolve(e * m, k, "same"), np.convolve(m, k, "same")
+        q = np.full(n, np.nan); on = den > .35; q[on] = np.clip(force * (cible - 10 * np.log10(num[on] / den[on] + 1e-12)), bas, haut); parole = np.zeros(n, bool)
+        for a, b in S: parole[max(0, int((a - .1) * 50)):int((b + .12) * 50) + 1] = True
+        q[~parole] = np.nan
+        for a, b, g, *tout in calme: i, j = int(a * 50), int(b * 50); q[i:j] = g if tout else np.where(parole[i:j], q[i:j], g)
+        c = np.zeros(n); i = 0  # (entre deux phrases proches, on glisse de l'une à l'autre ; dans un vrai silence, son volume d'origine)
         while i < n:
             if not np.isnan(q[i]): c[i] = q[i]; i += 1; continue
             j = i
             while j < n and np.isnan(q[j]): j += 1
-            c[i:j] = np.linspace(c[i - 1] if i else 0, q[j] if j < n else 0, j - i) if (j - i) / 50 < 1.2 else 0; i = j
-        k = np.hanning(9); c = np.convolve(np.pad(c, 4, mode="edge"), k / k.sum(), "valid"); out = [[0.0, round(float(c[0]), 1)]]
+            g0, g1 = c[i - 1] if i else (q[j] if j < n else 0), q[j] if j < n else 0
+            if (j - i) / 50 < 1.2: c[i:j] = np.linspace(g0, g1, j - i)
+            else: d = np.arange(j - i) / 50; c[i:j] = np.where(d < .3, g0 * (1 - d / .3), np.where(d[::-1] < .2, g1 * (1 - d[::-1] / .2), 0))
+            i = j
+        pic = np.array([np.abs((x + r)[max(0, i * 320 - 960):i * 320 + 1280]).max() if i * 320 < len(x) else 0 for i in range(n)]); trop = c + 20 * np.log10(pic + 1e-6)
+        if trop.max() > 4: j = int(trop.argmax()); print(f"  (un choc à {j / 50:.1f} s aurait dépassé de {trop.max():.0f} dB : retenu)")
+        c = np.minimum(c, 1 - 20 * np.log10(pic + 1e-6))  # (un choc, un rire : jamais poussé au-delà du plein)
+        k = np.hanning(11); c = np.convolve(np.pad(c, 5, mode="edge"), k / k.sum(), "valid"); out = [[0.0, round(float(c[0]), 1)]]
         for i in range(1, n):
-            if abs(c[i] - out[-1][1]) >= .6 or i == n - 1:
+            if abs(c[i] - out[-1][1]) >= .5 or i == n - 1:
                 if i / 50 - out[-1][0] > .05: out.append([round((i - 1) / 50, 2), out[-1][1]])
                 out.append([round(i / 50, 2), round(float(c[i]), 1)])
-        self.niv = out
+        self.niv = out; assert len(out) < 2000; db = lambda z: 10 * np.log10(z + 1e-9); fin = db(e) + c
+        for a, b in sorted(self.brut):  # ce qui reste faible ou couvert, phrase par phrase
+            i, j = int(a * 50), int(b * 50); w = m[i:j] > 0
+            if not w.any(): continue
+            v, z = db(np.mean(10 ** (fin[i:j][w] / 10))), db(np.mean(b2[i:j] * 10 ** (c[i:j] / 10)))
+            if v < cible - 2.5 or v - z < 12: print(f"  ! voix {a:.1f}-{b:.1f} s : {v:.0f} dB, le bruit {v - z:.0f} dB dessous")
 
     # ---- les sons
     def son(self, kind, t, db=-14.0, rate=None):
@@ -123,6 +171,25 @@ class Vlog:
             for i in range(3): self.son("click-tap-soft", a + .2 + i * .24, -27)   # (ses petits pas, à peine)
         elif enter == "fall": self.son("whoosh-fast-soft", a + .3, -22); self.son("impact-medium-soft", a + .46, -16)
         else: self.son("swish-soft", a + .08, -25)
+
+    def presente(self, a, b, fr, en, x=.21, y=.72, size=1.25, **o):
+        """sa première apparition, dans chaque vidéo : l'image s'arrête (une pause), il tombe du haut, son nom en gros, une ligne qui dit qui il
+        est (Ewan, 30 déc. : « il faut que le Claude s'introduise sinon c'est bizarre »). « Son IA de poche. Il … , je … »"""
+        self.claude(a, b, x=x, y=y, size=size, enter="fall", leave="left", acts=[(0, "idle"), (a + .5, "wave"), (a + 1.5, "sly")], say=[(a + .5, b - .15, fr, en, {"name": True, "w": 660, **o})]); self.son("boom-hit-medium", a + .56, -15)
+
+    def fin(self, a, fr, en, texte="LIEN EN BIO|LINK IN BIO", say=1.0, **o):
+        """la carte de fin, la même à chaque vidéo : l'écran passe à l'orange à `a`, LIEN EN BIO, et l'au revoir de Claude"""
+        b = self.longueur - .02; self.motion.append({"id": f"m{len(self.motion)}", "kind": "outro", "start": a, "end": b, "x": .5, "y": .335, "size": 1, "text": texte})
+        self.son("whoosh-fast-medium", a + .1, -16); self.son("boom-hit-medium", a + .56, -13); self.son("impact-medium-soft", a + .4, -17)
+        self.claude(a + .45, b, x=.27, y=.775, size=1.25, enter="left", leave="pop", acts=[(0, "idle"), (a + say, "bow"), (a + say + 1.5, "sly")], say=[(a + say, b - .02, fr, en, {"w": 560, **o})])
+
+    def ticket(self, a, b, titre, lignes, total, tampon=None, x=.27, y=.5, size=1.0):
+        """un ticket de caisse qui s'imprime depuis le haut de l'écran ; lignes : ["FRANÇAIS|ENGLISH"], ce qu'on voit ou ce qu'il dit"""
+        n = len(lignes); q = [.25 + i * .24 for i in range(n)]; t = q[-1] + .4; self.motion.append({"id": f"m{len(self.motion)}", "kind": "ticket", "start": a, "end": b, "x": x, "y": y, "size": size, "text": titre, "items": lignes, "to": total, **({"sub": tampon} if tampon else {}), "marks": [round(z, 2) for z in q + [t, t + 1.0]]})
+        self.son("mechanical-ratchet-light", a + .06, -21)
+        for z in q: self.son("mechanical-ratchet-light", a + z, -22)
+        self.son("data-countup-short", a + t, -21); self.son("data-number-land", a + t + .5, -17)
+        if tampon: self.son("impact-medium-soft", a + t + 1.1, -13)
 
     def scene(self, kind, a, b, **kw):
         self.motion.append({"id": f"m{len(self.motion)}", "kind": kind, "start": a, "end": b, "x": .5, "y": .5, "size": 1, **kw})
@@ -161,13 +228,13 @@ class Vlog:
         """une explication à l'écran sans sa voix : la musique reste derrière (Claude qui parle est compté tout seul)"""
         self.explications = getattr(self, "explications", []) + [(a, b)]
 
-    def musique(self, plan, dossier, volume=None, creux=-12.0, devant=4.0):
-        """17 dB sous la voix quand il parle ou qu'on explique, 5 dB dessous dans un silence, presque aussi forte que la voix (1 dB
+    def musique(self, plan, dossier, volume=None, creux=-13.0, devant=4.0):
+        """18 dB sous la voix quand il parle ou qu'on explique, 5 dB dessous dans un silence, presque aussi forte que la voix (1 dB
         dessous) quand il montre sans parler : 2,5 s et plus, ou v.montre(a, b) (Ewan, 28 et 30 déc.)"""
         if volume is None:
             f = f"{self.d}/audio.wav"
             if self.niv:
-                t, g = zip(*self.niv); y = self.voix * 10 ** (np.interp(np.arange(len(self.voix)) / 16000, t, g) / 20); f = f"{self.d}/voix-egale.wav"
+                t, g = zip(*self.niv); y = filtre(f); y = y * 10 ** (np.interp(np.arange(len(y)) / 16000, t, g) / 20); f = f"{self.d}/voix-egale.wav"
                 with wave.open(f, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes((np.clip(y, -1, 1) * 32767).astype(np.int16).tobytes())
             volume = round(musique.lufs(f) + 3 - 5, 1); print("musique à", volume, "LUFS")
         self.piste = (plan, dossier, volume, creux, devant)
@@ -186,6 +253,16 @@ class Vlog:
         self.post = {"title": titre, "text": texte, "tags": list(tags)}
 
     def ecrire(self, sortie, nom, note="", titre=None):
+        stops = sorted([self.P(x, 0) for x, _ in self.pauses] + [m["start"] for m in self.motion if m["kind"] == "outro"] + [self.longueur])
+        for i, q in enumerate(self.subs):
+            if q["id"] in self.nets: continue
+            # (le temps de finir de lire, jusqu'au suivant ou jusqu'à la pause)
+            lim = min([self.subs[i + 1]["start"] - .02] if i + 1 < len(self.subs) else [self.longueur]); q["end"] = min(q["end"], lim); q["end"] = round(max(q["end"], min([lim, q["end"] + .45] + [z for z in stops if z > q["start"] + .1])), 3)
+        oubli = [f"{w}@{t:.1f}" for i, (w, t) in enumerate(self.vrais) if i not in self.vus and not any(a - .1 <= t <= b for a, b in self.brut)]
+        if oubli: print("  ? entendu mais pas écrit :", " ".join(oubli))
+        ap = [m for m in self.motion if m["kind"] == "bot" and m.get("lines")]
+        if ap and not any(l.get("name") for l in min(ap, key=lambda m: m["start"])["lines"]): print("  ! Claude parle sans s'être présenté : v.presente(...)")
+        if ap and not any(m["kind"] == "outro" for m in self.motion): print("  ! pas de carte de fin : v.fin(...)")
         self.sfx.sort(key=lambda c: c["t"]); e = {"pauses": [{"at": a, "len": l} for a, l in self.pauses], "subs": self.subs, "motion": self.motion, "sfx": self.sfx}
         if self.niv: e["voice"] = self.niv
         if getattr(self, "detourages", None): e["mattes"] = self.detourages

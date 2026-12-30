@@ -4,7 +4,7 @@
 // Every pose is a function of time alone, so a frame can be drawn on its own (preview, scrub and export are the same).
 // Drawn in units: (0, 0) is his middle, the boots stand at y = FLOOR, the head is about 220 wide.
 
-import { setFace as face } from "./faces";
+import { archivo, setFace as face } from "./faces";
 import { drawFigurine } from "./figurine";
 
 type Ctx = CanvasRenderingContext2D;
@@ -262,7 +262,7 @@ function prop(c: Ctx, p: Pose, t: number, text = "") {
     case "spoon": c.rotate(a); ink(c, [[0, 6], [0.5, -30]], 6, { taper: 2 }); thing(c, ell(0, -40, 9, 12), "#F0C35A", 5); break;
     case "mic": c.rotate(a); box(-5, -11, 10, 28, "#5A6480", 5); thing(c, ell(0, -20, 12, 12), "#DDE4F0", 5); break;
     case "flag": { c.rotate(a * 0.3); ink(c, [[0, 18], [0, -70]], 6.5, { taper: 2 }); const top: Pts = [...Array(9)].map((_, i) => [2 + i * 6.4, -70 + 4 * Math.sin(i * 0.8 - t * 6)]), low: Pts = [...Array(9)].map((_, i) => [2 + (8 - i) * 6.4, -40 + 4 * Math.sin((8 - i) * 0.8 - t * 6)]); thing(c, [...top, ...low, top[0]], ORANGE); break; }
-    case "sign": { c.rotate(a * 0.4 + 0.02 * Math.sin(t * 2.4)); ink(c, [[0, 22], [0, -46]], 8, { taper: 2 }); const [f, e] = text.split("|"); face(c, `700 42px "Caveat", cursive`); const w = Math.max(90, c.measureText(f ?? "").width + 30); c.translate(w * 0.18, 0); box(-w / 2, -112, w, 70, PAPER, 6.5); face(c, `700 42px "Caveat", cursive`); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = INK; c.fillText(f ?? "", 0, e ? -87 : -77); if (e) { face(c, `700 24px "Caveat", cursive`); c.fillStyle = "#C2480A"; c.fillText(e, 0, -58); } break; }
+    case "sign": { c.rotate(a * 0.4 + 0.02 * Math.sin(t * 2.4)); ink(c, [[0, 22], [0, -46]], 8, { taper: 2 }); const [f, e] = text.split("|"); face(c, `900 32px ${archivo(100)}`); const w = Math.max(90, c.measureText(f ?? "").width + 30); c.translate(w * 0.18, 0); box(-w / 2, -112, w, 70, PAPER, 6.5); face(c, `900 32px ${archivo(100)}`); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = INK; c.fillText(f ?? "", 0, e ? -87 : -77); if (e) { face(c, `800 18px ${archivo(100)}`); c.fillStyle = "#C2480A"; c.fillText(e, 0, -58); } break; }
     default: break;
   }
   c.restore();

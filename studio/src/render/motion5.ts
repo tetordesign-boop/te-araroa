@@ -1,0 +1,72 @@
+// Two more scenes in the same look (Archivo, heavy and wide, orange, thick letters):
+//  - ticket: a till receipt that prints itself from the top of the frame, its total counting up, then a stamp
+//  - outro: the end card of every video: the frame turns orange, LIEN EN BIO lands, Claude says goodbye on it
+
+import type { MotionLayer } from "../types";
+import { C, clamp, lerp, easeOut, easeOutExpo, easeInOut, spring, ring, exitOf, mark, parts, font, shadow, flat, cascade, block, units, spaced } from "./motion3";
+
+type Ctx = CanvasRenderingContext2D;
+const VW = 1080;
+
+export const KINDS5 = ["ticket", "outro"] as const;
+/** these cover the picture entirely once open */
+export const covers5 = (m: MotionLayer) => m.kind === "outro";
+
+// ------------------------------------------------------------------ ticket
+function ticket(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
+  const S = m.size, W = 440 * S, items = m.items ?? [], n = items.length, row = 76 * S, y0 = 185 * S, head = 118 * S, foot = (m.sub ? 292 : 178) * S, H = y0 + head + n * row + foot;
+  const ti = (i: number) => mark(m, i, 0.22 + i * 0.3), total = mark(m, n, ti(n - 1) + 0.45), out = exitOf(t, len, 0.3);
+  // the printer: the paper comes down a line at a time
+  let fed = 0.36 * easeOut(t / 0.22); for (let i = 0; i < n; i++) fed += (0.4 / Math.max(1, n)) * easeOut((t - ti(i)) / 0.13); fed += 0.24 * easeOut((t - total + 0.12) / 0.16);
+  const x = m.x * VW, sway = 0.012 * Math.sin(t * 2.1) + 0.02 * ring(t - total, 16, 3.4);
+  c.save(); c.translate(x, -30 * S - H * (1 - fed) - (H + 60) * easeInOut(out)); c.rotate(-0.028 + sway);
+  const paper = new Path2D(), z = 17 * S, k = Math.round(W / (2 * z)), q = W / (2 * k); paper.moveTo(-W / 2, -200); paper.lineTo(W / 2, -200); paper.lineTo(W / 2, H); for (let i = 0; i < 2 * k; i++) paper.lineTo(W / 2 - (i + 1) * q, H + (i % 2 ? 0 : q)); paper.closePath();
+  shadow(c, "rgba(5,10,22,0.55)", 46, 20); const g = c.createLinearGradient(-W / 2, 0, W / 2, 0); g.addColorStop(0, "#E6E1D3"); g.addColorStop(0.1, "#FBF8EF"); g.addColorStop(0.86, "#F7F3E8"); g.addColorStop(1, "#DDD7C6"); c.fillStyle = g; c.fill(paper); flat(c);
+  c.textBaseline = "alphabetic"; const L = -W / 2 + 30 * S, R = W / 2 - 30 * S, [a, b] = parts(m.text), dash = (y: number) => { c.save(); c.strokeStyle = "rgba(20,28,48,0.5)"; c.lineWidth = 3 * S; c.setLineDash([9 * S, 8 * S]); c.beginPath(); c.moveTo(L, y); c.lineTo(R, y); c.stroke(); c.restore(); };
+  let y = y0 + 34 * S; c.textAlign = "center"; c.fillStyle = C.ink; font(c, 46 * S, 900, 118, true); let w = c.measureText(a).width; if (w > W - 50 * S) font(c, (46 * S * (W - 50 * S)) / w, 900, 118, true); c.fillText(a, 0, y); font(c, 23 * S, 700, 106); c.fillStyle = "#5B647A"; c.fillText(b, 0, y + 34 * S); dash(y + 58 * S);
+  y = y0 + head; c.textAlign = "left";
+  items.forEach((s, i) => {
+    const p = clamp((t - ti(i)) / 0.08), [fr, en] = parts(s); y += row; if (p <= 0) return;
+    c.save(); c.globalAlpha *= p; c.fillStyle = C.ink; let px = 30 * S; font(c, px, 850, 98); w = c.measureText(fr).width; if (w > R - L) { px *= (R - L) / w; font(c, px, 850, 98); } c.fillText(fr, L, y - 36 * S); font(c, 21 * S, 650, 100); c.fillStyle = "#5B647A"; c.fillText(en, L, y - 10 * S); c.restore();
+  });
+  dash(y + 20 * S); y += 126 * S;
+  const p = t - total; if (p > 0) {
+    c.save(); c.globalAlpha *= clamp(p / 0.06); c.fillStyle = C.ink; font(c, 27 * S, 900, 112); c.fillText("TOTAL", L, y - 16 * S);
+    const v = `${spaced((m.to ?? 0) * easeOutExpo(p / 0.75))} €`, full = `${spaced(m.to ?? 0)} €`; font(c, 76 * S, 900, 118, true); w = c.measureText(full).width; const h = 92 * S, sx = R - w / 2 - 6 * S, big = spring(p, 17, 0.45);
+    c.translate(sx, y - 28 * S); c.scale(lerp(0.7, 1, big), lerp(0.7, 1, big)); c.save(); c.transform(1, 0, -0.09, 1, 0, 0); c.fillStyle = C.orange; c.beginPath(); c.roundRect(-w / 2 - 18 * S, -h / 2, w + 36 * S, h, 12 * S); c.fill(); c.restore();
+    font(c, 76 * S, 900, 118, true); c.textAlign = "center"; c.fillStyle = C.white; c.fillText(v, 0, 27 * S); c.restore();
+  }
+  // the stamp
+  const [sf, se] = parts(m.sub), st = t - mark(m, n + 1, total + 1); if (sf && st > 0) {
+    const e = easeOut(st / 0.13), sc = lerp(2.3, 1, e); c.save(); c.translate(W * 0.17, H - 74 * S); c.rotate(-0.13); c.scale(sc, sc); c.globalAlpha *= 0.92 * e; font(c, 74 * S, 900, 118, true); c.textAlign = "center"; w = Math.max(c.measureText(sf).width, 150 * S); c.strokeStyle = c.fillStyle = "#D93A12"; c.lineWidth = 8 * S; c.beginPath(); c.roundRect(-w / 2 - 26 * S, -62 * S, w + 52 * S, (se ? 122 : 88) * S, 14 * S); c.stroke(); c.fillText(sf, 0, 8 * S); if (se) { font(c, 27 * S, 850, 118); c.fillText(se, 0, 43 * S); } c.restore();
+  }
+  c.restore(); void VH;
+}
+
+// ------------------------------------------------------------------ outro
+function outro(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
+  // a wall of the trail's orange crosses the frame, a white edge first
+  const slant = 420, go = (d: number) => lerp(-slant - 60, VW + slant + 60, easeInOut((t - d) / 0.5));
+  const wall = (x: number) => { c.beginPath(); c.moveTo(-10, -10); c.lineTo(x + slant / 2, -10); c.lineTo(x - slant / 2, VH + 10); c.lineTo(-10, VH + 10); c.closePath(); };
+  c.save(); wall(go(0)); c.fillStyle = C.white; c.fill(); wall(go(0.07)); c.clip();
+  const g = c.createLinearGradient(0, 0, VW * 0.5, VH); g.addColorStop(0, "#FF7A22"); g.addColorStop(0.55, "#F9610A"); g.addColorStop(1, "#DE4C02"); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
+  // the map's contour lines, turning slowly
+  c.lineWidth = 2.5; c.strokeStyle = "rgba(122,42,5,0.3)";
+  for (const [cx, cy, k, sd] of [[930, VH * 0.14, 1.1, 1], [90, VH * 0.86, 1.35, 2]]) for (let i = 1; i < 12; i++) { c.beginPath(); for (let a = 0; a <= 60; a++) { const q = (a / 60) * Math.PI * 2, r = i * 50 * k * (1 + 0.15 * Math.sin(q * 3 + sd + t * 0.25 + i * 0.2) + 0.08 * Math.sin(q * 5 - t * 0.18 + i)); c.lineTo(cx + Math.cos(q) * r, cy + Math.sin(q) * r); } c.closePath(); c.stroke(); }
+  // the words: the last one is the biggest
+  const [a, b] = parts(m.text || "LIEN EN BIO|LINK IN BIO"), ws = a.split(" "), last = ws.pop() ?? "", first = ws.join(" "), cy = m.y * VH, S = m.size;
+  const slam = (s: string, y: number, px: number, max: number, t0: number, d: number) => {
+    const p = t - t0; if (!s || p <= 0) return 0; font(c, px, 900, 122, true); const w = c.measureText(s).width; if (w > max) px *= max / w;
+    const k = spring(p, 17, 0.5); c.save(); c.globalAlpha *= clamp(p / 0.06); c.translate(540, y); c.scale(lerp(1.7, 1, k), lerp(1.7, 1, k)); c.rotate(-0.035); font(c, px, 900, 122, true); c.textAlign = "center"; c.textBaseline = "alphabetic"; block(c, s, 0, px * 0.36, px, d, C.white, "#FFE9DA", "#8A2E00", "#3B1200"); c.restore(); return px;
+  };
+  slam(first, cy - 178 * S, 150 * S, 860, 0.34, 17 * S); slam(last, cy + 28 * S, 330 * S, 900, 0.5, 34 * S);
+  if (b) cascade(c, b.toUpperCase(), 540, cy + 246 * S, 44 * S, 9, C.white, t, 0.78);
+  c.restore(); void len;
+}
+
+export function drawMotion5(c: Ctx, H: number, u: number, m: MotionLayer, t: number, len: number): boolean {
+  const f = m.kind === "ticket" ? ticket : m.kind === "outro" ? outro : null;
+  if (!f) return false;
+  units(u, H / u); c.save(); c.scale(u, u); f(c, H / u, m, t, len); c.restore();
+  return true;
+}

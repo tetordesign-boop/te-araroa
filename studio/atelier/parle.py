@@ -11,7 +11,7 @@ _dit = []
 
 def mots(texte):
     """les mots d'une réplique ; un « ? » ou un « ! » reste avec le sien (comme wordsIn, src/render/claude.ts)"""
-    return [w for w in re.sub("« ", "«\u00a0", re.sub(r" ([?!:;»])", "\u00a0\\1", texte.strip())).split(" ") if w]
+    return [w for w in re.sub("« ", "«\u00a0", re.sub(r" ([?!:;»])", "\u00a0\\1", texte.replace("\n", " ").strip())).split(" ") if w]
 
 
 def syllabes(texte, vitesse=1.0):
