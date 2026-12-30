@@ -258,6 +258,8 @@ export interface Edit {
   motion?: MotionLayer[];
   sfx?: SfxCue[];
   music?: Track;
+  /** how loud the video's own sound is, along it: [its own time, dB]. Quiet sentences come up, an engine goes down. */
+  voice?: [number, number][];
   mattes?: Matte[];
   show?: Show;
   /** the volumes of the sound effects, of Claude's voice and of the music, 1 = as Claude mixed them (0..1.5) */

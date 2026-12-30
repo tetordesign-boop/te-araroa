@@ -156,6 +156,8 @@ function trackOf(v: unknown, length: number): Track | undefined {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, song = songOf(o.song, length);
   return typeof o.file === "string" && /^[\w-]+\.(m4a|mp3)$/.test(o.file) ? { file: o.file, title: str(o.title, 120) ?? "Musique", ...(song ? { song } : {}) } : undefined;
 }
+/** a loudness line: [time, dB], in order */
+const levelsOf = (v: unknown): [number, number][] => (Array.isArray(v) ? v : []).slice(0, 2000).filter((l): l is [number, number] => Array.isArray(l) && l.length === 2 && l.every((x) => typeof x === "number" && Number.isFinite(x))).map(([t, db]): [number, number] => [t, Math.min(12, Math.max(-80, db))]).sort((a, b) => a[0] - b[0]);
 /** his own song's parts, a minute at most in all: what TikTok allows */
 function songOf(v: unknown, length: number): Song | undefined {
   if (!v || typeof v !== "object") return undefined;
@@ -163,7 +165,7 @@ function songOf(v: unknown, length: number): Song | undefined {
   let left = 60;
   const parts = list(o.parts, 12).map((p) => { const at = num(p.at, 0, length, 0); return { from: num(p.from, 0, 3600, 0), at, end: num(p.end, at, length, at), in: fin(p.in, 0, 5), out: fin(p.out, 0, 5) }; })
     .filter((p) => { const d = p.end - p.at; if (d < 0.2 || d > left) return false; left -= d; return true; });
-  const levels = (Array.isArray(o.levels) ? o.levels : []).slice(0, 2000).filter((l): l is [number, number] => Array.isArray(l) && l.length === 2 && l.every((x) => typeof x === "number" && Number.isFinite(x))).map(([t, db]): [number, number] => [t, Math.min(12, Math.max(-80, db))]).sort((a, b) => a[0] - b[0]);
+  const levels = levelsOf(o.levels);
   return parts.length ? { title: str(o.title, 80) ?? "Ton morceau", parts, levels, duration: fin(o.duration, 1, 3600) } : undefined;
 }
 
@@ -270,7 +272,7 @@ export function sanitizeFinish(raw: unknown, project: Project): Edit {
     sfx.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), kind, t: num(o.t, 0, length, 0), gain: num(o.gain, 0, 1, 0.5), rate: fin(o.rate, 0.4, 2.5) });
   }
   if (!texts.length && !subs.length && !motion.length && !sfx.length && !music) throw new Error("Ce fichier n'a rien pour cette vidéo");
-  return { segments, texts, subs, motion, sfx, music, mattes: mattesOf(r.mattes, rush.duration), post: wordsOf(r.post), show: { ...SHOW, ...project.edit.show } };
+  return { segments, texts, subs, motion, sfx, music, voice: ((l) => (l.length ? l : undefined))(levelsOf(r.voice)), mattes: mattesOf(r.mattes, rush.duration), post: wordsOf(r.post), show: { ...SHOW, ...project.edit.show } };
 }
 
 /** The music's file (or a matte's), downloaded from next to the pack. */

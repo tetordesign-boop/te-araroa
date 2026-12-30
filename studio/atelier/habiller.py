@@ -27,7 +27,7 @@ class Vlog:
         self.d = dossier; self.meta = json.load(open(f"{dossier}/meta.json")); self.dur = self.meta["video"]["duration"]; self.pauses = sorted(pauses)
         with wave.open(f"{dossier}/audio.wav") as w: self.voix = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
         self.E = np.array([np.sqrt(np.mean(self.voix[i:i + 160] ** 2) + 1e-12) for i in range(0, len(self.voix), 160)])
-        self.subs, self.motion, self.sfx, self.parle, self.piste = [], [], [], [], None; self.voix_claude, self.ton, self.gros = "marmonne", 0, 0
+        self.subs, self.motion, self.sfx, self.parle, self.piste = [], [], [], [], None; self.voix_claude, self.ton, self.gros = "marmonne", 0, 0; self.brut, self.niv = [], None
         self.longueur = self.dur + sum(p[1] for p in self.pauses)
 
     # ---- le temps
@@ -47,7 +47,7 @@ class Vlog:
     #      Un par phrase au plus, et pas à chaque phrase : c'est la surprise qui marche.
     def sub(self, a, b, fr, en, y=None, at=None, pins=None, look=None, bruit=True, tient=0):
         fr = re.sub(r"<(\w+):([^>]*)>", lambda m: f"<{m[1]}:{m[2].strip().replace(' ', chr(160))}>", fr)
-        self.parle.append((self.T(a), self.T(a) + b - a)); F, N = [parle.mots(x) for x in fr.split("|")], en.split("|"); assert len(F) == len(N), (fr, en)
+        self.brut.append((a, b)); self.parle.append((self.T(a), self.T(a) + b - a)); F, N = [parle.mots(x) for x in fr.split("|")], en.split("|"); assert len(F) == len(N), (fr, en)
         def nu(w):
             m = re.match(r"^([^<]*)<(\w+):([^>]*)>(.*)$", w)
             if m: w = m[1] + m[3] + m[4]
@@ -75,6 +75,30 @@ class Vlog:
         for s in self.subs[-len(F):]:
             for w in s["words"]:
                 if "fx" in w and s["end"] - w["t"] < .95: print(f"  ! {w['s']!r} n'a que {s['end'] - w['t']:.2f} s pour jouer : fondre deux sous-titres, ou tient=")
+
+    # ---- sa voix à lui (temps de SA vidéo) : chaque phrase ramenée au même volume, le vent ou un moteur baissé
+    def egalise(self, cible=-18.0, calme=(), haut=9, bas=-5):
+        """après tous les sub(). cible : dB RMS des moments où il parle ; calme : [(début, fin, dB)] pour un bruit de fond trop fort"""
+        f = f"{self.d}/audio-mix.wav" if os.path.exists(f"{self.d}/audio-mix.wav") else f"{self.d}/audio.wav"
+        with wave.open(f) as w: x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+        L = []
+        for a, b in sorted(self.brut):
+            e = np.array([np.sqrt(np.mean(x[i:i + 320] ** 2) + 1e-12) for i in range(int(a * 16000), int(b * 16000) - 320, 320)]); e = e[e > e.max() * .16]; L.append([a, b, float(np.clip(cible - 20 * np.log10(np.sqrt((e ** 2).mean())), bas, haut))])
+        print("voix :", " ".join(f"{a:.0f}s{g:+.0f}" for a, b, g in L)); n = int(self.dur * 50) + 2; c = np.zeros(n); q = np.full(n, np.nan)
+        for a, b, g in L: q[max(0, int((a - .12) * 50)):int((b + .15) * 50)] = g
+        for a, b, g in calme: q[int(a * 50):int(b * 50)] = g
+        i = 0  # (entre deux phrases proches, on glisse de l'une à l'autre ; dans un vrai silence, son volume d'origine)
+        while i < n:
+            if not np.isnan(q[i]): c[i] = q[i]; i += 1; continue
+            j = i
+            while j < n and np.isnan(q[j]): j += 1
+            c[i:j] = np.linspace(c[i - 1] if i else 0, q[j] if j < n else 0, j - i) if (j - i) / 50 < 1.2 else 0; i = j
+        k = np.hanning(9); c = np.convolve(np.pad(c, 4, mode="edge"), k / k.sum(), "valid"); out = [[0.0, round(float(c[0]), 1)]]
+        for i in range(1, n):
+            if abs(c[i] - out[-1][1]) >= .6 or i == n - 1:
+                if i / 50 - out[-1][0] > .05: out.append([round((i - 1) / 50, 2), out[-1][1]])
+                out.append([round(i / 50, 2), round(float(c[i]), 1)])
+        self.niv = out
 
     # ---- les sons
     def son(self, kind, t, db=-14.0, rate=None):
@@ -140,7 +164,12 @@ class Vlog:
     def musique(self, plan, dossier, volume=None, creux=-12.0, devant=4.0):
         """17 dB sous la voix quand il parle ou qu'on explique, 5 dB dessous dans un silence, presque aussi forte que la voix (1 dB
         dessous) quand il montre sans parler : 2,5 s et plus, ou v.montre(a, b) (Ewan, 28 et 30 déc.)"""
-        if volume is None: volume = round(musique.lufs(f"{self.d}/audio.wav") + 3 - 5, 1); print("musique à", volume, "LUFS")
+        if volume is None:
+            f = f"{self.d}/audio.wav"
+            if self.niv:
+                t, g = zip(*self.niv); y = self.voix * 10 ** (np.interp(np.arange(len(self.voix)) / 16000, t, g) / 20); f = f"{self.d}/voix-egale.wav"
+                with wave.open(f, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes((np.clip(y, -1, 1) * 32767).astype(np.int16).tobytes())
+            volume = round(musique.lufs(f) + 3 - 5, 1); print("musique à", volume, "LUFS")
         self.piste = (plan, dossier, volume, creux, devant)
 
     def chanson(self, fichier, titre, parties):
@@ -158,6 +187,7 @@ class Vlog:
 
     def ecrire(self, sortie, nom, note="", titre=None):
         self.sfx.sort(key=lambda c: c["t"]); e = {"pauses": [{"at": a, "len": l} for a, l in self.pauses], "subs": self.subs, "motion": self.motion, "sfx": self.sfx}
+        if self.niv: e["voice"] = self.niv
         if getattr(self, "detourages", None): e["mattes"] = self.detourages
         if getattr(self, "post", None): e["post"] = self.post
         else: print("  ! pas de légende pour la poster : v.legende(titre, texte, *tags)")

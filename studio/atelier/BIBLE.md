@@ -90,6 +90,9 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
 - **La musique** : moderne (lo-fi, hip-hop, électro, funk, synthé), jamais les morceaux « vidéo d'entreprise » ou de dessin animé.
   17 dB sous sa voix quand il parle, 5 dB dessous dans un court silence, 1 dB dessous quand il montre.
 - **Les effets** : peu, et bas.
+- **Sa voix d'un plan à l'autre** : le vent, la distance et le moteur la font varier de 15 dB. `v.egalise()` la remet d'aplomb ;
+  `calme=[(a,b,dB)]` baisse un passage bruyant où il ne parle pas (le van du jour 4).
+- **La fin** : jamais coupée au dernier mot. 1,5 s de plus, la musique qui s'éteint, « lien en bio » lisible.
 
 ## Le montage « documentaire » (Ewan, 30 déc. : « apprends à faire ça »)
 
@@ -126,3 +129,5 @@ noir. Il est détouré de sa propre image, un mot énorme passe derrière sa tê
 ## Les épisodes
 
 - *Démo (28 déc.)*, extrait du vlog 3 : la cafetière, les genoux, « lave-toi, merde ».
+- *Jour 4 (30 déc.)*, Anakiwa → Havelock : « EASY ! » → arrêt, la carte et les stats du jour (sa demande), « presque plat » ;
+  Claude fait du stop, pancarte NELSON, sans un mot ; « À Nelson, il y a des douches. » Fil à reprendre au jour de repos : la douche.
