@@ -473,7 +473,7 @@ const studioSong = (id) => async (p) => {
   }, [readFileSync(fx("song.json"), "utf8"), readFileSync(fx("song-bed.m4a")).toString("base64")]);
   await p.locator(".cta input[type=file]").setInputFiles(fx("rush-talk.mp4")); await p.waitForSelector(".finish .step", { timeout: 120000 }); await quiet();
   await p.getByRole("button", { name: "Récupérer de Claude" }).click(); await p.waitForTimeout(4000); await quiet();
-  await p.locator(".songpick input").setInputFiles(fx("song-cc0.mp3")); await p.waitForTimeout(2500); await quiet(); console.log(`  ${id} SAYS pick: ${await toast()}`);
+  for (const f of ["rush-talk.mp4", "song-tones.mp3", "song-cc0.mp3"]) { await p.locator(".songpick input").setInputFiles(fx(f)); await p.waitForTimeout(2500); await quiet(); console.log(`  ${id} SAYS pick ${f}: ${await toast()}`); }
   await p.locator(".switchrow", { hasText: "Mon morceau" }).scrollIntoViewIfNeeded().catch(() => {}); await p.screenshot({ path: `${OUT}/${id}-step.png` });
   for (const name of ["avec", "sans"]) {
     if (name === "sans") await p.locator(".switchrow", { hasText: "Mon morceau" }).click();
