@@ -307,6 +307,11 @@ describe("Claude in the video", () => {
     const p = { edit: { sfx: [{ id: "a", kind: "bot-m1", t: 1, gain: 0.5 }, { id: "b", kind: "swish-soft", t: 2, gain: 0.5 }], botGain: 0, sfxGain: 0.5 } } as unknown as Project;
     expect(audibleSfx(p).map((c) => [c.id, c.gain])).toEqual([["b", 0.2]]);
   });
+  it("keeps day 7's scenes and Claude on his zip line", () => {
+    const p = project(rush(1080, 1920, 20)), e = sanitizeFinish({ motion: [...["scan", "radio", "passerelle", "ponts", "vertige", "eiffel", "combat", "plan"].map((kind, i) => ({ kind, start: i, end: i + 2, marks: [1], gain: 826, items: ["A"], elev: [1, 2, 3], data: [0, 10.6], from: 9.6, km: 19.9 })), { kind: "bot", start: 9, end: 13, enter: "zip", track: [540, 900, 1, 0.2, 541, 901, 1, 0.1], data: [-0.2, -0.19], beats: [{ t: 0, act: "hang" }], lines: [{ t: 1, fr: "Une IA, ça compte pas.", tag: "CLAUDE, SON IA", over: true }] }] }, p);
+    expect(e.motion?.length).toBe(9); expect(e.motion?.find((m) => m.kind === "eiffel")).toMatchObject({ gain: 826, marks: [1] }); expect(e.motion?.find((m) => m.kind === "plan")).toMatchObject({ km: 19.9, from: 9.6, elev: [1, 2, 3] });
+    expect(e.motion?.find((m) => m.kind === "bot")).toMatchObject({ enter: "zip", data: [-0.2, -0.19], beats: [{ act: "hang" }], lines: [{ over: true, tag: "CLAUDE, SON IA" }] });
+  });
   it("knows the receipt, the end card and Claude's introduction, whose line may break where he wants", () => {
     const p = project(rush(1080, 1920, 20)), e = sanitizeFinish({ motion: [{ kind: "ticket", start: 1, end: 5, text: "A|B", items: ["X|Y"], to: 300, sub: "AÏE|OUCH", marks: [0.2, 1, 2] }, { kind: "outro", start: 17, end: 20, text: "LIEN EN BIO|LINK IN BIO" }, { kind: "plante", start: 15, end: 16, text: "KM", to: 141.6, track: [540, 900, 1, 0, 541, 901, 1.01, 0], mask: [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], []] }, { kind: "sandfly", start: 16, end: 17, text: "2 à 3 mm" }, { kind: "coeurs", start: 10, end: 14, from: 5, to: 5, marks: [1, 2], data: [1, 0.5] }, { kind: "bot", start: 6, end: 9, lines: [{ t: 0.4, fr: "Son IA de poche.\nIl marche, je commente.", en: "Hi", name: true }] }] }, p);
     expect(e.motion?.map((m) => m.kind).sort()).toEqual(["bot", "coeurs", "outro", "plante", "sandfly", "ticket"]);

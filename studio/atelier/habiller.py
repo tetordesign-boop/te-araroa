@@ -156,7 +156,9 @@ class Vlog:
         if rate: c["rate"] = rate
         self.sfx.append(c)
 
-    # ---- Claude (temps de la vidéo finie). say : (t, fin, français, anglais, {hot, w, humeur, db, speed})
+    # ---- Claude (temps de la vidéo finie). say : (t, fin, français, anglais, {hot, w, humeur, db, speed, tag, over})
+    #      over=True : ses mots au-dessus de sa tête. enter="zip" : en tyrolienne, avec track=[x, y, 1, balancement]×30/s (sa poulie sur un
+    #      câble de l'image) et data=[pente du câble] par image (jour 7, /tmp/j7/pistes.py : la ligne du câble trouvée image par image)
     def claude(self, a, b, x=.24, y=.67, size=1.0, enter="left", leave=None, acts=((0, "idle"),), say=(), bruit=True, aparte=False, **kw):
         L = []
         for t, fin, fr, en, *o in say:
@@ -170,6 +172,7 @@ class Vlog:
         self.motion.append(m)
         if enter in ("left", "right"):
             for i in range(3): self.son("click-tap-soft", a + .2 + i * .24, -27)   # (ses petits pas, à peine)
+        elif enter == "zip": self.son("zip-in-soft", a + .05, -11); self.son("mechanical-ratchet-light", a + .9, -19)
         elif enter == "fall": self.son("whoosh-fast-soft", a + .3, -22); self.son("impact-medium-soft", a + .46, -16)
         else: self.son("swish-soft", a + .08, -25)
 
@@ -270,7 +273,7 @@ class Vlog:
         oubli = [f"{w}@{t:.1f}" for i, (w, t) in enumerate(self.vrais) if i not in self.vus and not any(a - .1 <= t <= b for a, b in self.brut)]
         if oubli: print("  ? entendu mais pas écrit :", " ".join(oubli))
         ap = [m for m in self.motion if m["kind"] == "bot" and m.get("lines")]
-        if ap and not any(l.get("name") for l in min(ap, key=lambda m: m["start"])["lines"]): print("  ! Claude parle sans s'être présenté : v.presente(...)")
+        if ap and not any(l.get("name") or l.get("tag") for l in min(ap, key=lambda m: m["start"])["lines"]): print("  ! Claude parle sans s'être présenté : une arrivée jamais vue, et {\"tag\": \"CLAUDE, SON IA\"} sur sa première réplique")
         if ap and not any(m["kind"] == "outro" for m in self.motion): print("  ! pas de carte de fin : v.fin(...)")
         self.sfx.sort(key=lambda c: c["t"]); e = {"pauses": [{"at": a, "len": l} for a, l in self.pauses], "subs": self.subs, "motion": self.motion, "sfx": self.sfx}
         if self.niv: e["voice"] = self.niv

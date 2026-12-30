@@ -1,5 +1,6 @@
 // Small things in real 3D, made for one moment of a video: a toy camper driving across the table he is filming, a sandfly
-// landing on skin, seen from very close. Drawn on nothing, then laid on the picture (motion6.ts). A frame depends on time alone.
+// landing on skin, seen from very close, Eiffel towers stacked to measure a climb. Drawn on nothing, then laid on the picture
+// (motion6.ts, motion7.ts). A frame depends on time alone.
 
 import * as T from "three";
 import { archivo, setFace as face } from "./faces";
@@ -20,6 +21,9 @@ function slab(p: [number, number][], depth: number, bevel: number, round = 0.06)
 
 export interface Van { t: number; /** 0..1 along its road */ go: number; from: string; to: string }
 export interface Fly { t: number; /** it bites, it leaves, it itches: s */ bite: number; leave: number; itch: number }
+
+/** towers stacked: when each one lands, how much of the last one, when the hut comes on top, 0..1 going away */
+export interface Stack { t: number; marks: number[]; half: number; hut: number; out: number }
 
 class Toys {
   canvas = document.createElement("canvas");
@@ -45,6 +49,11 @@ class Toys {
   private legs: { mesh: T.Mesh; ring: T.Mesh; side: number; k: number }[] = [];
   private skin: T.Mesh;
   private rest: Float32Array;
+  // the towers
+  private pile = new T.Scene();
+  private high: { g: T.Group; solid: T.InstancedMesh; ghost: T.InstancedMesh; mids: number[] }[] = [];
+  private hut = new T.Group();
+  private far = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
 
   constructor() {
     this.canvas.addEventListener("webglcontextlost", () => { this.lost = true; });
@@ -104,6 +113,38 @@ class Toys {
     }
     this.macro.add(f);
     const lamp = new T.DirectionalLight("#FFF1DD", 3.1); lamp.position.set(-2.8, 5, 2.4); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.radius = 5; lamp.shadow.bias = -0.0008; lamp.shadow.normalBias = 0.02; Object.assign(lamp.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.5, far: 14 }); const back = new T.DirectionalLight("#FF9A6A", 1.6); back.position.set(3, 2, -4); this.macro.add(lamp, back);
+
+    // ---- the Eiffel tower: 330 m tall, 3.3 units; its iron as thin bars, sorted from the ground up
+    const half = (h: number) => 0.625 * Math.exp(-h / 0.95) + 0.004, bars: { a: T.Vector3; b: T.Vector3; r: number }[] = [], bar = (a: T.Vector3, b: T.Vector3, r = 0.011) => { bars.push({ a, b, r }); }, levels = [0, 0.14, 0.28, 0.42, 0.57, 0.72, 0.87, 1.01, 1.15, 1.3, 1.46, 1.62, 1.8, 1.98, 2.17, 2.36, 2.56, 2.76, 3.0];
+    for (let i = 0; i < levels.length - 1; i++) {
+      const h0 = levels[i], h1 = levels[i + 1], w0 = half(h0), w1 = half(h1), leg = (h: number) => (h < 1.15 ? half(h) * lerp(0.42, 0.62, h / 1.15) : half(h) * 2), i0 = leg(h0), i1 = leg(h1);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        bar(V(sx * w0, h0, sz * w0), V(sx * w1, h1, sz * w1), h0 < 1.15 ? 0.017 : 0.013); if (h0 >= 1.15) continue;
+        // (each leg is a little tower: its inner edges, its crosses)
+        const p = (h: number, w: number, d: number, u: number, v: number) => V(sx * (w - d * u), h, sz * (w - d * v)); for (const [u, v] of [[1, 0], [0, 1], [1, 1]]) bar(p(h0, w0, i0, u, v), p(h1, w1, i1, u, v), 0.012);
+        for (const [[u0, v0], [u1, v1]] of [[[0, 0], [1, 0]], [[0, 0], [0, 1]], [[1, 0], [1, 1]], [[0, 1], [1, 1]]]) { bar(p(h0, w0, i0, u0, v0), p(h1, w1, i1, u1, v1), 0.0075); bar(p(h0, w0, i0, u1, v1), p(h1, w1, i1, u0, v0), 0.0075); bar(p(h1, w1, i1, u0, v0), p(h1, w1, i1, u1, v1), 0.0085); }
+      }
+      if (h0 >= 1.15) for (let s = 0; s < 4; s++) { const r = (x: number, h: number, w: number) => { const a = (s * Math.PI) / 2; return V(x * Math.cos(a) - w * Math.sin(a), h, x * Math.sin(a) + w * Math.cos(a)); }; bar(r(-w0, h0, w0), r(w1, h1, w1), 0.0075); bar(r(w0, h0, w0), r(-w1, h1, w1), 0.0075); bar(r(-w1, h1, w1), r(w1, h1, w1), 0.008); }
+    }
+    // the arches between its feet
+    for (let s = 0; s < 4; s++) for (const d of [0, 0.045]) for (let i = 0; i < 16; i++) { const w = 0.5, q = (j: number) => { const a = Math.PI * (j / 16), x = -Math.cos(a) * 0.36, h = 0.16 + Math.sin(a) * (0.33 + d), z = half(h) - 0.012, k = (s * Math.PI) / 2; return V(x * Math.cos(k) - z * Math.sin(k), h, x * Math.sin(k) + z * Math.cos(k)); }; void w; bar(q(i), q(i + 1), 0.0115); }
+    bars.sort((p, q) => p.a.y + p.b.y - q.a.y - q.b.y); const iron = new T.MeshPhysicalMaterial({ color: "#D98A3E", metalness: 0.35, roughness: 0.42, clearcoat: 0.4 }), mist = new T.MeshBasicMaterial({ color: "#FFFFFF", transparent: true, opacity: 0.3, depthWrite: false }), unit = new T.CylinderGeometry(1, 1, 1, 6), decks = [[0.57, 0.4, 0.06], [1.15, 0.225, 0.05], [2.76, 0.055, 0.05]], M4 = new T.Matrix4(), Q = new T.Quaternion(), up = V(0, 1, 0);
+    for (let n = 0; n < 3; n++) { const g = new T.Group(), solid = new T.InstancedMesh(unit, iron, bars.length), ghost = new T.InstancedMesh(unit, mist, bars.length); bars.forEach(({ a, b, r }, i) => { const d = b.clone().sub(a), l = d.length(); Q.setFromUnitVectors(up, d.normalize()); M4.compose(a.clone().add(b).multiplyScalar(0.5), Q, V(r, l + r, r)); solid.setMatrixAt(i, M4); ghost.setMatrixAt(bars.length - 1 - i, M4); }); solid.frustumCulled = ghost.frustumCulled = false; g.add(solid, ghost);
+      for (const [h, w, th] of decks) { const o = add(g, new T.BoxGeometry(w * 2, th, w * 2), iron, 0, h, 0, false); o.userData.h = h; const e = add(g, new T.BoxGeometry(w * 2.06, th * 0.3, w * 2.06), cream, 0, h + th * 0.5, 0, false); e.userData.h = h; } const top = add(g, new T.CylinderGeometry(0.018, 0.034, 0.3, 10), iron, 0, 3.15, 0, false); top.userData.h = 3; this.pile.add(g); this.high.push({ g, solid, ghost, mids: bars.map((q) => (q.a.y + q.b.y) / 2) }); }
+    // a hut: boards, an orange roof, its door
+    { const h = this.hut, wall = dull("#F4E6CC", 0.8); add(h, new T.BoxGeometry(0.86, 0.42, 0.62), wall, 0, 0.21, 0); for (const s of [-1, 1]) { const r = add(h, new T.BoxGeometry(1.02, 0.05, 0.52), orange, 0, 0.56, s * 0.2); r.rotation.x = s * 0.72; } const gb = add(h, slab([[-0.31, 0], [0, 0.29], [0.31, 0]], 0.84, 0.01, 0.01), wall, 0, 0.41, 0); gb.rotation.y = Math.PI / 2; add(h, new T.BoxGeometry(0.18, 0.3, 0.03), dull("#8A4A1C"), 0.2, 0.15, 0.31); add(h, new T.BoxGeometry(0.22, 0.17, 0.03), glass, -0.2, 0.25, 0.31); add(h, new T.CylinderGeometry(0.045, 0.045, 0.3, 14), dull("#454C5A"), -0.26, 0.78, -0.08); this.pile.add(h); }
+    this.pile.environment = this.road.environment; this.pile.environmentIntensity = 1.1; const key = new T.DirectionalLight("#FFF3E0", 2.6); key.position.set(-3, 4, 5); const rim = new T.DirectionalLight("#9CC4FF", 1.4); rim.position.set(4, 2, -3); this.pile.add(key, rim);
+  }
+
+  /** the towers on each other; the height of each foot on the canvas (0..1 from its top), how far it has come (0..1) and the metres there */
+  towers(p: Stack, W: number, H: number): { feet: [number, number, number][] } {
+    this.size(W, H); const c = this.far, each = 3.3, n = p.marks.length, high = each * (n - 1 + p.half) + 1.2, wide = (high * W) / H, feet: [number, number, number][] = [], mid = high / 2 - 0.14; c.left = -wide / 2; c.right = wide / 2; c.top = high / 2; c.bottom = -high / 2; c.position.set(0, mid + 1.6, 12); c.lookAt(0, mid, 0); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    const bounce = (q: number) => 1 - Math.exp(-7.5 * q) * Math.cos(15 * q); let foot = 0;
+    p.marks.forEach((m, i) => { const q = p.t - m, z = this.high[i], full = i < n - 1, part = full ? 1 : p.half, top = each * part; z.g.visible = q > 0; if (q <= 0) { foot += top; return; } const s = Math.max(0.01, bounce(q)); z.g.position.set(0, foot + (i ? (1 - clamp(q / 0.14)) * 1.2 : 0), 0); z.g.scale.set(lerp(1.12, 1, clamp(q * 5)), s, lerp(1.12, 1, clamp(q * 5))); z.g.rotation.y = 0.5 + 0.35 * Math.sin(p.t * 0.7) + (1 - clamp(q / 0.5)) * 1.1;
+      const cut = full ? z.mids.length : z.mids.findIndex((h) => h > top); z.solid.count = cut < 0 ? z.mids.length : cut; z.ghost.count = full ? 0 : z.mids.length - z.solid.count; z.ghost.visible = !full && p.t < p.hut; z.g.children.forEach((o) => { if (o.userData.h) o.visible = o.userData.h < top; }); feet.push([0, clamp((q - 0.12) / 0.3), Math.round(foot * 100)]); foot += top; if (!full) feet.push([0, clamp((q - 0.3) / 0.3), Math.round(foot * 100)]); });
+    const y = (h: number) => 0.5 - V(0, h, 0).project(c).y / 2; let f = 0; feet.forEach((q, i) => { q[0] = y(f); f += i < n - 1 ? each : each * p.half; });
+    const q = p.t - p.hut, h = this.hut, tall = each * (n - 1 + p.half); h.visible = q > 0; if (q > 0) { h.position.set(0, tall, 0); h.scale.setScalar(Math.max(0.01, 0.92 * bounce(q))); h.rotation.y = 0.45 + 0.2 * Math.sin(p.t * 0.7); }
+    this.pile.position.y = -p.out * high; this.gl.render(this.pile, c); this.check(); return { feet };
   }
 
   private size(W: number, H: number) { if (this.canvas.width !== W || this.canvas.height !== H) this.gl.setSize(W, H, false); this.cam.aspect = W / H; }
@@ -142,3 +183,4 @@ let one: Toys | null = null, never = false;
 function toys(): Toys | null { if (never || typeof document === "undefined") return null; try { if (!one || one.lost) one = new Toys(); return one; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }
 export function camper(p: Van, W: number, H: number) { const s = toys(); if (!s) return null; try { const at = s.camper(p, W, H); return { canvas: s.canvas, ...at }; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }
 export function sandfly(p: Fly, W: number, H: number) { const s = toys(); if (!s) return null; try { const at = s.sandfly(p, W, H); return { canvas: s.canvas, ...at }; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }
+export function towers(p: Stack, W: number, H: number) { const s = toys(); if (!s) return null; try { const at = s.towers(p, W, H); return { canvas: s.canvas, ...at }; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }

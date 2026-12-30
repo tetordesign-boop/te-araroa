@@ -56,6 +56,9 @@ Ce que Claude relit avant chaque vidéo. Le duo fait la série : le sentier est 
   violet = Claude. Son nom sur une petite étiquette au-dessus, à chaque fois.
 - **On ne stoppe plus la vidéo pour lui** (Ewan, 30 déc. au soir : « ça coupe le rythme ») : plus de pause, plus de `v.presente`. À sa première
   apparition, l'étiquette dit « CLAUDE, SON IA » (`{"tag": …}`), et c'est tout.
+- **Il se présente dans CHAQUE vidéo, et il arrive chaque fois autrement** (Ewan, 30 déc., 19 h 48 : « introduit toujours Claude dans la vidéo, manière
+  différente d'arrivée »). L'arrivée part de l'image : un câble, une branche, une poche, une rivière. Déjà faites : la chute du haut (4, 5), le bas de
+  l'image à côté de la chèvre (6), la tyrolienne sur le câble de son pont (7, `enter="zip"`). Sa première réplique dit qui il est.
 - Il reste petit (`size` autour de 1, 1,4 au plus quand il arrête la bande). C'est un élément en plus, jamais l'image.
 - Le texte est vers le milieu de l'écran (`y` = .6), petit, l'anglais dessous en lettres droites, jamais en italique.
 
@@ -166,3 +169,8 @@ noir. Il est détouré de sa propre image, un mot énorme passe derrière sa tê
 - *Jour 6 (30 déc., refait le soir)*, Nelson → les Richmond. Scènes : panneau qui perd un clou, van sur la table (3D), feux de départ, neuf bâtons,
   cœurs, mot planté dans la forêt puis 141,6 KM, balise, pipette à couleur, ENFER en feu, « glissant », viseur + « Non, maître », pile de BAZAR,
   REPLAY, la sandfly en gros plan (3D). Claude : « Elle a tout vu », le chiffre, le capitaine Cook, « Non, maître », la sandfly, l'au revoir.
+- *Jour 7 (30 déc.)*, Captain Creek → Rocks Hut, 9,6 km, +826 m. Scènes (`motion7.ts`) : la radio posée sur sa jambe pendant qu'il la montre, JOUR 7
+  debout sur un pont suspendu qui plie sous chaque lettre, Claude en tyrolienne sur le vrai câble (« 1 personne max ? Une IA, ça compte pas » : c'est
+  écrit sur le panneau du pont), « plein de ponts » → quatre (Captain Creek, Pelorus, Fishtail, Pelorus : DOC et Herenga ā Nuku), l'image qui tourne pour
+  le vertige, 826 m en deux tours Eiffel et demie (3D, 330 m l'une), la radio où le genou puis l'orteil s'allument, le jeu de combat contre la montée
+  (COMBO ×826), demain expliqué : son image dans une fenêtre, le vrai profil des trois étapes dessous, la règle de 9,6 km posée deux fois.

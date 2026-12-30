@@ -14,6 +14,7 @@ import { drawClaude } from "./claude";
 import { covers4, drawMotion4 } from "./motion4";
 import { covers5, drawMotion5 } from "./motion5";
 import { covers6, drawMotion6 } from "./motion6";
+import { drawMotion7, first7 } from "./motion7";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -466,7 +467,7 @@ function flash(ctx: Ctx, W: number, H: number, u: number, local: number, len: nu
 export function drawMotion(ctx: Ctx, W: number, H: number, layers: MotionLayer[], t: number) {
   const u = Math.min(W, H) / 1080;
   const on = layers.filter((m) => t >= m.start && t < m.end);
-  const under = (m: MotionLayer) => Number(!!m.full || m.kind === "card" || m.kind === "freeze" || covers4(m) || covers5(m) || covers6(m));
+  const under = (m: MotionLayer) => Number(!!m.full || m.kind === "card" || m.kind === "freeze" || covers4(m) || covers5(m) || covers6(m) || first7(m));
   on.sort((a, b) => under(b) - under(a));
   for (const m of on) {
     const local = t - m.start, len = m.end - m.start;
@@ -481,7 +482,7 @@ export function drawMotion(ctx: Ctx, W: number, H: number, layers: MotionLayer[]
       case "card": card(ctx, W, H, u, m, local, len); break;
       case "tube": flash(ctx, W, H, u, local, len); break;
       case "bot": drawClaude(ctx, H, u, m, local, len); break;
-      default: if (!drawMotion2(ctx, W, H, u, m, local, len) && !drawMotion3(ctx, H, u, m, local, len) && !drawMotion4(ctx, H, u, m, local, len) && !drawMotion5(ctx, H, u, m, local, len)) drawMotion6(ctx, H, u, m, local, len);
+      default: if (!drawMotion2(ctx, W, H, u, m, local, len) && !drawMotion3(ctx, H, u, m, local, len) && !drawMotion4(ctx, H, u, m, local, len) && !drawMotion5(ctx, H, u, m, local, len) && !drawMotion6(ctx, H, u, m, local, len)) drawMotion7(ctx, H, u, m, local, len);
     }
     ctx.restore();
   }

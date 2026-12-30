@@ -80,7 +80,7 @@ export const REST: Pose = {
 // ------------------------------------------------------------------ what he can do
 export const ACTS = [
   "idle", "wave", "talk", "point", "up", "down", "shrug", "palm", "laugh", "think", "judge", "shock", "proud", "dead", "sleep", "dance",
-  "love", "cry", "angry", "nose", "salute", "thumb", "load", "scared", "run", "sit", "read", "drink", "eat", "cheer", "whisper", "dizzy", "bow", "sing", "flex", "sign", "flag", "serve", "sly", "hoard",
+  "love", "cry", "angry", "nose", "salute", "thumb", "load", "scared", "run", "sit", "read", "drink", "eat", "cheer", "whisper", "dizzy", "bow", "sing", "flex", "sign", "flag", "serve", "sly", "hoard", "hang",
 ] as const;
 export type Act = (typeof ACTS)[number];
 
@@ -128,6 +128,8 @@ function pose(act: Act, t: number, dir = 1): Partial<Pose> {
     case "serve": { const w = s(t * 6.2); return { l: [-11 + 6 * w, 97 - 4 * w, 1.0], r: [12 - 6 * w, 101 + 4 * w, -1.0], y: 3, sy: 0.96, sx: 1.03, rot: 0.03 * dir, nod: 0.09 * dir + 0.035 * s(t * 1.9), pitch: -0.05, ly: -0.55, lx: 0.25 * dir, mc: 1, mw: 0.22, brow: 1, browTilt: -0.32, browY: 0.13, blush: 1 }; }
     case "sly": { const w = s(t * 5.2), g = Math.tanh(3 * s(t * 1.5)); return { l: [-11 + 7 * w, 98 - 4 * w, 1.0], r: [12 - 7 * w, 102 + 4 * w, -1.0], y: 4, sy: 0.95, sx: 1.04, nod: 0.06 * g, yaw: 0.16 * g, lx: 0.8 * g, lid: 0.36, tilt: 0.22, mc: 1, mw: 0.25, mx: 0.03 * g, brow: 1, browTilt: 0.3, browY: 0.02, blush: 0.6 }; }
     case "hoard": { const g = Math.tanh(3 * s(t * 1.3)); return { r: [49, 98, -1.25], l: [-49, 94, 1.25], lh: "hold", rh: "hold", prop: "bag", nod: 0.08 * g, yaw: 0.2 * g, lx: 0.8 * g, x: 2.5 * s(t * 2.6), tilt: 0.18, lid: 0.06, mc: 0.25, mw: 0.12, brow: 1, browTilt: 0.18, browY: 0.02, sy: 0.98 }; }
+    // both mittens on a bar over his head, his boots in the air
+    case "hang": { const w = s(t * 3.1); return { l: [-88, -96, 0.1], r: [88, -96, -0.1], lh: "fist", rh: "fist", fl: [-24, 6 + 5 * w, 0.22 * w], fr: [24, 8 - 5 * w, 0.22 * w + 0.1], nod: 0.05 * s(t * 1.9), mc: 0.9, mw: 0.22, brow: 1, browY: 0.08, blush: 0.8 }; }
     default: return { nod: 0.035 * s(t * 1.3), rot: 0.012 * s(t * 1.3 + 0.8), yaw: 0.08 * s(t * 0.7) };
   }
 }
