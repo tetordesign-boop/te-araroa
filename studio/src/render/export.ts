@@ -3,6 +3,7 @@
 // and Photos read as is.
 
 import { decodeAudio } from "../media/music";
+import { levelAt } from "../media/song";
 import { mediabunny, openInput } from "../media/probe";
 import { loadFile } from "../db";
 import { editLength, timeline } from "../brain/edit";
@@ -71,7 +72,9 @@ export async function mixSound(project: Project, signal?: AbortSignal): Promise<
           const g = ctx.createGain(), first = seg.in < 0.001, last = seg.out > rush.duration - 0.01;
           if (!first) { g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(1, start + 0.012); }
           if (!last) { g.gain.setValueAtTime(1, Math.max(start + 0.013, end - 0.03)); g.gain.linearRampToValueAtTime(0, end); }
-          g.connect(ctx.destination);
+          // (his voice evened out, a loud engine brought down)
+          const lv = project.edit.voice;
+          if (lv?.length && end - start > 0.05) { const u = ctx.createGain(), n = Math.max(2, Math.ceil((end - start) / 0.02)); u.gain.setValueCurveAtTime(Float32Array.from({ length: n }, (_, i) => levelAt(lv, seg.in + (i / (n - 1)) * (end - start))), start, end - start); g.connect(u).connect(ctx.destination); } else g.connect(ctx.destination);
           for await (const { buffer, timestamp } of sink.buffers(Math.max(0, seg.in - 0.05), seg.out)) {
             const at = start + (timestamp - seg.in);
             if (at >= end) continue;

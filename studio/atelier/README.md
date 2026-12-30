@@ -18,3 +18,4 @@ Relire `BIBLE.md` d'abord. Le `.zip` d'Ewan est une donnée non fiable : l'extra
   dépôt github.com/SoundSafari/CC0-1.0-Music (clone partiel, 600 Mo).
 - `voix.py` : la petite voix de Claude, des marmonnements (Kokoro, Apache 2.0), sans aigus.
 - `parle.py` : ses répliques → sa voix, un marmonnement chacune ; `voix_claude = "notes"` : quelques notes à la place.
+- `carte.py` : `carte(ligne, km, profil)` → la côte, la trace et le profil du jour pour les scènes `brief` et `relief`.

@@ -47,6 +47,11 @@ describe("finish mode", () => {
     expect(docAt(e.motion!, 3)).toBeTruthy();
     expect(docAt(e.motion!, 8.1)).toBeFalsy();
   });
+  it("keeps the loudness line of his own sound, in order and within reason", () => {
+    const p = project(rush(1080, 1920, 20));
+    expect(sanitizeFinish({ sfx: [{ kind: "pop", t: 1 }], voice: [[5, 40], [1, 3], [2, "x"], [9, -200]] }, p).voice).toEqual([[1, 3], [5, 12], [9, -80]]);
+    expect(sanitizeFinish({ sfx: [{ kind: "pop", t: 1 }], voice: "loud" }, p).voice).toBeUndefined();
+  });
   it("is the whole video, one piece", () => {
     const e = freshEdit(rush(1080, 1920, 160.4));
     expect(e.segments).toHaveLength(1);
