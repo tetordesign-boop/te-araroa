@@ -70,7 +70,7 @@ export function ExportSheet({ project, onClose }: { project: Project; onClose: (
             <button type="button" class="btn" onClick={() => void addReel(file, { project }).then((id) => { if (id) { onClose(); go({ name: "reel", id }); } })}>
               <Icon name="calendar" size={18} />Publier ou programmer
             </button>
-            <p class="hint">« Enregistrer la vidéo » la met dans Photos. {withSong(project) ? <>Avec « {project.edit.music!.song!.title} », c'est pour TikTok : YouTube peut la bloquer et Instagram couper le son. Pour eux, décoche ton morceau et exporte à nouveau.</> : "Tu peux la publier telle quelle : la musique est libre de droits."}</p>
+            <p class="hint">« Enregistrer la vidéo » la met dans Photos. {withSong(project) ? <>Tes musiques sont dedans, une minute au plus en tout : c'est ce que TikTok accepte.</>: "Tu peux la publier telle quelle : la musique est libre de droits."}</p>
             <button type="button" class="btn" onClick={onClose}>Fermer</button>
           </>
         )}

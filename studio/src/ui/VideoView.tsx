@@ -21,6 +21,7 @@ export function VideoView({ project }: { project: Project }) {
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [asked, setAsked] = useState(false);
   const [shape, setShape] = useState({ w: 9, h: 16 });
   const video = project.rushes[0], e = project.edit, show = e.show ?? SHOW;
   const length = editLength(e);
@@ -186,6 +187,15 @@ export function VideoView({ project }: { project: Project }) {
     }
   };
 
+  const goExport = () => {
+    player().pause();
+    // (one version of each video, the one with his songs: he is told once if they aren't in yet)
+    if (song && !song.key && e.music?.key && show.music !== false && !asked) {
+      setAsked(true); document.querySelector(".songpick")?.scrollIntoView({ block: "start", behavior: "smooth" });
+      say("Ajoute d'abord tes musiques, juste au-dessus", 5000); return;
+    }
+    setExporting(true);
+  };
   const setShow = (c: Partial<Show>) => setEdit(project.id, (ed) => { ed.show = { ...SHOW, ...ed.show, ...c }; });
   const layer = (k: "captions" | "motion" | "sfx" | "music" | "song", label: string, count: string | number, on = true) => (
     <label class="switchrow"><span>{label}<small>{count}</small></span><input type="checkbox" role="switch" checked={show[k] !== false && on} disabled={!on} onChange={() => setShow({ [k]: show[k] === false })} /></label>
@@ -203,7 +213,7 @@ export function VideoView({ project }: { project: Project }) {
       <header class="bar-top">
         <button type="button" class="iconbtn" aria-label="Retour" onClick={() => go({ name: "home" })}><Icon name="back" /></button>
         <input class="title-input" value={project.name} aria-label="Nom de la vidéo" onChange={(ev) => update(project.id, (p) => { p.name = (ev.target as HTMLInputElement).value.trim() || p.name; })} />
-        <button type="button" class="pill pill--accent" disabled={!video} onClick={() => { player().pause(); setExporting(true); }}><Icon name="share" size={18} />Exporter</button>
+        <button type="button" class="pill pill--accent" disabled={!video} onClick={goExport}><Icon name="share" size={18} />Exporter</button>
       </header>
 
       <section class="stage">
@@ -268,7 +278,7 @@ export function VideoView({ project }: { project: Project }) {
                     {layer("motion", n.said ? "Claude et ses motions" : "Motion design", n.said ? `${n.motion} · ${n.said} répliques` : n.motion, n.motion > 0)}
                     {e.music && layer("music", "Musique", e.music.key ? e.music.title : "pas téléchargée", !!e.music.key)}
                     {song && e.music?.key && show.music !== false && (song.key
-                      ? layer("song", `«\u00a0${song.title}\u00a0»`, "TikTok seulement")
+                      ? layer("song", `«\u00a0${song.title}\u00a0»`, "en place")
                       : <label class="songpick"><input class="file-hit" type="file" multiple accept="audio/*,.mp3,.m4a,.wav,.aac" onChange={(ev) => { const f = [...((ev.target as HTMLInputElement).files ?? [])]; (ev.target as HTMLInputElement).value = ""; void pickSong(f); }} /><Icon name="music" size={18} /><span>Ajouter {names(songFiles(song))}<small>{songFiles(song).length > 1 ? "Choisis les fichiers que tu m'as envoyés, ensemble ou l'un après l'autre. Ils restent sur ton téléphone." : "Choisis le fichier que tu m'as envoyé. Il reste sur ton téléphone."}</small></span></label>)}
                     {e.music?.key && show.music !== false && volume("musicGain", "Volume de la musique")}
                     {layer("sfx", "Effets sonores", n.sfx, n.sfx > 0)}
@@ -276,7 +286,7 @@ export function VideoView({ project }: { project: Project }) {
                     {show.sfx && n.voice > 0 && volume("botGain", "Voix de Claude")}
                   </div>
                 ) : <p class="muted small">Regarde la vidéo ici (touche l'image), puis exporte : tout se fait sur ton téléphone, en pleine qualité.</p>}
-                <button type="button" class="btn" onClick={() => { player().pause(); setExporting(true); }}><Icon name="share" size={18} />Exporter la vidéo</button>
+                <button type="button" class="btn" onClick={goExport}><Icon name="share" size={18} />Exporter la vidéo</button>
               </div>
             </li>
           </ol>
