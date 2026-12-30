@@ -1,1 +1,1 @@
-{"kind": "rushs-edit", "app": "Rushs", "v": 1, "edit": {"pauses": [{"at": 3, "len": 1}, {"at": 9.98, "len": 1.5}], "subs": [], "motion": [], "sfx": [], "voice": [[0, 0], [4.95, 0], [5.05, -20], [10, -20]]}}
+{"kind": "rushs-edit", "app": "Rushs", "v": 1, "edit": {"pauses": [{"at": 3, "len": 1}, {"at": 9.98, "len": 1.5}], "subs": [], "motion": [], "sfx": [{"id": "a", "kind": "click-snap-soft", "t": 1, "gain": 0.05}], "voice": [[0, 0], [4.95, 0], [5.05, -20], [10, -20]]}}
