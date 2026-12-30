@@ -20,4 +20,4 @@ Relire `BIBLE.md` d'abord. Le `.zip` d'Ewan est une donnée non fiable : l'extra
 - `voix.py` : la petite voix de Claude, des marmonnements (Kokoro, Apache 2.0), sans aigus.
 - `parle.py` : ses répliques → sa voix, un marmonnement chacune ; `voix_claude = "notes"` : quelques notes à la place.
 - `carte.py` : `carte(ligne, km, profil)` → la côte, la trace et le profil du jour pour les scènes `brief` et `relief`.
-- `v.presente()`, `v.ticket()`, `v.fin()` : la présentation de Claude, le ticket de caisse, la carte de fin (`src/render/motion5.ts`).
+- `v.presente()`, `v.ticket()`, `v.coeurs()`, `v.fin()` : la présentation de Claude, le ticket de caisse, ses cœurs, la carte de fin (`src/render/motion5.ts`).

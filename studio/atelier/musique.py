@@ -95,6 +95,15 @@ def niveaux(longueur, parle, creux=-12.0, devant=4.0, montre=(), explique=(), fr
     k = np.hanning(int(.16 * fr) | 1); m = len(k) // 2; return np.convolve(np.pad(c, m, mode="edge"), k / k.sum(), "valid"), [(round(x, 2), round(y, 2)) for x, y in trous if y - x >= .8]
 
 
+def telephone(x):
+    """Un haut-parleur de téléphone ne joue presque rien sous 200 Hz : un morceau tout en basses y disparaît. On baisse ses basses d'autant
+    qu'on remonte le reste, 6 dB au plus : même force au casque, et on l'entend sur le téléphone. → (son, dB)"""
+    from scipy.signal import butter, sosfilt, sosfiltfilt
+    m = x.mean(1); r = lambda y: 10 * np.log10(np.mean(y ** 2) + 1e-9); haut = r(sosfilt(butter(2, 250, "high", fs=SR, output="sos"), m)) - r(m); k = float(np.clip((-6 - haut) * .8, 0, 6))
+    if k < .5: return x, 0.0
+    b = sosfiltfilt(butter(1, 160, "low", fs=SR, output="sos"), x, axis=0); return (x - b * (1 - 10 ** (-1.6 * k / 20))) * 10 ** (k / 20), round(k, 1)
+
+
 def bande(plan, longueur, sortie, dossier, parle=(), volume=-19.0, creux=-12.0, pics=None, devant=4.0, montre=(), explique=()):
     """La bande musicale, déjà montée et déjà sous la voix (m4a).
     plan    : [{"m": nom, "de": s dans le morceau, "a": début, "fin": fin, "db": 0, "entree": s, "sortie": s}] ; "fin" d'un morceau peut
@@ -103,7 +112,7 @@ def bande(plan, longueur, sortie, dossier, parle=(), volume=-19.0, creux=-12.0, 
     volume  : niveau de la musique seule, LUFS"""
     cat = json.load(open(f"{ICI}/musique.json")); N = int(longueur * SR); y = np.zeros((N, 2))
     for p in plan:
-        x = lire(f"{dossier}/{p['m']}.mp3"); g = 10 ** ((volume - cat[p["m"]]["lufs"] + p.get("db", 0)) / 20); i0, i1 = int(p["a"] * SR), min(N, int(p["fin"] * SR)); k0 = int(p.get("de", 0) * SR); s = x[k0:k0 + i1 - i0] * g
+        x = lire(f"{dossier}/{p['m']}.mp3"); g = 10 ** ((volume - cat[p["m"]]["lufs"] + p.get("db", 0)) / 20); i0, i1 = int(p["a"] * SR), min(N, int(p["fin"] * SR)); k0 = int(p.get("de", 0) * SR); s, tel = telephone(x[k0:k0 + i1 - i0] * g); tel and print(f"  {p['m']} : basses allégées, le reste +{tel} dB pour le téléphone")
         if len(s) < i1 - i0: s = np.concatenate([s, np.zeros((i1 - i0 - len(s), 2))])
         n = len(s); t = np.arange(n) / SR; e = np.clip(t / max(.004, p.get("entree", .02)), 0, 1); e = e * (np.clip((n / SR - t) / (.012 if p.get("coupe") else max(.02, p.get("sortie", .6))), 0, 1)); y[i0:i1] += s * np.sin(e * np.pi / 2)[:, None]
     d, _ = niveaux(longueur, parle, creux, devant, montre, explique); y *= (10 ** (np.interp(np.arange(N) / SR, np.arange(len(d)) / 200, d) / 20))[:, None]
