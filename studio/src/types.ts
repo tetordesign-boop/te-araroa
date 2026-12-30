@@ -256,11 +256,13 @@ export interface Track {
 export interface Song {
   title: string;
   /** what to play: from `from` in the song, at `at` and until `end` in the video, with its fades (seconds); a minute at most in all */
-  parts: { from: number; at: number; end: number; in?: number; out?: number }[];
+  parts: { from: number; at: number; end: number; in?: number; out?: number; /** which of `files` (the first) */ file?: number }[];
   /** how loud, along the video: [time, dB] */
   levels: [number, number][];
   /** how long the whole song is, to tell when he picks another file */
   duration?: number;
+  /** several songs in one video: each one's title and length, in the order the parts name them */
+  files?: { title: string; duration?: number }[];
   /** the free music and the song together, once he has picked it */
   key?: string;
 }

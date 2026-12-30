@@ -166,10 +166,11 @@ function songOf(v: unknown, length: number): Song | undefined {
   if (!v || typeof v !== "object") return undefined;
   const o = v as Record<string, unknown>;
   let left = 60;
-  const parts = list(o.parts, 12).map((p) => { const at = num(p.at, 0, length, 0); return { from: num(p.from, 0, 3600, 0), at, end: num(p.end, at, length, at), in: fin(p.in, 0, 5), out: fin(p.out, 0, 5) }; })
+  const files = list(o.files, 6).filter((q) => str(q.title, 80)).map((q) => ({ title: str(q.title, 80)!, duration: fin(q.duration, 1, 3600) }));
+  const parts = list(o.parts, 12).map((p) => { const at = num(p.at, 0, length, 0); return { from: num(p.from, 0, 3600, 0), at, end: num(p.end, at, length, at), in: fin(p.in, 0, 5), out: fin(p.out, 0, 5), ...(files.length > 1 && fin(p.file, 1, files.length - 1) ? { file: Math.round(p.file as number) } : {}) }; })
     .filter((p) => { const d = p.end - p.at; if (d < 0.2 || d > left) return false; left -= d; return true; });
   const levels = levelsOf(o.levels);
-  return parts.length ? { title: str(o.title, 80) ?? "Ton morceau", parts, levels, duration: fin(o.duration, 1, 3600) } : undefined;
+  return parts.length ? { title: str(o.title, 80) ?? "Ton morceau", parts, levels, duration: fin(o.duration, 1, 3600), ...(files.length > 1 ? { files } : {}) } : undefined;
 }
 
 /** the documentary cut's shots (their times on the timeline) */

@@ -12,7 +12,7 @@ ICI = os.path.dirname(os.path.abspath(__file__)); SR = 48000
 # bonne humeur ; synthé : route, nuit ; émotion : les vrais moments ; intense : montée, galère, accéléré
 HUMEURS = {
     # (sa playlist, 30 déc. : PNL, yukan, PureSnow, fakemink → cloud ; Chief Keef → trap ; Vidéoclub → pop)
-    "cloud": ["Sapio - Introvert", "Sapio - Cry", "Sapio - Dreams Are Better Awake", "Sapio - The End", "Rafael Archangel - So Cold", "HoliznaCC0 - Lost In Your Eyes", "Twelvety9 - History", "Twelvety9 - Coming Home"],
+    "cloud": ["Sapio - Introvert", "Sapio - Cry", "Sapio - Dreams Are Better Awake", "Sapio - The End", "Sapio - Irreplaceable", "Rafael Archangel - So Cold", "HoliznaCC0 - Lost In Your Eyes", "Twelvety9 - History", "Twelvety9 - Coming Home"],
     "trap": ["Twelvety9 - Hollow Shield", "HoliznaCC0 - Sad Boi", "Sapio - Boogie", "HoliznaCC0 - Please Don't Go", "HoliznaCC0 - Way Of The Samurai"],
     "pop": ["Soft and Furious - Falling into the game", "Soft and Furious - Passionate Ending", "Soft and Furious - Rumbling Roof", "Soft and Furious - Violet Son", "Twelvety9 - No Escape"],
     "lofi": ["HoliznaCC0 - Mushrooms", "HoliznaCC0 - Kids", "HoliznaCC0 - Spring At Last", "HoliznaCC0 - Sense Of Purpose", "HoliznaCC0 - Vintage", "HoliznaCC0 - Laundry On The Wire", "HoliznaCC0 - Blue Skies", "HoliznaCC0 - Ramen", "HoliznaCC0 - Cellar Door", "HoliznaCC0 - Morning Coffee", "HoliznaCC0 - Something In the Air", "HoliznaCC0 - On Foot", "HoliznaCC0 - Credit Cards", "HoliznaCC0 - Day Trips", "HoliznaCC0 - Relax A While", "HoliznaCC0 - Quiet Houses", "HoliznaCC0 - First Snow", "HoliznaCC0 - Not It (Lofi)", "HoliznaCC0 - Unwind"],
