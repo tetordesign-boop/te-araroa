@@ -129,10 +129,19 @@ class Vlog:
         a, b = plans[0]["t"], plans[-1]["end"]; self.motion.append({"id": f"m{len(self.motion)}", "kind": "doc", "start": a, "end": b, "x": .5, "y": .5, "size": 1, "shots": plans})
         self.detourages = getattr(self, "detourages", []) + [{"file": f, "at": x} for f, x in detourages]
 
-    def musique(self, plan, dossier, volume=None, creux=-11.5):
-        """5 dB sous la voix quand il se tait, 16 dB dessous quand il parle (Ewan la veut discrète, 28 déc.)"""
+    def montre(self, a, b):
+        """il montre quelque chose (temps de la vidéo finie) : la musique passe devant dès qu'il se tait, même peu de temps"""
+        self.vues = getattr(self, "vues", []) + [(a, b)]
+
+    def explique(self, a, b):
+        """une explication à l'écran sans sa voix : la musique reste derrière (Claude qui parle est compté tout seul)"""
+        self.explications = getattr(self, "explications", []) + [(a, b)]
+
+    def musique(self, plan, dossier, volume=None, creux=-12.0, devant=4.0):
+        """17 dB sous la voix quand il parle ou qu'on explique, 5 dB dessous dans un silence, presque aussi forte que la voix (1 dB
+        dessous) quand il montre sans parler : 2,5 s et plus, ou v.montre(a, b) (Ewan, 28 et 30 déc.)"""
         if volume is None: volume = round(musique.lufs(f"{self.d}/audio.wav") + 3 - 5, 1); print("musique à", volume, "LUFS")
-        self.piste = (plan, dossier, volume, creux)
+        self.piste = (plan, dossier, volume, creux, devant)
 
     def legende(self, titre, texte, *tags):
         """de quoi la poster (onglet Publier de Rushs) : titre YouTube (100 signes), légende, hashtags sans #. C'est Ewan qui
@@ -146,7 +155,7 @@ class Vlog:
         if getattr(self, "post", None): e["post"] = self.post
         else: print("  ! pas de légende pour la poster : v.legende(titre, texte, *tags)")
         if self.piste:
-            plan, dos, vol, creux = self.piste; r = musique.bande(plan, self.longueur, f"{sortie}/{nom}.m4a", dos, self.parle, vol, creux); e["music"] = {"file": f"{nom}.m4a", "title": titre or " + ".join(dict.fromkeys(p["m"] for p in plan))}; print("musique", r)
+            plan, dos, vol, creux, dev = self.piste; vues, exp = getattr(self, "vues", []), getattr(self, "explications", []); exp = exp + [(m["start"], m["end"]) for m in self.motion if m["kind"] == "bot" and m.get("lines")]; print("la musique passe devant :", musique.niveaux(self.longueur, self.parle, creux, dev, vues, exp)[1]); r = musique.bande(plan, self.longueur, f"{sortie}/{nom}.m4a", dos, self.parle, vol, creux, None, dev, vues, exp); e["music"] = {"file": f"{nom}.m4a", "title": titre or " + ".join(dict.fromkeys(p["m"] for p in plan))}; print("musique", r)
         # Claude trop bavard ? (Ewan, 28 déc. : « intervenir un peu moins souvent »)
         ap = [m for m in self.motion if m["kind"] == "bot"]; dit = sum(len(m["lines"]) for m in ap)
         if len(ap) > 2 + self.longueur / 20: print(f"  ! Claude apparaît {len(ap)} fois en {self.longueur:.0f} s : trop")

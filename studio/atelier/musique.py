@@ -73,23 +73,36 @@ def niveau_voix(voix, sr=16000, pas=.05):
     return np.clip((db - (fond + .34 * (haut - fond))) / (.22 * (haut - fond) + 1e-9), 0, 1)
 
 
-def bande(plan, longueur, sortie, dossier, parle=(), volume=-19.0, creux=-9.5, pics=None):
+def niveaux(longueur, parle, creux=-12.0, devant=4.0, montre=(), explique=(), fr=200):
+    """Le volume de la musique au fil du temps, en dB (Ewan, 30 déc. : « quand je montre des choses et que je parle pas, elle
+    augmente ; elle baisse quand je parle ou quand il y a des explications »).
+    il parle : creux ; une explication sans sa voix : la moitié ; une respiration (moins de 1,4 s) : elle reste basse ; un silence : 0 ; un vrai moment
+    d'images (2,5 s et plus, ou v.montre) : devant. Elle est redescendue AVANT qu'il reprenne, et elle remonte sans se presser."""
+    n = int(longueur * fr) + 2; bas = sorted((max(0, a), min(longueur, b)) for a, b in parle if b > a); L = []
+    for a, b in bas:
+        if L and a - L[-1][1] < (.8 if any(x < a and y > L[-1][1] for x, y in montre) else 1.4): L[-1][1] = max(L[-1][1], b)
+        else: L.append([a, b])
+    c = np.full(n, float(creux)); trous = [(x, y) for x, y in zip([0.0] + [b for _, b in L], [a for a, _ in L] + [longueur]) if y - x > .05]
+    for x, y in trous: c[int(x * fr):int(y * fr) + 1] = devant if y - x >= 2.5 or any(p < y and q > x for p, q in montre) else 0.0
+    for a, b in explique: i, j = max(0, int((a - .1) * fr)), int((b + .1) * fr); c[i:j] = np.minimum(c[i:j], creux / 2)
+    for a, b in L: c[max(0, int((a - .1) * fr)):int((b + .15) * fr)] = creux
+    for i in range(1, n): c[i] = min(c[i], c[i - 1] + 17 / fr)
+    for i in range(n - 2, -1, -1): c[i] = min(c[i], c[i + 1] + 30 / fr)
+    k = np.hanning(int(.16 * fr) | 1); m = len(k) // 2; return np.convolve(np.pad(c, m, mode="edge"), k / k.sum(), "valid"), [(round(x, 2), round(y, 2)) for x, y in trous if y - x >= .8]
+
+
+def bande(plan, longueur, sortie, dossier, parle=(), volume=-19.0, creux=-12.0, pics=None, devant=4.0, montre=(), explique=()):
     """La bande musicale, déjà montée et déjà sous la voix (m4a).
     plan    : [{"m": nom, "de": s dans le morceau, "a": début, "fin": fin, "db": 0, "entree": s, "sortie": s}] ; "fin" d'un morceau peut
               dépasser le début du suivant (ils se croisent) ; "coupe": True : arrêt net (gag, pause)
-    parle   : [(début, fin)] où Ewan parle (temps de la vidéo finie) : la musique y descend de `creux` dB
+    parle, montre, explique, creux, devant : voir niveaux() (temps de la vidéo finie)
     volume  : niveau de la musique seule, LUFS"""
     cat = json.load(open(f"{ICI}/musique.json")); N = int(longueur * SR); y = np.zeros((N, 2))
     for p in plan:
         x = lire(f"{dossier}/{p['m']}.mp3"); g = 10 ** ((volume - cat[p["m"]]["lufs"] + p.get("db", 0)) / 20); i0, i1 = int(p["a"] * SR), min(N, int(p["fin"] * SR)); k0 = int(p.get("de", 0) * SR); s = x[k0:k0 + i1 - i0] * g
         if len(s) < i1 - i0: s = np.concatenate([s, np.zeros((i1 - i0 - len(s), 2))])
         n = len(s); t = np.arange(n) / SR; e = np.clip(t / max(.004, p.get("entree", .02)), 0, 1); e = e * (np.clip((n / SR - t) / (.012 if p.get("coupe") else max(.02, p.get("sortie", .6))), 0, 1)); y[i0:i1] += s * np.sin(e * np.pi / 2)[:, None]
-    # sous la voix : on descend un peu avant (0,18 s), on remonte doucement (0,7 s), sans pomper entre deux phrases
-    fr = 200; c = np.zeros(int(longueur * fr) + 2)
-    for a, b in sorted(parle): c[max(0, int((a - .18) * fr)):int((b + .25) * fr)] = 1
-    d = np.zeros_like(c); v = 0.0
-    for i in range(len(c)): v += (c[i] - v) * (1 - np.exp(-1 / fr / (.07 if c[i] > v else .32))); d[i] = v
-    duck = np.interp(np.arange(N) / SR, np.arange(len(d)) / fr, d); y *= (10 ** (creux * duck / 20))[:, None]
+    d, _ = niveaux(longueur, parle, creux, devant, montre, explique); y *= (10 ** (np.interp(np.arange(N) / SR, np.arange(len(d)) / 200, d) / 20))[:, None]
     pk = np.abs(y).max(); y = y / pk * .89 if pk > .89 else y
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "aac", "-b:a", "112k", "-movflags", "+faststart", sortie], input=y.astype(np.float32).tobytes(), check=True)
     return {"pic": round(float(np.abs(y).max()), 3), "mo": round(os.path.getsize(sortie) / 1e6, 2), "lufs": lufs(sortie)}

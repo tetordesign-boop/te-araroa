@@ -70,6 +70,12 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
 ## Le son
 
 - **Sa voix** : un seul marmonnement doux par réplique, jamais un son par syllabe (la première voix, aiguë, était « énervante »).
+- **Le volume de la musique** (Ewan, 30 déc.) : elle monte quand il montre quelque chose sans parler, elle descend quand il parle
+  ou qu'on explique. `v.musique()` le fait seul à partir de ses phrases ; `v.montre(a, b)` pour un beau moment plus court que
+  2,5 s, `v.explique(a, b)` pour un schéma sans voix. Choisir le passage du morceau pour que le refrain tombe sur les images.
+- **Ses musiques à lui** : il donnera une playlist. S'en servir pour trouver le même genre en libre de droits, à mettre dans la
+  vidéo. Un morceau connu ne s'incruste pas : TikTok peut couper le son. Pour un morceau précis : export sans musique (Réglages,
+  « Musique »), puis « Ajouter un son » dans TikTok ; là, un seul volume pour tout le morceau.
 - **La musique** : moderne (lo-fi, hip-hop, électro, funk, synthé), jamais les morceaux « vidéo d'entreprise » ou de dessin animé.
   Discrète : 5 dB sous sa voix quand il se tait, 16 dB dessous quand il parle.
 - **Les effets** : peu, et bas.
