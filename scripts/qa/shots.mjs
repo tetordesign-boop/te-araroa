@@ -484,6 +484,22 @@ const studioSong = (id) => async (p) => {
   }
 };
 
+// the loudness line of the video's own sound, across two pauses (one at the very end): exported in Safari's engine
+const studioVoice = (id) => async (p) => {
+  const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname, quiet = () => p.waitForSelector(".busy", { state: "detached", timeout: 90000 }).catch(() => {});
+  p.on("dialog", (d) => void d.accept());
+  await p.evaluate((json) => {
+    try { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); } catch (_) {}
+    const real = window.fetch;
+    window.fetch = (u, o) => /\/packs\/[^/]+\.json/.test(String(u?.url ?? u)) ? Promise.resolve(new Response(json, { headers: { "content-type": "application/json" } })) : real(u, o);
+  }, readFileSync(fx("voice.json"), "utf8"));
+  await p.locator(".cta input[type=file]").setInputFiles(fx("rush-talk.mp4")); await p.waitForSelector(".finish .step", { timeout: 120000 }); await quiet();
+  await p.getByRole("button", { name: "Récupérer de Claude" }).click(); await p.waitForTimeout(4000); await quiet();
+  await p.getByRole("button", { name: "Exporter la vidéo" }).click(); await p.locator(".sheet__card").getByText(/C'est prêt|L'export n'a pas marché/).first().waitFor({ timeout: 330000 }).catch(() => {});
+  console.log(`  ${id} SAYS:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 160)).catch(() => "no result"));
+  const dl = p.waitForEvent("download", { timeout: 60000 }).catch(() => null); await p.locator('button:has-text("Enregistrer ou partager")').click().catch(() => {}); const d = await dl; if (d) await d.saveAs(`${OUT}/${id}.mp4`);
+};
+
 // Rushs says when a newer version is online, and one tap reloads it (version.json made to differ from this build)
 const studioUpdate = (id) => async (p) => {
   await p.route("**/studio/version.json*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "zzzzzzzz" }) }));
@@ -595,6 +611,7 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "r-studio-duo-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDuo("r-studio-duo-wk") },
   { id: "r-studio-doc-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDoc("r-studio-doc-wk") },
   { id: "r-studio-song-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioSong("r-studio-song-wk") },
+  { id: "r-studio-voice-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioVoice("r-studio-voice-wk") },
   { id: "r-studio-update", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update") },
   { id: "r-studio-update-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update-wk") },
   // the map's loading settings (December 2026): the card, the light map, the relief up close, the diagnostic panel
