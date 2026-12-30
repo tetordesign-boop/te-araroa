@@ -308,8 +308,8 @@ describe("Claude in the video", () => {
     expect(audibleSfx(p).map((c) => [c.id, c.gain])).toEqual([["b", 0.2]]);
   });
   it("knows the receipt, the end card and Claude's introduction, whose line may break where he wants", () => {
-    const p = project(rush(1080, 1920, 20)), e = sanitizeFinish({ motion: [{ kind: "ticket", start: 1, end: 5, text: "A|B", items: ["X|Y"], to: 300, sub: "AÏE|OUCH", marks: [0.2, 1, 2] }, { kind: "outro", start: 17, end: 20, text: "LIEN EN BIO|LINK IN BIO" }, { kind: "coeurs", start: 10, end: 14, from: 5, to: 5, marks: [1, 2], data: [1, 0.5] }, { kind: "bot", start: 6, end: 9, lines: [{ t: 0.4, fr: "Son IA de poche.\nIl marche, je commente.", en: "Hi", name: true }] }] }, p);
-    expect(e.motion?.map((m) => m.kind).sort()).toEqual(["bot", "coeurs", "outro", "ticket"]);
+    const p = project(rush(1080, 1920, 20)), e = sanitizeFinish({ motion: [{ kind: "ticket", start: 1, end: 5, text: "A|B", items: ["X|Y"], to: 300, sub: "AÏE|OUCH", marks: [0.2, 1, 2] }, { kind: "outro", start: 17, end: 20, text: "LIEN EN BIO|LINK IN BIO" }, { kind: "plante", start: 15, end: 16, text: "KM", to: 141.6, track: [540, 900, 1, 0, 541, 901, 1.01, 0], mask: [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], []] }, { kind: "sandfly", start: 16, end: 17, text: "2 à 3 mm" }, { kind: "coeurs", start: 10, end: 14, from: 5, to: 5, marks: [1, 2], data: [1, 0.5] }, { kind: "bot", start: 6, end: 9, lines: [{ t: 0.4, fr: "Son IA de poche.\nIl marche, je commente.", en: "Hi", name: true }] }] }, p);
+    expect(e.motion?.map((m) => m.kind).sort()).toEqual(["bot", "coeurs", "outro", "plante", "sandfly", "ticket"]);
     const bot = e.motion?.find((m) => m.kind === "bot"); expect(bot?.lines?.[0]).toMatchObject({ name: true, fr: "Son IA de poche.\nIl marche, je commente." });
     expect(syllables("a b\nc d").at(-1)?.w).toBe(3);
   });

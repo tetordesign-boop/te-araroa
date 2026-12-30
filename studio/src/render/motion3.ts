@@ -190,6 +190,8 @@ function day(c: Ctx, m: MotionLayer, t: number, len: number) {
     }
     c.save();
     c.translate(tx, ty);
+    // ("tombe": one of its nails gives way, it swings from the other)
+    if (m.items?.[2] === "tombe") { const f = t - mark(m, 0, 1.45); if (f > 0) { const px = -T * 0.4, py = T * 0.24, ang = -1.12 * (1 - Math.exp(-2.6 * f) * Math.cos(6.4 * f)); c.translate(px, py); c.rotate(ang); c.translate(-px, -py); } }
     c.rotate(ring(after, 26, 7) * 0.09 + (1 - k) * 0.4);
     c.scale(Math.max(0, k), Math.max(0, k));
     const sx = Math.cos(a), th = Math.sin(a) * 34 * S, layers = Math.max(1, Math.ceil(Math.abs(th) * U / 2));

@@ -82,7 +82,9 @@ export type MotionKind = "chip" | "count" | "map" | "profile" | "link" | "pulse"
   // the documentary cut: the picture itself remade (render/doc.ts)
   | "doc"
   // a till receipt, the end card, hearts to lose (render/motion5.ts)
-  | "ticket" | "outro" | "coeurs";
+  | "ticket" | "outro" | "coeurs"
+  // motions that hold on to the picture, and small 3D (render/motion6.ts, toy3d.ts)
+  | "camper" | "feux" | "batons" | "plante" | "balise" | "pipette" | "bazar" | "replay" | "sandfly";
 
 /** A word behind him (or in front), as wide as `fit` of the frame, its foot at `y`. With `to`, a number counting up. */
 export interface DocWord { s: string; t: number; y: number; x?: number; fit?: number; high?: number; tall?: number; until?: number; front?: boolean; tone?: "ink" | "light" | "tint"; from?: number; to?: number; len?: number }
@@ -128,6 +130,8 @@ export interface BotLine {
   hot?: string;
   /** his name in big letters over the line: he introduces himself */
   name?: boolean;
+  /** the words on his tag (his name otherwise) */
+  tag?: string;
   /** 1 = his usual pace */
   speed?: number;
   /** the bubble's widest line, units of 1080 */
@@ -169,6 +173,10 @@ export interface MotionLayer {
   at?: number[];
   /** scenes: numbers (relief: [lng, lat, radius km]; player: the music's bands, frame by frame, 0..100) */
   data?: number[];
+  /** where the scenery goes while the camera moves: [x, y, scale, angle] a picture, 30 a second (units of a 1080-wide frame) */
+  track?: number[];
+  /** the edge of who walks in front, picture by picture: [x, y, x, y, …] */
+  mask?: number[][];
   /** relief: the coast, rings of [lng, lat] */
   land?: number[][][];
   /** relief: its pins and the names on the water */
@@ -216,7 +224,7 @@ export interface SubWord {
    * its English */
   pin?: { x: number; y: number; until: number; en?: string };
 }
-export type WordFx = "eau" | "monte" | "descend" | "dort" | "casse" | "tombe" | "lourd" | "marche" | "brille" | "froid" | "compte" | "tampon" | "vite" | "cri";
+export type WordFx = "eau" | "monte" | "descend" | "dort" | "casse" | "tombe" | "lourd" | "marche" | "brille" | "froid" | "compte" | "tampon" | "vite" | "cri" | "feu" | "glisse";
 /** A subtitle: the French word by word, the English under it (render/subs.ts). */
 export interface Sub {
   id: string;

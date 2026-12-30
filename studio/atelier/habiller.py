@@ -10,7 +10,7 @@ KIT = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/medi
 SONS = set(re.findall(r'^\s*"([a-z0-9-]+)":', KIT, re.M))
 FX = re.findall(r'"(\w+)"', re.search(r"export const FX[^=]*= \[(.*?)\]", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/render/mots.ts")).read())[1])
 # un bruit discret pour les mots qui jouent (nom, retard, dB)
-BRUITS = {"eau": ("props-splash", .05, -23), "lourd": ("impact-medium-soft", .17, -17), "casse": ("impact-medium-soft", .02, -18), "tombe": ("notification-failure-deflate", .4, -25), "brille": ("shimmer-short-soft", .15, -25), "froid": ("shimmer-short-soft", .1, -27), "compte": ("data-countup-short", 0, -22), "tampon": ("impact-medium-soft", .06, -18), "vite": ("whoosh-fast-soft", .08, -20)}
+BRUITS = {"feu": ("whoosh-medium-soft", 0, -20), "glisse": ("swish-soft", .02, -17), "eau": ("props-splash", .05, -23), "lourd": ("impact-medium-soft", .17, -17), "casse": ("impact-medium-soft", .02, -18), "tombe": ("notification-failure-deflate", .4, -25), "brille": ("shimmer-short-soft", .15, -25), "froid": ("shimmer-short-soft", .1, -27), "compte": ("data-countup-short", 0, -22), "tampon": ("impact-medium-soft", .06, -18), "vite": ("whoosh-fast-soft", .08, -20)}
 # Claude parle familier, sans insultes (Ewan, 29 déc.) : un gros mot est rare (un par vidéo au plus) et toujours masqué
 GROS = r"\b(putain|merde|bordel|chi(?:er|ant|asse)|conn?(?:ard|asse|erie)?s?|cul|foutre|gueule|encul\w*|salop\w*|couilles?|bite|fuck\w*|shit\w*|damn|bitch|ass(?:hole)?|bloody)\b"
 def masque(texte):
@@ -157,12 +157,12 @@ class Vlog:
         self.sfx.append(c)
 
     # ---- Claude (temps de la vidéo finie). say : (t, fin, français, anglais, {hot, w, humeur, db, speed})
-    def claude(self, a, b, x=.24, y=.67, size=1.0, enter="left", leave=None, acts=((0, "idle"),), say=(), bruit=True, **kw):
+    def claude(self, a, b, x=.24, y=.67, size=1.0, enter="left", leave=None, acts=((0, "idle"),), say=(), bruit=True, aparte=False, **kw):
         L = []
         for t, fin, fr, en, *o in say:
             fr, k1 = masque(fr); en, _ = masque(en); self.gros += k1; o = dict(o[0]) if o else {}; h, db, sp = o.pop("humeur", 0), o.pop("db", None), o.get("speed", 1); need = parle.duree(fr, sp)
             if fin - t < need + .55: print(f"  ! trop court pour lire : {fr!r} ({fin - t:.1f} s, il en faut {need + .55:.1f})")
-            if any(x < fin - .1 and q > t + .1 for x, q in self.parle): print(f"  ! deux textes à la fois : {fr!r} pendant qu'Ewan parle. Une mimique sans texte, ou une pause.")
+            if not aparte and any(x < fin - .1 and q > t + .1 for x, q in self.parle): print(f"  ! deux textes à la fois : {fr!r} pendant qu'Ewan parle. Une mimique sans texte, ou une pause.")
             if db is None: db = -18 if any(x < t + need and y > t for x, y in self.parle) else -13  # plus bas s'il coupe la parole
             L.append({"t": round(t - a, 3), "end": round(fin - a, 3), "fr": fr, "en": en, **o})
             if bruit: self.sfx += [{"id": f"v{len(self.sfx)}-{i}", **c} for i, c in enumerate(parle.cues(fr, t, db, sp, h, self.voix_claude, self.ton))]
