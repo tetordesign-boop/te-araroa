@@ -117,7 +117,7 @@ function draw(c: Ctx, U: number, VH: number, s: Sub, t: number, lang: SubLang) {
       c.restore(); continue;
     }
     if (a < 0) { // not said yet: there, in the shade, so the eye can read ahead
-      const k = easeOut((t - s.start - p.row * 0.04) / 0.14); c.save(); c.globalAlpha *= 0.5 * k; c.translate(0, (1 - k) * 10); setFr(c, p.px); shadow("rgba(5,10,22,0.8)", 10, 2); c.fillStyle = "#FFFFFF"; c.fillText(p.w.s, p.x, p.y); c.restore(); continue;
+      const k = easeOut((t - s.start - p.row * 0.04) / 0.14); c.save(); c.globalAlpha *= 0.62 * k; c.translate(0, (1 - k) * 10); setFr(c, p.px); c.lineJoin = "round"; c.lineWidth = p.px * 0.1; c.strokeStyle = "rgba(8,14,28,0.78)"; shadow("rgba(5,10,22,0.6)", 12, 3); c.strokeText(p.w.s, p.x, p.y); shadow("transparent", 0, 0); c.fillStyle = "#DCE3F0"; c.fillText(p.w.s, p.x, p.y); c.restore(); continue;
     }
     // said: it jumps up on a spring, turned a little one way or the other
     const boom = p.w.k === "boom", k = spring(a, 23, 0.5), z = p.w.k === "big" || boom ? lerp(boom ? 1.75 : 1.42, 1, backOut(a / 0.22)) : lerp(0.84, 1, k), on = (p.i === now || (p.i === now - 1 && t - words[now].t < 0.13)) && !(p.w.pin && t >= leaves(p.w));

@@ -3,6 +3,7 @@
 
 import { decodeAudio } from "../media/music";
 import { levelAt } from "../media/song";
+import { voiceChain } from "../media/voice";
 import { loadFile } from "../db";
 import { editLength, pieceAt } from "../brain/edit";
 import { audibleMusic, audibleSfx, outSize, visibleMotion } from "../brain/finish";
@@ -30,6 +31,8 @@ export class Player {
   private routed = false;
   /** the video's own sound, as loud as Claude set it at each moment */
   private own: GainNode | null = null;
+  private clean: ReturnType<typeof voiceChain> | null = null;
+  private cleaned = false;
   private audio: AudioContext | null = null;
   private music: { key: string; buffer: AudioBuffer } | null = null;
   private musicNode: AudioBufferSourceNode | null = null;
@@ -180,7 +183,8 @@ export class Player {
     this.routed = true;
     try {
       const own = (this.own = this.audio.createGain());
-      this.audio.createMediaElementSource(this.video).connect(own).connect(this.audio.destination);
+      const v = (this.clean = voiceChain(this.audio, (this.cleaned = !!this.project?.edit.voice?.length)));
+      this.audio.createMediaElementSource(this.video).connect(v.input); v.output.connect(own).connect(this.audio.destination);
       this.video.muted = false;
     } catch { /* stays muted */ }
   }
@@ -211,6 +215,7 @@ export class Player {
       this.t = this.t0 + (performance.now() - this.startedAt) / 1000;
       if (this.t >= this.length) { this.pause(); void this.seek(0); return; }
       const cur = pieceAt(this.project.edit, this.t), vid = this.video, lv = this.project.edit.voice;
+      if (this.clean && !!lv?.length !== this.cleaned) this.clean.set((this.cleaned = !!lv?.length));
       if (this.own && this.audio && vid) this.own.gain.setTargetAtTime(lv?.length ? levelAt(lv, vid.currentTime) : 1, this.audio.currentTime, 0.02);
       if (cur && vid) {
         if (cur.seg.hold) {

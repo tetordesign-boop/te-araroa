@@ -307,6 +307,12 @@ describe("Claude in the video", () => {
     const p = { edit: { sfx: [{ id: "a", kind: "bot-m1", t: 1, gain: 0.5 }, { id: "b", kind: "swish-soft", t: 2, gain: 0.5 }], botGain: 0, sfxGain: 0.5 } } as unknown as Project;
     expect(audibleSfx(p).map((c) => [c.id, c.gain])).toEqual([["b", 0.2]]);
   });
+  it("knows the receipt, the end card and Claude's introduction, whose line may break where he wants", () => {
+    const p = project(rush(1080, 1920, 20)), e = sanitizeFinish({ motion: [{ kind: "ticket", start: 1, end: 5, text: "A|B", items: ["X|Y"], to: 300, sub: "AÏE|OUCH", marks: [0.2, 1, 2] }, { kind: "outro", start: 17, end: 20, text: "LIEN EN BIO|LINK IN BIO" }, { kind: "bot", start: 6, end: 9, lines: [{ t: 0.4, fr: "Son IA de poche.\nIl marche, je commente.", en: "Hi", name: true }] }] }, p);
+    expect(e.motion?.map((m) => m.kind).sort()).toEqual(["bot", "outro", "ticket"]);
+    const bot = e.motion?.find((m) => m.kind === "bot"); expect(bot?.lines?.[0]).toMatchObject({ name: true, fr: "Son IA de poche.\nIl marche, je commente." });
+    expect(syllables("a b\nc d").at(-1)?.w).toBe(3);
+  });
   it("speaks at a steady pace: every word has its syllables, in order", () => {
     const s = syllables("Trois jours sans douche. Je précise, au cas où, 22 km.");
     expect(new Set(s.map((x) => x.w)).size).toBe(11);

@@ -5,7 +5,7 @@
 
 import * as T from "three";
 import type { Look, Pose } from "./bot";
-import { setFace as face } from "./faces";
+import { archivo, setFace as face } from "./faces";
 
 type Ctx = CanvasRenderingContext2D;
 const FLOOR = 158, clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -322,11 +322,11 @@ class Figurine {
     });
     this.root.updateMatrixWorld(true); this.skull.getWorldPosition(this.uHead.value);
   }
-  /** the words on his sign, in his handwriting */
+  /** the words on his sign, in the subtitles' letters */
   private write(text: string) {
     if (this.board.text === text) return; this.board.text = text; const [f, e] = text.split("|"), g = this.board.group; g.clear(); g.position.x = 0;
-    const probe = document.createElement("canvas").getContext("2d")!; face(probe, `700 120px "Caveat", cursive`); const w = Math.max(270, probe.measureText(f ?? "").width + 90), h = e ? 240 : 200;
-    this.board.mat.map?.dispose(); this.board.mat.map = picture(Math.ceil(w), h, (c) => { c.fillStyle = "#FBF4E4"; c.fillRect(0, 0, w, h); c.textAlign = "center"; c.textBaseline = "middle"; face(c, `700 120px "Caveat", cursive`); c.fillStyle = "#1F1712"; c.fillText(f ?? "", w / 2, e ? 88 : 104); if (e) { face(c, `700 70px "Caveat", cursive`); c.fillStyle = "#C2480A"; c.fillText(e, w / 2, 186); } }); this.board.mat.needsUpdate = true;
+    const probe = document.createElement("canvas").getContext("2d")!; face(probe, `900 92px ${archivo(100)}`); const w = Math.max(270, probe.measureText(f ?? "").width + 90), h = e ? 240 : 200;
+    this.board.mat.map?.dispose(); this.board.mat.map = picture(Math.ceil(w), h, (c) => { c.fillStyle = "#FBF4E4"; c.fillRect(0, 0, w, h); c.textAlign = "center"; c.textBaseline = "middle"; face(c, `900 92px ${archivo(100)}`); c.fillStyle = "#1F1712"; c.fillText(f ?? "", w / 2, e ? 88 : 104); if (e) { face(c, `800 50px ${archivo(100)}`); c.fillStyle = "#C2480A"; c.fillText(e, w / 2, 186); } }); this.board.mat.needsUpdate = true;
     const W = w / 310, H = h / 310; g.position.x = W * 0.3; const wood = new T.MeshStandardMaterial({ color: "#D9A768", roughness: 0.7 }), box = new T.Mesh(new T.BoxGeometry(W + 0.05, H + 0.05, 0.045), wood), page = new T.Mesh(new T.PlaneGeometry(W, H), this.board.mat); page.position.z = 0.024; box.castShadow = true; for (const o of [box, page]) { o.frustumCulled = false; o.receiveShadow = true; g.add(o); }
   }
 

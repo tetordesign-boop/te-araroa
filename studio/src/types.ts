@@ -80,7 +80,9 @@ export type MotionKind = "chip" | "count" | "map" | "profile" | "link" | "pulse"
   // Claude, the little chibi (render/claude.ts), and his full-screen explanations (render/motion4.ts)
   | "bot" | "brief" | "tally" | "fiche" | "freeze"
   // the documentary cut: the picture itself remade (render/doc.ts)
-  | "doc";
+  | "doc"
+  // a till receipt, and the end card (render/motion5.ts)
+  | "ticket" | "outro";
 
 /** A word behind him (or in front), as wide as `fit` of the frame, its foot at `y`. With `to`, a number counting up. */
 export interface DocWord { s: string; t: number; y: number; x?: number; fit?: number; high?: number; tall?: number; until?: number; front?: boolean; tone?: "ink" | "light" | "tint"; from?: number; to?: number; len?: number }
@@ -122,8 +124,10 @@ export interface BotLine {
   end?: number;
   fr: string;
   en?: string;
-  /** words set in orange, separated by spaces */
+  /** words set in his colour, separated by spaces */
   hot?: string;
+  /** his name in big letters over the line: he introduces himself */
+  name?: boolean;
   /** 1 = his usual pace */
   speed?: number;
   /** the bubble's widest line, units of 1080 */

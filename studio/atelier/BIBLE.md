@@ -42,7 +42,13 @@ Ce que Claude relit avant chaque vidéo. Le duo fait la série : le sentier est 
 
 - Quand Ewan parle, Claude se tait : au mieux une mimique, petit, sans texte. Il ne parle que dans un silence ou pendant une pause
   (`pauses=`, l'image attend). `habiller.py` prévient quand deux textes se croisent.
-- Pas de bulle, pas de fond blanc : son écriture à la main, à côté de lui, sur l'image.
+- Pas de bulle, pas de fond blanc : à côté de lui, sur l'image, **les lettres des sous-titres, en violet** (Ewan, 30 déc. : « la DA de son
+  texte est chelou », c'était une écriture à la main). La bande violette glisse de mot en mot comme l'orange sous Ewan : orange = Ewan,
+  violet = Claude. Son nom sur une petite étiquette au-dessus, à chaque fois.
+- **Il se présente dans chaque vidéo** (Ewan, 30 déc. : « il faut que le Claude s'introduise sinon c'est bizarre ») : `v.presente(...)`, vers
+  3 s, après la première phrase. L'image s'arrête 3,3 s, il tombe du haut, CLAUDE en grosses lettres violettes, et une ligne :
+  « Son IA de poche. Il …, je … » (jour 4 : « Il marche, je commente », jour 5 : « Il dépense, je compte »). La pause se cale sur un
+  vrai silence (`calme(dossier, a, b)`), jamais au milieu d'un mot.
 - Il reste petit (`size` autour de 1, 1,4 au plus quand il arrête la bande). C'est un élément en plus, jamais l'image.
 - Le texte est vers le milieu de l'écran (`y` = .6), petit, l'anglais dessous en lettres droites, jamais en italique.
 
@@ -88,11 +94,15 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
   musique libre joue partout : c'est la même vidéo pour les autres réseaux. YouTube bloque un Short de plus d'une
   minute avec un morceau reconnu ; Instagram peut couper le son.
 - **La musique** : moderne (lo-fi, hip-hop, électro, funk, synthé), jamais les morceaux « vidéo d'entreprise » ou de dessin animé.
-  17 dB sous sa voix quand il parle, 5 dB dessous dans un court silence, 1 dB dessous quand il montre.
+  18 dB sous sa voix quand il parle, 5 dB dessous dans un court silence, 1 dB dessous quand il montre.
 - **Les effets** : peu, et bas.
-- **Sa voix d'un plan à l'autre** : le vent, la distance et le moteur la font varier de 15 dB. `v.egalise()` la remet d'aplomb ;
-  `calme=[(a,b,dB)]` baisse un passage bruyant où il ne parle pas (le van du jour 4).
-- **La fin** : jamais coupée au dernier mot. 1,5 s de plus, la musique qui s'éteint, « lien en bio » lisible.
+- **Sa voix, d'abord** (Ewan, 30 déc. : « on entend pas très bien la voix par moment »). Elle varie de 15 dB d'un plan à l'autre. `v.egalise()`
+  met chaque morceau de phrase au même volume, sur la voix seule, et Rushs coupe les graves du vent et des moteurs ; lire ses « ! ».
+  `calme=[(a,b,dB)]` baisse un passage bruyant où il se tait. Contrôle : repasser l'export dans `entendre.py`, tout doit se reconnaître.
+- **Les sous-titres tombent pile** : toujours `entendre.py` avant d'écrire (le vrai instant de chaque mot), lire « entendu mais pas
+  écrit », et `candidats.py` pour un passage flou. Jour 4 : une demi-seconde de décalage et « 75 km » sur la mauvaise phrase.
+- **La fin, la même à chaque vidéo** : `v.fin(...)`, l'écran passe à l'orange sur son dernier mot, LIEN EN BIO en grosses lettres, puis l'au
+  revoir de Claude, la musique qui s'éteint. L'ancienne pastille turquoise (`link`) n'était pas de la même DA (Ewan, 30 déc.) : ne plus s'en servir.
 
 ## Le montage « documentaire » (Ewan, 30 déc. : « apprends à faire ça »)
 
@@ -130,4 +140,6 @@ noir. Il est détouré de sa propre image, un mot énorme passe derrière sa tê
 
 - *Démo (28 déc.)*, extrait du vlog 3 : la cafetière, les genoux, « lave-toi, merde ».
 - *Jour 4 (30 déc.)*, Anakiwa → Havelock : « EASY ! » → arrêt, la carte et les stats du jour (sa demande), « presque plat » ;
-  Claude fait du stop, pancarte NELSON, sans un mot ; « À Nelson, il y a des douches. » Fil à reprendre au jour de repos : la douche.
+  Claude fait du stop, pancarte NELSON, sans un mot ; « À Nelson, il y a des douches. »
+- *Jour 5 (30 déc.)*, repos à Nelson : le ticket de caisse (`v.ticket` : ce qu'on voit dans le caddie, le total qu'il dit), « C'est qui
+  qui porte ? Pas moi. », la semoule notée « à Claude ». Fin : « Profite de la douche : neuf jours sans. » (9 jours d'autonomie, sur son site).

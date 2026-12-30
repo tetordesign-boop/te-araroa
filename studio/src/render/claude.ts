@@ -1,4 +1,4 @@
-// Claude on the screen: the little figurine (bot.ts, figurine.ts) comes in, says something to Ewan (his handwriting on the picture, the
+// Claude on the screen: the little figurine (bot.ts, figurine.ts) comes in, says something to Ewan (the subtitles' letters, in his violet, the
 // English under it), acts, and leaves. One motion layer of kind "bot" is one appearance: `beats` are his acts, `lines` what he says.
 // Units of a 1080-wide frame, like motion3.ts.
 
@@ -21,7 +21,7 @@ function spring(t: number, w = 15, z = 0.45): number {
 }
 
 /** the words of a line; a « ? » or a « ! » stays with its word */
-const wordsIn = (s: string) => s.trim().replace(/ ([?!:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0").split(/ +/).filter(Boolean);
+const wordsIn = (s: string) => s.replace(/\n/g, " ").trim().replace(/ ([?!:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0").split(/ +/).filter(Boolean);
 
 /** When each syllable of a line is said, s from the line's start (his mouth, his voice's little sounds and the words
  * coming up all follow it). About 9 syllables a second, a breath at the commas, more at the full stops. */
@@ -50,11 +50,13 @@ function voiceAt(text: string, t: number, speed: number): number {
 interface Row { words: { s: string; x: number; i: number }[]; w: number }
 function wrap(c: Ctx, text: string, max: number): Row[] {
   const sp = c.measureText("n n").width - c.measureText("nn").width, rows: Row[] = [{ words: [], w: 0 }];
-  wordsIn(text).forEach((s, i) => {
-    const w = c.measureText(s).width; let r = rows[rows.length - 1];
+  let i = -1;
+  // ("\n": a line that starts there whatever its length)
+  text.trim().split("\n").forEach((part, k) => wordsIn(part).forEach((s, j) => {
+    i++; const w = c.measureText(s).width; let r = rows[rows.length - 1]; if (k && !j) { r = { words: [], w: 0 }; rows.push(r); }
     if (r.words.length && r.w + sp + w > max) { r = { words: [], w: 0 }; rows.push(r); }
     const x = r.words.length ? r.w + sp : 0; r.words.push({ s, x, i }); r.w = x + w;
-  });
+  }));
   return rows;
 }
 /** the narrowest width that keeps the same number of rows: lines of even length, no orphan word */
@@ -64,35 +66,55 @@ function balance(c: Ctx, text: string, max: number): Row[] {
   return wrap(c, text, hi);
 }
 
-const INK = "#1F1712", HAND = (px: number) => `700 ${px.toFixed(1)}px "Caveat", cursive`;
+/** his colour: his strip slides from word to word, as the orange one does under Ewan's */
+const VIOLET = "#7C46F0", VIOLET2 = "#5B25D6", SOFT = "#CDB6FF", DARK = "rgba(8,14,28,0.8)";
 /**
- * What he says: no bubble, only his handwriting beside him, on the picture, the English small and plain under it. Three
- * little strokes of the marker go from him to his words, which come up as he says them. (hx, hy): the middle of his
- * head; `r` half its width.
+ * What he says, beside him: the subtitles' letters, smaller, his name on a tag first so that anyone knows who talks, the
+ * English under it. With `name`, he introduces himself: his name comes down in thick letters instead of the tag.
+ * (hx, hy): the middle of his head; `r` half its width.
  */
 function words(c: Ctx, l: BotLine, t: number, len: number, hx: number, hy: number, r: number, VH: number, size: number) {
-  const s = hx < VW / 2 ? 1 : -1, px = 70 * size, pe = 29 * size, room = (s > 0 ? VW - 54 - hx : hx - 54) - r - 62, max = Math.min((l.w ?? 520) * size, room);
+  const s = hx < VW / 2 ? 1 : -1, px = 45 * size, pe = 29 * size, gap = 40, room = (s > 0 ? VW - 48 - hx : hx - 48) - r - gap, max = Math.min((l.w ?? 580) * size, room);
   c.save(); c.textBaseline = "alphabetic"; c.textAlign = "left"; c.lineJoin = c.lineCap = "round";
-  const ff = () => face(c, HAND(px)), fe = () => face(c, `600 ${pe.toFixed(1)}px ${archivo(100)}`);
-  ff(); const A = balance(c, l.fr, max); fe(); const B = l.en ? balance(c, l.en, max * 0.92) : [];
-  const la = px * 0.86, le = pe * 1.22, w = Math.max(...A.map((q) => q.w), ...B.map((q) => q.w)), h = A.length * la + (B.length ? 10 * size + B.length * le : 0);
-  const x0 = s > 0 ? hx + r + 62 : hx - r - 62 - w, y0 = clamp(hy - h / 2, VH * 0.05, VH * 0.83 - h), out = clamp((t - (len - 0.16)) / 0.16);
+  const ff = (k = 1) => face(c, `900 ${(px * k).toFixed(1)}px ${archivo(112)}`), fe = () => face(c, `600 ${pe.toFixed(1)}px ${archivo(100)}`), ft = (q: number) => face(c, l.name ? `italic 900 ${q.toFixed(1)}px ${archivo(122)}` : `900 ${q.toFixed(1)}px ${archivo(118)}`);
+  ff(); const A = balance(c, l.fr, max); fe(); const B = l.en ? balance(c, l.en, max * 0.94) : [];
+  let pt = (l.name ? 104 : 25) * size; ft(pt); let wt = c.measureText("CLAUDE").width; if (wt > max) { pt *= max / wt; ft(pt); wt = c.measureText("CLAUDE").width; }
+  const la = px * 1.2, le = pe * 1.22, tag = l.name ? pt * 1.06 : pt * 1.52 + 12 * size, h = tag + A.length * la + (B.length ? 8 * size + B.length * le : 0), w = Math.max(wt, ...A.map((q) => q.w), ...B.map((q) => q.w));
+  const x0 = s > 0 ? hx + r + gap : hx - r - gap - w, y0 = clamp(hy - h / 2, VH * 0.05, VH * 0.83 - h), out = clamp((t - (len - 0.16)) / 0.16);
   c.globalAlpha *= 1 - out;
-  const shadow = (col: string, blur: number, dy: number) => { c.shadowColor = col; c.shadowBlur = blur * U; c.shadowOffsetY = dy * U; };
-  // the three strokes
-  for (let i = -1; i <= 1; i++) { const q = easeOut((t - 0.03 * (i + 1)) / 0.16), a = i * 0.5 + 0.03 * Math.sin(Math.floor(t * 7) * 2.1 + i), d0 = r + 6, d1 = d0 + (i ? 15 : 20) * q; if (q <= 0) continue; c.beginPath(); c.moveTo(hx + s * Math.cos(a) * d0, hy + Math.sin(a) * d0); c.lineTo(hx + s * Math.cos(a) * d1, hy + Math.sin(a) * d1); c.strokeStyle = INK; c.lineWidth = 11; c.stroke(); c.strokeStyle = "#FFF9EC"; c.lineWidth = 5; c.stroke(); }
-  const sy = syllables(l.fr, l.speed ?? 1), at = new Map<number, number>(); for (const q of sy) if (!at.has(q.w)) at.set(q.w, q.t);
-  const nf = wordsIn(l.fr).length, ne = l.en ? wordsIn(l.en).length : 1, hot = new Set(wordsIn((l.hot ?? "").toLowerCase())), bare = (q: string) => q.toLowerCase().replace(/^[^\p{L}\d+-]+|[^\p{L}\d%]+$/gu, "");
-  const word = (q: string, x: number, y: number, t0: number, big: number, col: string, hand: boolean) => {
-    const k = easeOut((t - t0) / 0.18); if (k <= 0) return;
-    c.save(); c.globalAlpha *= clamp(k * 1.4); c.translate(x, y + (1 - k) * big * 0.25); if (hand) c.rotate((1 - k) * -0.05);
-    if (hand) { shadow("rgba(10,6,4,0.4)", 7, 2); c.strokeStyle = INK; c.lineWidth = big * 0.105; c.strokeText(q, 0, 0); shadow("transparent", 0, 0); } else { shadow("rgba(5,10,22,0.8)", 9, 2); c.strokeStyle = "rgba(8,14,28,0.55)"; c.lineWidth = 4.5; c.strokeText(q, 0, 0); shadow("transparent", 0, 0); }
-    c.fillStyle = col; c.fillText(q, 0, 0); c.restore();
-  };
-  let y = y0 + px * 0.66;
-  ff(); for (const q of A) { for (const o of q.words) word(o.s, x0 + o.x, y, at.get(o.i) ?? 0, px, hot.has(bare(o.s)) ? "#FF9A4D" : "#FFF9EC", true); y += la; }
-  y += (B.length ? 10 * size : 0) - la + le + px * 0.12;
-  fe(); for (const q of B) { for (const o of q.words) word(o.s, x0 + o.x + 3, y, (at.get(Math.min(nf - 1, Math.floor((o.i / ne) * nf))) ?? 0) + 0.03, pe, "#FFFFFF", false); y += le; }
+  const shadow = (col: string, blur: number, dy: number) => { c.shadowColor = col; c.shadowBlur = blur * U; c.shadowOffsetY = dy * U; }, none = () => shadow("transparent", 0, 0);
+  // the tape, cut a little askew
+  const strip = (x: number, y: number, sw: number, q: number, k: number) => { const pw = sw + q * 0.3, ph = q * 1.06, g = c.createLinearGradient(0, -ph / 2, 0, ph / 2); g.addColorStop(0, VIOLET); g.addColorStop(1, VIOLET2); c.save(); shadow("rgba(5,10,22,0.4)", 16, 5); c.translate(x + sw / 2, y - q * 0.345); c.scale(k, lerp(0.6, 1, k)); c.transform(1, 0, -0.09, 1, 0, 0); c.fillStyle = g; c.beginPath(); c.roundRect(-pw / 2, -ph / 2, pw, ph, q * 0.16); c.fill(); c.restore(); };
+  // his name
+  if (l.name) {
+    [..."CLAUDE"].reduce((x, ch, i) => {
+      const a = t - i * 0.035, k = spring(a, 18, 0.5), cw = c.measureText(ch).width; if (a <= 0) return x + cw;
+      c.save(); c.globalAlpha *= clamp(a / 0.05); c.translate(x + cw / 2, y0 + pt * 0.78 - (1 - k) * 90 * size); c.scale(lerp(1.5, 1, k), lerp(1.5, 1, k)); c.translate(-cw / 2, 0); ft(pt);
+      const D = pt * 0.12, n = Math.max(3, Math.ceil(D * U / 1.3)); for (let q = n; q > 0; q--) { if (q === n) shadow("rgba(0,0,0,0.5)", 26, 12); else none(); c.fillStyle = q > n * 0.55 ? "#3A1690" : VIOLET2; c.fillText(ch, (q / n) * D * 0.32, (q / n) * D); }
+      none(); const g = c.createLinearGradient(0, -pt * 0.74, 0, 0); g.addColorStop(0, "#FFFFFF"); g.addColorStop(1, "#DCCBFF"); c.fillStyle = g; c.fillText(ch, 0, 0); c.restore(); return x + cw;
+    }, x0);
+  } else { const k = spring(t + 0.02, 20, 0.6); if (k > 0.01) { strip(x0 + pt * 0.2, y0 + pt * 1.02, wt, pt, k); c.save(); c.globalAlpha *= clamp(k * 1.5); ft(pt); c.fillStyle = "#FFFFFF"; c.fillText("CLAUDE", x0 + pt * 0.2, y0 + pt * 1.02); c.restore(); } }
+  const lag = l.name ? 0.42 : 0.06, sy = syllables(l.fr, l.speed ?? 1), at = new Map<number, number>(); for (const q of sy) if (!at.has(q.w)) at.set(q.w, q.t + lag);
+  const nf = wordsIn(l.fr).length, ne = l.en ? wordsIn(l.en).length : 1, hot = new Set(wordsIn((l.hot ?? "").toLowerCase()).map((q) => q.replace(/\u00a0/g, " "))), bare = (q: string) => q.toLowerCase().replace(/^[^\p{L}\d+-]+|[^\p{L}\d%€]+$/gu, "").replace(/\u00a0/g, " ");
+  let now = -1; for (const [i, q] of at) if (t >= q) now = Math.max(now, i);
+  const said = sy.length ? sy[sy.length - 1].t + lag + 0.3 : 0;
+  let y = y0 + tag + px * 0.86;
+  for (const q of A) {
+    for (const o of q.words) {
+      const t0 = at.get(o.i) ?? 0, a = t - t0, k = spring(a, 23, 0.55); if (a <= 0) continue;
+      ff(); const cw = c.measureText(o.s).width, on = o.i === now && t < said, hotone = hot.has(bare(o.s));
+      if (on) strip(x0 + o.x, y, cw, px, clamp(spring(a, 26, 0.66), 0, 1.06));
+      c.save(); c.globalAlpha *= clamp(a / 0.05); c.translate(x0 + o.x + cw / 2, y - px * 0.35 + (1 - k) * px * 0.3); c.scale(lerp(0.8, 1, k), lerp(0.8, 1, k)); c.translate(-cw / 2, px * 0.35); ff();
+      if (!on) { shadow("rgba(5,10,22,0.55)", 14, 4); c.strokeStyle = DARK; c.lineWidth = px * 0.11; c.strokeText(o.s, 0, 0); none(); }
+      c.fillStyle = hotone && !on ? SOFT : "#FFFFFF"; c.fillText(o.s, 0, 0); c.restore();
+    }
+    y += la;
+  }
+  y += -la + px * 0.2 + 8 * size + le;
+  for (const q of B) {
+    for (const o of q.words) { const k = easeOut((t - (at.get(Math.min(nf - 1, Math.floor((o.i / ne) * nf))) ?? 0) - 0.03) / 0.18); if (k <= 0) continue; c.save(); c.globalAlpha *= k; fe(); shadow("rgba(5,10,22,0.8)", 9, 2); c.strokeStyle = "rgba(8,14,28,0.6)"; c.lineWidth = 4.5; c.strokeText(o.s, x0 + o.x, y); none(); c.fillStyle = "#FFFFFF"; c.fillText(o.s, x0 + o.x, y); c.restore(); }
+    y += le;
+  }
   c.restore();
 }
 
