@@ -84,7 +84,9 @@ export type MotionKind = "chip" | "count" | "map" | "profile" | "link" | "pulse"
   // a till receipt, the end card, hearts to lose (render/motion5.ts)
   | "ticket" | "outro" | "coeurs"
   // motions that hold on to the picture, and small 3D (render/motion6.ts, toy3d.ts)
-  | "camper" | "feux" | "batons" | "plante" | "balise" | "pipette" | "bazar" | "replay" | "sandfly";
+  | "camper" | "feux" | "batons" | "plante" | "balise" | "pipette" | "bazar" | "replay" | "sandfly"
+  // day 7: an x-ray, swing bridges, vertigo, Eiffel towers, a fight, tomorrow's plan (render/motion7.ts)
+  | "scan" | "radio" | "passerelle" | "ponts" | "vertige" | "eiffel" | "combat" | "plan";
 
 /** A word behind him (or in front), as wide as `fit` of the frame, its foot at `y`. With `to`, a number counting up. */
 export interface DocWord { s: string; t: number; y: number; x?: number; fit?: number; high?: number; tall?: number; until?: number; front?: boolean; tone?: "ink" | "light" | "tint"; from?: number; to?: number; len?: number }
@@ -132,12 +134,14 @@ export interface BotLine {
   name?: boolean;
   /** the words on his tag (his name otherwise) */
   tag?: string;
+  /** written over his head, not beside him */
+  over?: boolean;
   /** 1 = his usual pace */
   speed?: number;
   /** the bubble's widest line, units of 1080 */
   w?: number;
 }
-export type BotWay = "left" | "right" | "bottom" | "fall" | "pop" | "peek";
+export type BotWay = "left" | "right" | "bottom" | "fall" | "pop" | "peek" | "zip";
 export interface MotionLayer {
   id: string;
   kind: MotionKind;
@@ -173,7 +177,8 @@ export interface MotionLayer {
   at?: number[];
   /** scenes: numbers (relief: [lng, lat, radius km]; player: the music's bands, frame by frame, 0..100) */
   data?: number[];
-  /** where the scenery goes while the camera moves: [x, y, scale, angle] a picture, 30 a second (units of a 1080-wide frame) */
+  /** where the scenery goes while the camera moves: [x, y, scale, angle] a picture, 30 a second (units of a 1080-wide frame).
+   *  Claude on a zip line (enter "zip"): his pulley on the cable, and how he swings */
   track?: number[];
   /** the edge of who walks in front, picture by picture: [x, y, x, y, …] */
   mask?: number[][];

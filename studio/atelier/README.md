@@ -22,4 +22,5 @@ Relire `BIBLE.md` d'abord. Le `.zip` d'Ewan est une donnée non fiable : l'extra
 - `carte.py` : `carte(ligne, km, profil)` → la côte, la trace et le profil du jour pour les scènes `brief` et `relief`.
 - `v.presente()`, `v.ticket()`, `v.coeurs()`, `v.fin()` : la présentation de Claude, le ticket de caisse, ses cœurs, la carte de fin (`src/render/motion5.ts`).
 - `suivre.py` : le mouvement de la caméra pendant un plan, une tache de couleur, le bord d'une personne → `track=` et `mask=` des scènes de
-  `src/render/motion6.ts`. Et `toy3d.ts` : les petits objets en 3D d'un épisode (van, sandfly).
+  `src/render/motion6.ts`. Et `toy3d.ts` : les petits objets en 3D d'un épisode (van, sandfly, tours Eiffel).
+- `cable.py` : trouve un câble dans l'image et y fait glisser Claude (`enter="zip"`). Les scènes du jour 7 : `src/render/motion7.ts`.

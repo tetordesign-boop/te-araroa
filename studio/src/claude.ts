@@ -15,6 +15,7 @@ import { FX } from "./render/mots";
 import { KINDS4, PICS } from "./render/motion4";
 import { KINDS5 } from "./render/motion5";
 import { KINDS6 } from "./render/motion6";
+import { KINDS7 } from "./render/motion7";
 
 const safeName = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "projet";
 
@@ -74,7 +75,7 @@ export async function makeFinishZip(project: Project, onProgress: (label: string
 }
 
 const KINDS: TextKind[] = ["hook", "caption", "label", "end"];
-const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta", ...KINDS3, ...KINDS4, ...KINDS5, ...KINDS6, "doc"];
+const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta", ...KINDS3, ...KINDS4, ...KINDS5, ...KINDS6, ...KINDS7, "doc"];
 const fin = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined);
 /** a line of [lng, lat] (at most 3000 points), or undefined */
 function pathOf(v: unknown): number[][] | undefined {
@@ -127,12 +128,12 @@ const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.
 
 const times = (v: unknown, length: number): number => num(v, 0, length, 0);
 const list = (v: unknown, n: number): Record<string, unknown>[] => (Array.isArray(v) ? v : []).slice(0, n).filter((x): x is Record<string, unknown> => !!x && typeof x === "object");
-const WAYS: BotWay[] = ["left", "right", "bottom", "fall", "pop", "peek"];
+const WAYS: BotWay[] = ["left", "right", "bottom", "fall", "pop", "peek", "zip"];
 const wayOf = (v: unknown) => (WAYS.includes(v as BotWay) ? (v as BotWay) : undefined);
 
 /** Claude's lines and acts, in one of his appearances (times from its start) */
 function sayOf(v: unknown): BotLine[] | undefined {
-  const out = list(v, 24).filter((o) => str(o.fr, 220)).map((o) => ({ t: num(o.t, 0, 600, 0), end: fin(o.end, 0, 600), fr: str(o.fr, 220)!, en: str(o.en, 220), hot: str(o.hot, 80), speed: fin(o.speed, 0.4, 3), w: fin(o.w, 200, 980), name: o.name === true ? true : undefined, tag: str(o.tag, 40) }));
+  const out = list(v, 24).filter((o) => str(o.fr, 220)).map((o) => ({ t: num(o.t, 0, 600, 0), end: fin(o.end, 0, 600), fr: str(o.fr, 220)!, en: str(o.en, 220), hot: str(o.hot, 80), speed: fin(o.speed, 0.4, 3), w: fin(o.w, 200, 980), over: o.over === true ? true : undefined, name: o.name === true ? true : undefined, tag: str(o.tag, 40) }));
   return out.length ? out : undefined;
 }
 function actsOf(v: unknown): { t: number; act: string; dir?: number }[] | undefined {

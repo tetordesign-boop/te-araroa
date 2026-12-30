@@ -74,13 +74,13 @@ const VIOLET = "#7C46F0", VIOLET2 = "#5B25D6", SOFT = "#CDB6FF", DARK = "rgba(8,
  * (hx, hy): the middle of his head; `r` half its width.
  */
 function words(c: Ctx, l: BotLine, t: number, len: number, hx: number, hy: number, r: number, VH: number, size: number, prop = 0) {
-  const s = hx < VW / 2 ? 1 : -1, px = 45 * size, pe = 29 * size, gap = 40 + (s > 0 ? prop : 0), room = (s > 0 ? VW - 48 - hx : hx - 48) - r - gap, max = Math.min((l.w ?? 580) * size, room);
+  const s = hx < VW / 2 ? 1 : -1, px = 45 * size, pe = 29 * size, gap = 40 + (s > 0 ? prop : 0), room = l.over ? VW - 72 : (s > 0 ? VW - 48 - hx : hx - 48) - r - gap, max = Math.min((l.w ?? 580) * size, room);
   c.save(); c.textBaseline = "alphabetic"; c.textAlign = "left"; c.lineJoin = c.lineCap = "round";
   const ff = (k = 1) => face(c, `900 ${(px * k).toFixed(1)}px ${archivo(112)}`), fe = () => face(c, `600 ${pe.toFixed(1)}px ${archivo(100)}`), ft = (q: number) => face(c, l.name ? `italic 900 ${q.toFixed(1)}px ${archivo(122)}` : `900 ${q.toFixed(1)}px ${archivo(118)}`);
   ff(); const A = balance(c, l.fr, max); fe(); const B = l.en ? balance(c, l.en, max * 0.94) : [];
   let pt = (l.name ? 104 : 25) * size; ft(pt); const who = l.name ? "CLAUDE" : l.tag ?? "CLAUDE"; let wt = c.measureText(who).width; if (wt > max) { pt *= max / wt; ft(pt); wt = c.measureText(who).width; }
   const la = px * 1.2, le = pe * 1.22, tag = l.name ? pt * 1.06 : pt * 1.52 + 12 * size, h = tag + A.length * la + (B.length ? 8 * size + B.length * le : 0), w = Math.max(wt, ...A.map((q) => q.w), ...B.map((q) => q.w));
-  const x0 = s > 0 ? hx + r + gap : hx - r - gap - w, y0 = clamp(hy - h / 2, VH * 0.05, VH * 0.83 - h), out = clamp((t - (len - 0.16)) / 0.16);
+  const x0 = l.over ? clamp(hx - w / 2, 36, VW - 36 - w) : s > 0 ? hx + r + gap : hx - r - gap - w, y0 = l.over ? hy - r * 1.24 - 26 - h : clamp(hy - h / 2, VH * 0.05, VH * 0.83 - h), out = clamp((t - (len - 0.16)) / 0.16);
   c.globalAlpha *= 1 - out;
   const shadow = (col: string, blur: number, dy: number) => { c.shadowColor = col; c.shadowBlur = blur * U; c.shadowOffsetY = dy * U; }, none = () => shadow("transparent", 0, 0);
   // the tape, cut a little askew
@@ -125,7 +125,23 @@ export function drawClaude(c: Ctx, H: number, u: number, m: MotionLayer, t: numb
 }
 /** where he is at `t` of his appearance (px of the 1080 frame), his size and his squash */
 interface Spot { dx: number; dy: number; k: number; sq: number }
+/** He slides along a cable of the picture, hanging from a pulley (the track says where it is on the cable and how he swings). */
+function zipline(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
+  const k = m.track!, n = Math.floor(k.length / 4), at = (q: number) => { const f = clamp(q * 30, 0, n - 1), i = Math.floor(f), j = Math.min(n - 1, i + 1); return [0, 1, 2, 3].map((d) => lerp(k[i * 4 + d], k[j * 4 + d], f - i)); }, [x, y, s, a] = at(t), z = 0.84 * m.size * s, r = 108 * z, TOP = -262, BAR = -112;
+  let now: BotLine | undefined, t0 = 0, dur = 0; const L = m.lines ?? []; L.forEach((l, i) => { const e = Math.min(l.end ?? (L[i + 1]?.t ?? len - 0.2), len); if (t >= l.t && t < e) { now = l; t0 = l.t; dur = e - l.t; } });
+  const slope = m.data?.length ? m.data[Math.min(m.data.length - 1, Math.round(t * 30))] : 0;
+  c.save(); c.translate(x, y); c.rotate(a); c.scale(z, z); c.translate(0, -TOP); c.lineCap = c.lineJoin = "round";
+  // the straps and the bar: behind his mittens
+  const line = (p: [number, number][], w: number, col: string) => { c.beginPath(); p.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
+  c.shadowColor = "rgba(5,10,22,0.5)"; c.shadowBlur = 14 * U; c.shadowOffsetY = 6 * U; for (const q of [-1, 1]) line([[0, TOP + 34], [q * 98, BAR]], 15, "#FF7A22"); c.shadowColor = "transparent"; for (const q of [-1, 1]) line([[0, TOP + 34], [q * 98, BAR]], 4, "#FFC08A"); line([[-124, BAR], [124, BAR]], 25, "#171C27"); line([[-118, BAR - 5], [118, BAR - 5]], 6, "#5C6880");
+  drawBot(c, poseAt((m.beats ?? [{ t: 0, act: "hang" }]) as Beat[], t, now ? voiceAt(now.fr, t - t0, now.speed ?? 1) : 0, (q) => { const p = at(q); return [p[0] / z, p[1] / z]; }), t, { sign: m.text, bust: m.bust, shadow: 0 });
+  c.restore();
+  // the pulley, riding on the cable
+  c.save(); c.translate(x, y); c.rotate(slope); c.scale(z, z); c.shadowColor = "rgba(5,10,22,0.5)"; c.shadowBlur = 12 * U; c.shadowOffsetY = 5 * U; c.fillStyle = "#28303F"; c.beginPath(); c.roundRect(-54, -34, 108, 74, 20); c.fill(); c.shadowColor = "transparent"; c.strokeStyle = "rgba(255,255,255,0.35)"; c.lineWidth = 4; c.stroke(); for (const q of [-1, 1]) { c.save(); c.translate(q * 27, -6); c.rotate(x / 14); c.fillStyle = "#DDE4EE"; c.beginPath(); c.arc(0, 0, 21, 0, 7); c.fill(); c.fillStyle = "#28303F"; c.fillRect(-16, -2.5, 32, 5); c.fillRect(-2.5, -16, 5, 32); c.fillStyle = "#FF7A22"; c.beginPath(); c.arc(0, 0, 6.5, 0, 7); c.fill(); c.restore(); } c.restore();
+  if (now) { const d = (FLOOR - 9 - 158 - TOP) * z, hx = x - Math.sin(a) * d, hy = y + Math.cos(a) * d; words(c, now, t - t0, dur, hx, hy, r, VH, m.bubble ?? 1); }
+}
 function appear(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
+  if (m.enter === "zip" && m.track && m.track.length >= 8) { zipline(c, VH, m, t, len); return; }
   const z = 0.84 * m.size, r = 108 * z, lines = m.lines ?? [], X = m.x * VW, Y = m.y * VH, way = m.enter ?? "bottom", bye = m.leave ?? way;
   // what he says now
   let voice = 0, now: BotLine | undefined, t0 = 0, dur = 0;
