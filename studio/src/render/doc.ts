@@ -133,7 +133,7 @@ export function drawDoc(c: Ctx, W: number, H: number, layers: MotionLayer[], t: 
   else {
     // a whip: the frame flies off, blurred by its own speed, and the next one lands the same way
     const go = s.out === "whip" && next && left < outLen ? Math.pow(1 - left / outLen, 2) : 0, come = prev?.out === "whip" && inn < 0.2 ? Math.pow(1 - inn / 0.2, 3) : 0, way = i % 2 ? -1 : 1, x = -way * go * W * 0.9 + (i % 2 ? -1 : 1) * -come * W * 0.7 * -1, v = go > 0 ? go * 0.5 : come * 0.42;
-    if (v > 0.01) { const n = 14; c.fillStyle = mix(s.tint ?? TINT, "#000000", 0.55); c.fillRect(0, 0, W, H); for (let k = 0; k < n; k++) { c.globalAlpha = 1 / (k + 1); c.drawImage(pic, x + (k / (n - 1) - 0.5) * v * W * 0.8, 0); } c.globalAlpha = 1; }
+    if (v > 0.01) { const n = 14; c.fillStyle = mix(s.tint ?? TINT, "#000000", 0.55); c.fillRect(0, 0, W, H); for (let k = 0; k < n; k++) { const X = x + (k / (n - 1) - 0.5) * v * W * 0.8; c.globalAlpha = 1 / (k + 1); c.drawImage(pic, X, 0); for (const e of X > 0 ? [X] : [X + 2 * W]) { c.save(); c.translate(e, 0); c.scale(-1, 1); c.drawImage(pic, 0, 0); c.restore(); } } c.globalAlpha = 1; }
     else c.drawImage(pic, 0, 0);
     if (prev && inn < 0.1 && prev.out !== "whip") { c.fillStyle = `rgba(255,232,210,${(prev.out === "shatter" ? 0.5 : 0.28) * (1 - inn / 0.1)})`; c.fillRect(0, 0, W, H); }
   }
