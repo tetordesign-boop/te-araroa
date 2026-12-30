@@ -516,23 +516,26 @@ const studioUpdate = (id) => async (p) => {
 const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   // 31 Dec: the site as it is today, for two animated posts: the flight to where he is, picture by picture, and its pages (no photo is ever loaded)
   ...(() => {
-    const noPhoto = (p) => p.route(/\/storage\/v1\/.*\/media\//, (r) => r.abort());
+    // his photos never reach this branch: a drawn stand-in takes their place, and the sponsors' coins (their logos) are left out
+    const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd9c4"/><stop offset="1" stop-color="#1b6b78"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><path d="M0 290 120 150 190 230 270 110 400 280V400H0Z" fill="#0f4a4c"/><path d="M0 350 150 250 250 330 400 240V400H0Z" fill="#082e30"/></svg>`;
+    const noPhoto = async (p) => { await p.route(/\/storage\/v1\/.*\/media\//, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: SVG })); await p.addInitScript(() => addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = ".spin{display:none!important}"; document.head.append(s); })); };
     const sat = seq(noPhoto, prefs({ base: "satellite", contours: true, sun: false, relief3d: true, quality: "full" }));
     const page = (id, url, top = 0) => ({ id, ctx: mobile(true), url, pre: sat, plain: 15000, act: seq(full, wait(1200), (p) => p.evaluate((t) => { const b = document.querySelector(".sheet__body"); if (b) b.scrollTop = t; }, top), wait(1500)), probe: "document.querySelector('.sheet')?.innerText" });
     const fly = async (p) => {
-      const K = [[0, 171.35, -43.75, 5.55, 0, 0], [0.12, 171.35, -43.75, 5.6, 0, 0], [0.42, 173.55, -41.45, 8.5, 34, -14], [0.7, 173.25, -41.62, 10.0, 58, -42], [1, 172.86, -41.805, 12.1, 66, -78]];
-      const at = (q) => { let i = 0; while (i < K.length - 2 && q > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], r = Math.min(1, Math.max(0, (q - a[0]) / (b[0] - a[0]))), e = r * r * (3 - 2 * r); return a.map((v, j) => v + (b[j] - v) * e); };
-      await ui("u.detent.value = 'peek'")(p); await p.waitForTimeout(1500); const N = 116;
+      // from the whole island down to where he is, on one point that stays under the eye
+      const A = [171.0, -43.9], Z = [172.8481, -41.8012], N = 84, z0 = 5.35, z1 = 11.35, t0 = Date.now();
+      await ui("u.detent.value = 'peek'")(p); await p.waitForTimeout(1500);
       for (let i = 0; i < N; i++) {
-        const [, lng, lat, zoom, pitch, bearing] = at(i / (N - 1)); await camera(p, { center: [lng, lat], zoom, pitch, bearing });
-        await p.waitForFunction(() => { const m = window.__tm?.map; return !!m && m.loaded() && m.areTilesLoaded(); }, null, { timeout: 6000, polling: 120 }).catch(() => {});
-        await p.waitForTimeout(140); await p.screenshot({ path: `${OUT}/ss-fly-${String(i).padStart(3, "0")}.jpg`, type: "jpeg", quality: 84 });
+        const q = i / (N - 1), e = q * q * (3 - 2 * q), zoom = z0 + (z1 - z0) * e, w = (1 - 2 ** -(zoom - z0)) / (1 - 2 ** -(z1 - z0)), k = Math.max(0, (e - 0.25) / 0.75);
+        await camera(p, { center: [A[0] + (Z[0] - A[0]) * w, A[1] + (Z[1] - A[1]) * w], zoom, pitch: 60 * k * (2 - k), bearing: -46 * k * k, padding: { top: 60, bottom: 250, left: 0, right: 0 } });
+        await p.waitForFunction(() => { const m = window.__tm?.map; return !!m && m.areTilesLoaded(); }, null, { timeout: i ? 2600 : 9000, polling: 100 }).catch(() => {});
+        await p.waitForTimeout(90); await p.screenshot({ path: `${OUT}/ss-fly-${String(i).padStart(3, "0")}.jpg`, type: "jpeg", quality: 88, timeout: 90000 }).catch(() => console.log(`  ss-fly missed ${i}`));
+        if (i % 12 === 0) console.log(`  ss-fly ${i} at ${Math.round((Date.now() - t0) / 1000)} s`);
       }
     };
     return [
-      { id: "ss-fly", ctx: mobile(true), url: "", pre: sat, plain: 18000, act: fly },
-      page("ss-home", ""), page("ss-home2", "", 620), page("ss-home3", "", 1240), page("ss-stats", "#/stats"), page("ss-stats2", "#/stats", 640), page("ss-explore", "#/explorer"), page("ss-sac", "#/sac"),
-      page("ss-parrain", "#/parrainer"), page("ss-jour", "#/jour/13"), page("ss-jour2", "#/jour/13", 560), page("ss-journal", "#/journal", 600), page("ss-apropos", "#/apropos"),
+      { id: "ss-fly", ctx: { ...mobile(true), deviceScaleFactor: 1.65 }, url: "", pre: sat, plain: 18000, act: fly },
+      page("ss-jour", "#/jour/13"),
       { id: "ss-hut", ctx: mobile(true), url: "#/lieu/w1133817447", pre: sat, plain: 22000 },
     ];
   })(),
@@ -922,7 +925,7 @@ for (const s of shots) {
   page.on("response", (r) => { if (r.status() >= 400) errs.push(`HTTP ${r.status()} ${short(r.url())}`); });
   page.on("requestfailed", (r) => { const f = r.failure()?.errorText || "failed"; if (!/ERR_ABORTED|cancelled|NS_BINDING_ABORTED/i.test(f)) errs.push(`FAILED ${f} ${short(r.url())}`); });
   // (a wedged engine must not eat the whole run: past this, the scene's context is closed and the run goes on)
-  const limit = s.id.startsWith("ss-fly") ? 1100 : s.id.startsWith("r-studio") ? 420 : s.engine === "webkit" ? 150 : 240;
+  const limit = s.id.startsWith("ss-fly") ? 1900 : s.id.startsWith("r-studio") ? 420 : s.engine === "webkit" ? 150 : 240;
   const dog = setTimeout(() => { errs.push(`watchdog: scene stopped after ${limit} s`); ctx.close().catch(() => {}); }, limit * 1000);
   const t0 = Date.now();
   let status = "ok";
