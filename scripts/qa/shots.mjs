@@ -462,6 +462,28 @@ const studioDoc = (id) => async (p) => {
   const dl = p.waitForEvent("download", { timeout: 60000 }).catch(() => null); await p.locator('button:has-text("Enregistrer ou partager")').click().catch(() => {}); const d = await dl; if (d) await d.saveAs(`${OUT}/${id}-export.mp4`); console.log(`  ${id} SAYS saved:`, !!d);
 };
 
+// his own song over the free music: picked on the phone, laid there, exported with and without
+const studioSong = (id) => async (p) => {
+  const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname, quiet = () => p.waitForSelector(".busy", { state: "detached", timeout: 90000 }).catch(() => {}), toast = () => p.locator(".toast").allInnerTexts().then((l) => l.join(" | ")).catch(() => "?");
+  p.on("dialog", (d) => void d.accept());
+  await p.evaluate(([json, bed]) => {
+    try { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); } catch (_) {}
+    const real = window.fetch, bytes = Uint8Array.from(atob(bed), (c) => c.charCodeAt(0));
+    window.fetch = (u, o) => { const s = String(u?.url ?? u); return /\/packs\/song-bed\.m4a/.test(s) ? Promise.resolve(new Response(bytes, { headers: { "content-type": "audio/mp4", "content-length": String(bytes.length) } })) : /\/packs\/[^/]+\.json/.test(s) ? Promise.resolve(new Response(json, { headers: { "content-type": "application/json" } })) : real(u, o); };
+  }, [readFileSync(fx("song.json"), "utf8"), readFileSync(fx("song-bed.m4a")).toString("base64")]);
+  await p.locator(".cta input[type=file]").setInputFiles(fx("rush-talk.mp4")); await p.waitForSelector(".finish .step", { timeout: 120000 }); await quiet();
+  await p.getByRole("button", { name: "Récupérer de Claude" }).click(); await p.waitForTimeout(4000); await quiet();
+  await p.locator(".songpick input").setInputFiles(fx("song-cc0.mp3")); await p.waitForTimeout(2500); await quiet(); console.log(`  ${id} SAYS pick: ${await toast()}`);
+  await p.locator(".switchrow", { hasText: "Mon morceau" }).scrollIntoViewIfNeeded().catch(() => {}); await p.screenshot({ path: `${OUT}/${id}-step.png` });
+  for (const name of ["avec", "sans"]) {
+    if (name === "sans") await p.locator(".switchrow", { hasText: "Mon morceau" }).click();
+    await p.getByRole("button", { name: "Exporter la vidéo" }).click(); await p.locator(".sheet__card").getByText(/C'est prêt|L'export n'a pas marché/).first().waitFor({ timeout: 330000 }).catch(() => {});
+    console.log(`  ${id} SAYS ${name}:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 160)).catch(() => "no result"));
+    const dl = p.waitForEvent("download", { timeout: 60000 }).catch(() => null); await p.locator('button:has-text("Enregistrer ou partager")').click().catch(() => {}); const d = await dl; if (d) await d.saveAs(`${OUT}/${id}-${name}.mp4`);
+    await p.locator('.sheet__card button:has-text("Fermer")').click().catch(() => {});
+  }
+};
+
 // Rushs says when a newer version is online, and one tap reloads it (version.json made to differ from this build)
 const studioUpdate = (id) => async (p) => {
   await p.route("**/studio/version.json*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "zzzzzzzz" }) }));
@@ -572,6 +594,7 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   { id: "r-studio-fig-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFig("r-studio-fig-wk") },
   { id: "r-studio-duo-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDuo("r-studio-duo-wk") },
   { id: "r-studio-doc-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDoc("r-studio-doc-wk") },
+  { id: "r-studio-song-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioSong("r-studio-song-wk") },
   { id: "r-studio-update", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update") },
   { id: "r-studio-update-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 2000, act: studioUpdate("r-studio-update-wk") },
   // the map's loading settings (December 2026): the card, the light map, the relief up close, the diagnostic panel
