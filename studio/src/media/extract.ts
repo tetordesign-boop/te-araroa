@@ -58,6 +58,23 @@ export async function picturesOf(r: Rush, every: number, height: number, onProgr
   return out;
 }
 
+/** A small copy of the picture alone (432 px on its short side, about 5 MB a minute): enough to see where he is in it. */
+export async function smallOf(r: Rush, onProgress?: (f: number) => void): Promise<Uint8Array | null> {
+  const mb = await mediabunny(), input = await openInput(await loadFile(r.fileKey));
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) return null;
+    const w = await track.getDisplayWidth(), h = await track.getDisplayHeight(), k = Math.min(1, 432 / Math.min(w, h)), even = (v: number) => Math.max(2, Math.round((v * k) / 2) * 2);
+    const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
+    const conv = await mb.Conversion.init({ input, output, video: { width: even(w), height: even(h), fit: "fill", frameRate: 30, codec: "avc", bitrate: 700_000, forceTranscode: true }, audio: { discard: true } });
+    if (!conv.isValid) return null;
+    conv.onProgress = (f: number) => onProgress?.(f);
+    await conv.execute();
+    const b = (output.target as InstanceType<typeof mb.BufferTarget>).buffer;
+    return b ? new Uint8Array(b) : null;
+  } finally { input.dispose(); }
+}
+
 /** The video's frame rate and bitrate (estimated from its first packets), for Claude to know what it was made at. */
 export async function streamOf(r: Rush): Promise<{ fps: number; bitrate: number; codec: string } | null> {
   const input = await openInput(await loadFile(r.fileKey));

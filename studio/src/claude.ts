@@ -2,9 +2,9 @@
 // pictures; what he sends back (subtitles, motion design, his own lines, sound effects, music) is checked here before
 // it touches anything.
 
-import type { BotLine, BotWay, Edit, MotionKind, MotionLayer, MotionPin, Project, SfxCue, SfxKind, Sub, SubWord, TextAnim, TextKind, TextLayer, Track } from "./types";
+import type { BotLine, BotWay, DocShot, Edit, Matte, MotionKind, MotionLayer, MotionPin, Project, SfxCue, SfxKind, Sub, SubWord, TextAnim, TextKind, TextLayer, Track } from "./types";
 import { finishSize, isFinish, piecesOf, SHOW, type Pause } from "./brain/finish";
-import { picturesOf, soundOf, SPEECH_RATE, streamOf } from "./media/extract";
+import { picturesOf, smallOf, soundOf, SPEECH_RATE, streamOf } from "./media/extract";
 import { kitId } from "./media/sfx";
 import { ICONS } from "./render/motion2";
 import { KINDS3 } from "./render/motion3";
@@ -40,7 +40,8 @@ export async function shareFile(file: File, title: string): Promise<"shared" | "
 
 /**
  * What Claude needs to finish the video, in one .zip shared into our conversation: the sound (audio.wav, 16 kHz mono), a picture every few seconds
- * (frames/), and meta.json (its length, shape, where its cuts are). Never the video itself.
+ * (frames/), meta.json (its length, shape, where its cuts are), and a small copy of the video (petit.mp4) to cut him out
+ * of the picture. The video itself stays on the phone.
  */
 export async function makeFinishZip(project: Project, onProgress: (label: string, f: number) => void): Promise<File> {
   const r = project.rushes[0];
@@ -48,6 +49,7 @@ export async function makeFinishZip(project: Project, onProgress: (label: string
   const every = Math.max(2, Math.ceil(r.duration / 90));
   const sound = await soundOf(r, (f) => onProgress("Je prends le son", f));
   const pics = await picturesOf(r, every, 360, (f) => onProgress("Je prends quelques images", f));
+  const small = project.small === false ? null : await smallOf(r, (f) => onProgress("Je fais une petite copie pour les effets", f)).catch(() => null);
   const pad = (n: number) => String(n).padStart(4, "0");
   const frames = pics.map((p, i) => ({ t: p.t, file: `frames/${pad(i + 1)}_${p.t.toFixed(1)}s.jpg`, jpg: p.jpg }));
   const meta = {
@@ -57,6 +59,7 @@ export async function makeFinishZip(project: Project, onProgress: (label: string
     video: { id: r.id, name: r.name, duration: r.duration, width: r.width, height: r.height, out: finishSize(r), hasAudio: r.hasAudio, shotAt: r.shotAt, stream: await streamOf(r) },
     audio: sound ? { file: "audio.wav", rate: SPEECH_RATE, channels: 1 } : null,
     frames: frames.map(({ t, file }) => ({ t, file })),
+    small: small ? { file: "petit.mp4" } : null,
     // how much the picture changes, every `step` s: the cuts of the edit stand out
     motion: r.analysis ? { step: r.analysis.step, values: r.analysis.motion.map((v) => Math.round(v * 1000) / 1000) } : null,
     madeAt: new Date().toISOString(),
@@ -64,11 +67,12 @@ export async function makeFinishZip(project: Project, onProgress: (label: string
   const entries: ZipEntry[] = [{ name: "meta.json", data: new TextEncoder().encode(JSON.stringify(meta, null, 1)) }];
   if (sound) entries.push({ name: "audio.wav", data: wav(sound, SPEECH_RATE) });
   for (const f of frames) entries.push({ name: f.file, data: f.jpg });
+  if (small) entries.push({ name: "petit.mp4", data: small });
   return new File([zip(entries)], `${safeName(project.name)}.rushs.zip`, { type: "application/zip" });
 }
 
 const KINDS: TextKind[] = ["hook", "caption", "label", "end"];
-const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta", ...KINDS3, ...KINDS4];
+const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta", ...KINDS3, ...KINDS4, "doc"];
 const fin = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined);
 /** a line of [lng, lat] (at most 3000 points), or undefined */
 function pathOf(v: unknown): number[][] | undefined {
@@ -153,6 +157,23 @@ function trackOf(v: unknown): Track | undefined {
   return typeof o.file === "string" && /^[\w-]+\.(m4a|mp3)$/.test(o.file) ? { file: o.file, title: str(o.title, 120) ?? "Musique" } : undefined;
 }
 
+/** the documentary cut's shots (their times on the timeline) */
+function shotsOf(v: unknown, length: number): DocShot[] | undefined {
+  const hex = (x: unknown) => (typeof x === "string" && /^#[0-9a-f]{6}$/i.test(x) ? x : undefined), yes = (x: unknown) => (x === true ? true : undefined);
+  const out = list(v, 80).map((o): DocShot => {
+    const t = times(o.t, length), end = num(o.end, t + 0.05, length, Math.min(length, t + 2));
+    return {
+      t, end, look: o.look === "duo" ? "duo" : o.look === "object" ? "object" : "poster", tint: hex(o.tint), dark: yes(o.dark), object: o.object === "island" || o.object === "peaks" ? o.object : undefined, marks: flatOf(o.marks, 12, 0, length),
+      color: yes(o.color), mono: yes(o.mono), cut: o.cut === false ? false : undefined, x: fin(o.x, -1, 1), y: fin(o.y, -1, 1), scale: fin(o.scale, 0.3, 3), lift: fin(o.lift, -0.5, 1), iris: fin(o.iris, 0, length), push: fin(o.push, -0.4, 0.8), drift: fin(o.drift, -0.5, 0.5),
+      out: o.out === "whip" || o.out === "shatter" ? o.out : undefined, outLen: fin(o.outLen, 0.1, 2), at: flatOf(o.at, 2, 0, 1), en: str(o.en, 120), enY: fin(o.enY, 0, 1),
+      words: list(o.words, 12).filter((w) => str(w.s, 40)).map((w) => ({ s: str(w.s, 40)!, t: num(w.t, 0, length, t), y: num(w.y, 0, 1.2, 0.3), x: fin(w.x, -0.5, 1.5), fit: fin(w.fit, 0.05, 2), high: fin(w.high, 0.02, 1), tall: fin(w.tall, 0.6, 3), until: fin(w.until, 0, length), front: yes(w.front), tone: w.tone === "ink" || w.tone === "light" || w.tone === "tint" ? w.tone : undefined, from: fin(w.from, -1e7, 1e7), to: fin(w.to, -1e7, 1e7), len: fin(w.len, 0.05, 20) })),
+    };
+  }).sort((a, b) => a.t - b.t);
+  return out.length ? out : undefined;
+}
+/** the films that say where he is: plain names, next to the pack */
+const mattesOf = (v: unknown, dur: number): Matte[] | undefined => { const out = list(v, 24).filter((o) => typeof o.file === "string" && /^[\w-]+\.mp4$/.test(o.file)).map((o) => ({ file: o.file as string, at: num(o.at, 0, dur, 0) })); return out.length ? out : undefined; };
+
 /** the words to post it with */
 function wordsOf(v: unknown): Edit["post"] {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, title = str(o.title, 100), text = str(o.text, 2100);
@@ -219,6 +240,7 @@ export function sanitizeFinish(raw: unknown, project: Project): Edit {
       data: flatOf(o.data, 6000, -1000, 100000),
       land: landOf(o.land),
       pins: pinsOf(o.pins),
+      shots: o.kind === "doc" ? shotsOf(o.shots, length) : undefined,
       beats: actsOf(o.beats),
       lines: sayOf(o.lines),
       enter: wayOf(o.enter),
@@ -238,17 +260,17 @@ export function sanitizeFinish(raw: unknown, project: Project): Edit {
     sfx.push({ id: typeof o.id === "string" && o.id ? o.id : uid(), kind, t: num(o.t, 0, length, 0), gain: num(o.gain, 0, 1, 0.5), rate: fin(o.rate, 0.4, 2.5) });
   }
   if (!texts.length && !subs.length && !motion.length && !sfx.length && !music) throw new Error("Ce fichier n'a rien pour cette vidéo");
-  return { segments, texts, subs, motion, sfx, music, post: wordsOf(r.post), show: { ...SHOW, ...project.edit.show } };
+  return { segments, texts, subs, motion, sfx, music, mattes: mattesOf(r.mattes, rush.duration), post: wordsOf(r.post), show: { ...SHOW, ...project.edit.show } };
 }
 
-/** The music's file, downloaded from next to the pack. */
-export async function fetchMusic(t: Track, onProgress?: (f: number) => void): Promise<Blob> {
+/** The music's file (or a matte's), downloaded from next to the pack. */
+export async function fetchMusic(t: { file: string }, onProgress?: (f: number) => void): Promise<Blob> {
   const r = await fetch(new URL(`packs/${encodeURIComponent(t.file)}`, new URL(import.meta.env.BASE_URL, location.href)), { cache: "no-store" });
   // (a page instead of the file, from a hotel's or a hut's network: not the music)
   if (!r.ok || !r.body || /html/i.test(r.headers.get("content-type") ?? "")) throw new Error(String(r.status));
   const total = Number(r.headers.get("content-length")) || 0, parts: BlobPart[] = [], reader = r.body.getReader(); let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value as BlobPart); got += value.length; if (total) onProgress?.(Math.min(1, got / total)); }
-  return new Blob(parts, { type: /mp3$/.test(t.file) ? "audio/mpeg" : "audio/mp4" });
+  return new Blob(parts, { type: /mp4$/.test(t.file) ? "video/mp4" : /mp3$/.test(t.file) ? "audio/mpeg" : "audio/mp4" });
 }
 
 /** Claude's file for this project, put on the site (studio/packs/<project id>.json) for one tap and no file to save.

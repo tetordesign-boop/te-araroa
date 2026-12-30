@@ -123,4 +123,7 @@ export const KIT: Record<string, { at: number; dur: number }> = {
   "bot-snore": { at: 0, dur: 1.450 },
   "bot-grr": { at: 0, dur: 0.530 },
   "bot-prout": { at: 0, dur: 0.650 },
+  // (made from the kit's own recording of glass, see LICENSE.txt)
+  "verre-casse": { at: 0.012, dur: 1.728 },
+  "verre-fissure": { at: 0, dur: 0.456 },
 };
