@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audibleMusic, audibleSfx, finishSize, freshEdit, hasEnglish, outSize, piecesOf, visibleTexts } from "../src/brain/finish";
+import { audibleMusic, audibleSfx, finishSize, freshEdit, hasEnglish, outSize, piecesOf, visibleTexts, withSong } from "../src/brain/finish";
 import { editLength, pieceAt, timeline } from "../src/brain/edit";
 import { sayTime, syllables } from "../src/render/claude";
 import { ACTS, poseAt } from "../src/render/bot";
@@ -10,6 +10,7 @@ import { KIT } from "../src/media/sfx-kit";
 import { limitPeaks } from "../src/media/limit";
 const FILES = Object.keys(import.meta.glob("../public/sfx/*.mp3", { query: "?url", import: "default", eager: true }));
 import { docAt } from "../src/render/doc";
+import { bedAt, levelAt, partAt } from "../src/media/song";
 import type { Project, Rush } from "../src/types";
 
 const rush = (w: number, h: number, d = 160): Rush => ({ id: "r1", name: "v.mov", fileKey: "k", size: 1, shotAt: 0, duration: d, width: w, height: h, hasAudio: true, thumbs: [] });
@@ -252,6 +253,19 @@ describe("Claude in the video", () => {
     expect(e.subs![1].start).toBe(33); // after the pause, past the video's own length
     expect(e.music).toEqual({ file: "35dbad08-7ec.m4a", title: "Barnville" });
     for (const file of ["../../x.m4a", "https://x.y/z.mp3", "a.js"]) expect(sanitizeFinish({ music: { file }, sfx: [{ kind: "pop", t: 1 }] }, p()).music).toBeUndefined();
+  });
+  it("lays his own song over the free music, a minute at most, and never says where to find it", () => {
+    const e = sanitizeFinish({ sfx: [{ kind: "pop", t: 1 }], music: { file: "a.m4a", title: "Libre", song: { title: "Deux frères", file: "https://x.y/z.mp3", url: "x", duration: 245, levels: [[8, 4], [0, -12], [7, -12], ["a", 1], [9, 99]], parts: [
+      { from: 40, at: 8, end: 28, in: 0.01, out: 1 }, { from: 0, at: 30, end: 95 }, { from: 70, at: 32, end: 40 }] } } }, project(rush(1080, 1920, 100)));
+    const song = e.music!.song!;
+    expect(song).toEqual({ title: "Deux frères", duration: 245, levels: [[0, -12], [7, -12], [8, 4], [9, 12]], parts: [{ from: 40, at: 8, end: 28, in: 0.01, out: 1 }, { from: 70, at: 32, end: 40, in: undefined, out: undefined }] });
+    expect(bedAt(song, 5)).toBe(1); expect(bedAt(song, 7.99)).toBeLessThan(0.1); expect(bedAt(song, 20)).toBe(0); expect(bedAt(song, 29)).toBe(1); expect(bedAt(song, 60)).toBe(1);
+    expect(partAt(song.parts[0], 7.9)).toBe(0); expect(partAt(song.parts[0], 20)).toBe(1); expect(partAt(song.parts[0], 27.5)).toBeCloseTo(0.5);
+    expect(levelAt(song.levels, 3)).toBeCloseTo(10 ** (-12 / 20)); expect(levelAt(song.levels, 7.5)).toBeCloseTo(10 ** (-4 / 20)); expect(levelAt(song.levels, 50)).toBeCloseTo(10 ** (12 / 20));
+    const q = project(rush(1080, 1920, 100)); q.edit.music = { file: "a.m4a", title: "Libre", key: "music-1", song: { ...song } };
+    expect(audibleMusic(q)!.key).toBe("music-1"); expect(withSong(q)).toBe(false);
+    q.edit.music.song!.key = "song-1"; expect(audibleMusic(q)!.key).toBe("song-1"); expect(withSong(q)).toBe(true);
+    q.edit.show = { captions: true, motion: true, sfx: true, music: true, song: false }; expect(audibleMusic(q)!.key).toBe("music-1"); expect(withSong(q)).toBe(false);
   });
   it("plays the music only once it is on the phone, and as loud as chosen", () => {
     const q = p(); q.edit.music = { file: "a.m4a", title: "A" };

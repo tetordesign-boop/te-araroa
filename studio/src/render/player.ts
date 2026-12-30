@@ -80,8 +80,11 @@ export class Player {
     }
     if (this.t > this.length) this.t = 0;
     if (first) await fontsReady();
-    if (this.musicGain) this.musicGain.gain.value = audibleMusic(p)?.gain ?? 0;
+    const m = audibleMusic(p);
+    if (this.musicGain) this.musicGain.gain.value = m?.gain ?? 0;
     if (!this.playing) void this.seek(this.t);
+    // (his song switched on or off while it plays)
+    else if (m && this.music?.key !== m.key) void this.loadMusic().then(() => this.startMusic());
   }
 
   private dropVideo() {

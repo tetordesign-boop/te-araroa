@@ -67,10 +67,12 @@ export function audibleSfx(p: Project): SfxCue[] {
   const fx = 0.8 * vol(p.edit.sfxGain), bot = 0.8 * vol(p.edit.botGain);
   return (p.edit.sfx ?? []).map((c) => ({ ...c, gain: c.gain * (isVoice(c) ? bot : fx) })).filter((c) => c.gain > 0);
 }
-/** the music to play: its copy on the phone, and its volume */
+/** is his own song in what plays? */
+export const withSong = (p: Project) => !!p.edit.music?.song?.key && (p.edit.show ?? SHOW).music !== false && (p.edit.show ?? SHOW).song !== false;
+/** the music to play: its copy on the phone (with his song when he has picked it), and its volume */
 export function audibleMusic(p: Project): { key: string; gain: number } | null {
   const m = p.edit.music;
   if (!m?.key || (p.edit.show ?? SHOW).music === false) return null;
   const gain = vol(p.edit.musicGain);
-  return gain > 0 ? { key: m.key, gain } : null;
+  return gain > 0 ? { key: withSong(p) ? m.song!.key! : m.key, gain } : null;
 }

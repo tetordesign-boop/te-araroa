@@ -2,7 +2,7 @@
 // pictures; what he sends back (subtitles, motion design, his own lines, sound effects, music) is checked here before
 // it touches anything.
 
-import type { BotLine, BotWay, DocShot, Edit, Matte, MotionKind, MotionLayer, MotionPin, Project, SfxCue, SfxKind, Sub, SubWord, TextAnim, TextKind, TextLayer, Track } from "./types";
+import type { BotLine, BotWay, DocShot, Edit, Matte, MotionKind, MotionLayer, MotionPin, Project, SfxCue, SfxKind, Sub, SubWord, TextAnim, TextKind, TextLayer, Song, Track } from "./types";
 import { finishSize, isFinish, piecesOf, SHOW, type Pause } from "./brain/finish";
 import { picturesOf, smallOf, soundOf, SPEECH_RATE, streamOf } from "./media/extract";
 import { kitId } from "./media/sfx";
@@ -152,9 +152,19 @@ function subsOf(v: unknown, length: number): Sub[] {
   return out;
 }
 /** the music's file, next to the pack: a plain name, nothing else */
-function trackOf(v: unknown): Track | undefined {
-  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  return typeof o.file === "string" && /^[\w-]+\.(m4a|mp3)$/.test(o.file) ? { file: o.file, title: str(o.title, 120) ?? "Musique" } : undefined;
+function trackOf(v: unknown, length: number): Track | undefined {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, song = songOf(o.song, length);
+  return typeof o.file === "string" && /^[\w-]+\.(m4a|mp3)$/.test(o.file) ? { file: o.file, title: str(o.title, 120) ?? "Musique", ...(song ? { song } : {}) } : undefined;
+}
+/** his own song's parts, a minute at most in all: what TikTok allows */
+function songOf(v: unknown, length: number): Song | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  let left = 60;
+  const parts = list(o.parts, 12).map((p) => { const at = num(p.at, 0, length, 0); return { from: num(p.from, 0, 3600, 0), at, end: num(p.end, at, length, at), in: fin(p.in, 0, 5), out: fin(p.out, 0, 5) }; })
+    .filter((p) => { const d = p.end - p.at; if (d < 0.2 || d > left) return false; left -= d; return true; });
+  const levels = (Array.isArray(o.levels) ? o.levels : []).slice(0, 2000).filter((l): l is [number, number] => Array.isArray(l) && l.length === 2 && l.every((x) => typeof x === "number" && Number.isFinite(x))).map(([t, db]): [number, number] => [t, Math.min(12, Math.max(-80, db))]).sort((a, b) => a[0] - b[0]);
+  return parts.length ? { title: str(o.title, 80) ?? "Ton morceau", parts, levels, duration: fin(o.duration, 1, 3600) } : undefined;
 }
 
 /** the documentary cut's shots (their times on the timeline) */
@@ -189,7 +199,7 @@ export function sanitizeFinish(raw: unknown, project: Project): Edit {
   const pauses: Pause[] = list(r.pauses, 20).filter((o) => fin(o.at, 0, rush.duration) !== undefined && fin(o.len, 0.2, 40) !== undefined).map((o) => ({ at: num(o.at, 0, rush.duration, 0), len: num(o.len, 0.2, 40, 1) }));
   const segments = piecesOf(rush, pauses);
   const length = segments.reduce((t, x) => t + (x.hold ?? x.out - x.in), 0);
-  const subs = subsOf(r.subs, length), music = trackOf(r.music);
+  const subs = subsOf(r.subs, length), music = trackOf(r.music, length);
   const texts: TextLayer[] = [];
   for (const t of (Array.isArray(r.texts) ? r.texts : []).slice(0, 600)) {
     if (!t || typeof t !== "object") continue;

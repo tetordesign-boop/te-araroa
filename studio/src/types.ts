@@ -233,9 +233,22 @@ export interface Track {
   file: string;
   /** its copy on the phone, once downloaded */
   key?: string;
+  song?: Song;
+}
+/** a real song he bought, over the free music, for TikTok (media/song.ts). Its file is his: it stays on his phone. */
+export interface Song {
+  title: string;
+  /** what to play: from `from` in the song, at `at` and until `end` in the video, with its fades (seconds); a minute at most in all */
+  parts: { from: number; at: number; end: number; in?: number; out?: number }[];
+  /** how loud, along the video: [time, dB] */
+  levels: [number, number][];
+  /** how long the whole song is, to tell when he picks another file */
+  duration?: number;
+  /** the free music and the song together, once he has picked it */
+  key?: string;
 }
 
-export interface Show { captions: boolean; motion: boolean; sfx: boolean; music?: boolean; lang?: SubLang }
+export interface Show { captions: boolean; motion: boolean; sfx: boolean; music?: boolean; /** his own song over the free music (yes unless he says no) */ song?: boolean; lang?: SubLang }
 
 export interface Edit {
   segments: Segment[];
