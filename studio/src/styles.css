@@ -152,6 +152,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .note small { color: var(--muted); font-weight: 500; }
 .dayrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; font-size: 14px; }
 .dayrow .input { width: 92px; text-align: center; padding: 9px 10px; }
+.songpick { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border: 1.5px dashed var(--accent, #ff8b3d); border-radius: 14px; font-weight: 600; cursor: pointer; }
+.songpick span { display: grid; gap: 2px; }
+.songpick small { color: var(--muted); font-size: 13px; font-weight: 500; }
 .linkfile { position: relative; display: block; margin-top: 10px; min-height: 44px; line-height: 44px; font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-align: center; cursor: pointer; }
 .update { position: fixed; z-index: 60; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px); display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 10px 10px 10px 16px; border-radius: 16px; background: #0f1d33; border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 10px 30px rgba(0,0,0,0.45); font-size: 14px; }
 .btn--sm { min-height: 40px; padding: 0 14px; font-size: 14px; white-space: nowrap; }

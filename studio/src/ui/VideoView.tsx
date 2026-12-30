@@ -6,9 +6,10 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { editLength, uid, videosOnly } from "../brain/edit";
 import { hasEnglish, isVoice, SHOW } from "../brain/finish";
 import { fetchFinish, fetchMusic, makeFinishZip, readImport, shareFile } from "../claude";
-import { deleteFile, errText, saveFile } from "../db";
+import { deleteFile, errText, loadFile, saveFile } from "../db";
 import { Player } from "../render/player";
-import { busy, go, removeProject, say, setEdit, setVideo, update } from "../store";
+import { busy, go, projects, removeProject, say, setEdit, setVideo, update } from "../store";
+import { mixSong } from "../media/song";
 import type { Project, Show, SubLang, Track, Matte } from "../types";
 import { checkUpdate, updateReady } from "../update";
 import { fmt, Icon, Seg } from "./bits";
@@ -87,6 +88,36 @@ export function VideoView({ project }: { project: Project }) {
     }
   };
 
+  /** his own song, picked on the phone: laid over the free music, there and then */
+  const song = e.music?.song;
+  const ownKey = (title: string) => `own-${title.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "")}`;
+  const laySong = async (f: Blob, m: Track, len: number) => {
+    busy.value = { label: `Je pose « ${m.song!.title} »`, progress: 0.4 };
+    try {
+      const blob = await mixSong(await loadFile(m.key!), f, m.song!, len), key = `song-${uid()}`, old = m.song!.key;
+      await saveFile(key, blob);
+      setEdit(project.id, (ed) => { if (ed.music?.song) ed.music = { ...ed.music, song: { ...ed.music.song, key } }; ed.show = { ...SHOW, ...ed.show, song: undefined }; });
+      if (old) await deleteFile(old);
+    } finally { busy.value = null; }
+  };
+  const pickSong = async (f: File | undefined) => {
+    if (!f || !song || !e.music?.key) return;
+    player().pause();
+    try {
+      await laySong(f, e.music, length);
+      // (kept for the next videos: he picks each song once)
+      await saveFile(ownKey(song.title), f).catch(() => {});
+      say(`« ${song.title} » est en place`, 3500);
+    } catch (err) { say(errText(err, "Ce fichier ne se lit pas"), 8000); }
+  };
+  /** the song he already picked for another video, or for the version before this one */
+  const songAgain = async () => {
+    const p = projects.value.find((x) => x.id === project.id), m = p?.edit.music;
+    if (!m?.key || !m.song || m.song.key) return;
+    const f = await loadFile(ownKey(m.song.title)).catch(() => null);
+    if (f) await laySong(f, m, editLength(p!.edit)).catch(() => {});
+  };
+
   /** the films that cut him out, one by one, kept on the phone; false if one couldn't be had */
   const getMattes = async (list: Matte[]): Promise<boolean> => {
     let ok = true;
@@ -105,6 +136,7 @@ export function VideoView({ project }: { project: Project }) {
   const lacking = !!(e.music && !e.music.key) || !!e.mattes?.some((m) => !m.key);
   const getRest = async () => {
     const a = e.music && !e.music.key ? await getMusic(e.music) : true, b = e.mattes ? await getMattes(e.mattes) : true;
+    if (a) await songAgain();
     say(a && b ? "Tout est là" : "Toujours pas de réseau : réessaie plus tard", 4000);
   };
 
@@ -128,8 +160,10 @@ export function VideoView({ project }: { project: Project }) {
       player().pause();
       const x = r.edit, before = (e.mattes ?? []).map((m) => m.key).filter((k): k is string => !!k);
       setEdit(project.id, (ed) => { Object.assign(ed, { ...x, music: x.music && { ...x.music, key: undefined }, show: { ...SHOW, lang: ed.show?.lang ?? "both" } }); });
+      if (e.music?.song?.key) before.push(e.music.song.key);
       for (const k of before) await deleteFile(k);
       const films = x.mattes ? await getMattes(x.mattes) : true, music = x.music ? await getMusic(x.music) : true;
+      if (music) await songAgain();
       if (r.unknown) {
         updateReady.value = true;
         void checkUpdate();
@@ -143,7 +177,7 @@ export function VideoView({ project }: { project: Project }) {
   };
 
   const setShow = (c: Partial<Show>) => setEdit(project.id, (ed) => { ed.show = { ...SHOW, ...ed.show, ...c }; });
-  const layer = (k: "captions" | "motion" | "sfx" | "music", label: string, count: string | number, on = true) => (
+  const layer = (k: "captions" | "motion" | "sfx" | "music" | "song", label: string, count: string | number, on = true) => (
     <label class="switchrow"><span>{label}<small>{count}</small></span><input type="checkbox" role="switch" checked={show[k] !== false && on} disabled={!on} onChange={() => setShow({ [k]: show[k] === false })} /></label>
   );
   const volume = (k: "sfxGain" | "botGain" | "musicGain", label: string) => (
@@ -223,6 +257,9 @@ export function VideoView({ project }: { project: Project }) {
                     )}
                     {layer("motion", n.said ? "Claude et ses motions" : "Motion design", n.said ? `${n.motion} · ${n.said} répliques` : n.motion, n.motion > 0)}
                     {e.music && layer("music", "Musique", e.music.key ? e.music.title : "pas téléchargée", !!e.music.key)}
+                    {song && e.music?.key && show.music !== false && (song.key
+                      ? layer("song", `«\u00a0${song.title}\u00a0»`, "TikTok seulement")
+                      : <label class="songpick"><input class="file-hit" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac" onChange={(ev) => { const f = (ev.target as HTMLInputElement).files?.[0]; (ev.target as HTMLInputElement).value = ""; void pickSong(f); }} /><Icon name="music" size={18} /><span>Ajouter « {song.title} »<small>Choisis le fichier que tu m'as envoyé. Il reste sur ton téléphone.</small></span></label>)}
                     {e.music?.key && show.music !== false && volume("musicGain", "Volume de la musique")}
                     {layer("sfx", "Effets sonores", n.sfx, n.sfx > 0)}
                     {show.sfx && n.sfx > n.voice && volume("sfxGain", "Volume des effets")}

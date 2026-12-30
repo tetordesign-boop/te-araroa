@@ -32,8 +32,8 @@ def lire(f, sr=SR, ch=2):
     return x.mean(1) if ch == 1 else np.repeat(x, 2, 1) if n == 1 else x[:, :2]
 
 
-def lufs(f):
-    o = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", f, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+def lufs(f, de=0, duree=None):
+    o = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-ss", str(de), *(["-t", str(duree)] if duree else []), "-i", f, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
     return float(re.findall(r"I:\s+(-?[\d.]+)", o)[-1])
 
 

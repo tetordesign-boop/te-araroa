@@ -143,6 +143,13 @@ class Vlog:
         if volume is None: volume = round(musique.lufs(f"{self.d}/audio.wav") + 3 - 5, 1); print("musique à", volume, "LUFS")
         self.piste = (plan, dossier, volume, creux, devant)
 
+    def chanson(self, fichier, titre, parties):
+        """un vrai morceau, acheté et envoyé par Ewan, posé sur la musique libre (TikTok seulement). parties : [{"de": s dans le
+        morceau, "a": début, "fin": fin, "entree": s, "sortie": s}], 55 s au plus en tout. Seuls les instants et les niveaux partent
+        dans le pack : le fichier reste sur son téléphone, il le choisit une fois dans Rushs. JAMAIS de copie dans le dépôt."""
+        tot = sum(p["fin"] - p["a"] for p in parties); assert tot <= 55, f"{tot:.0f} s de « {titre} » : 55 au plus"; assert "te-araroa" not in os.path.abspath(fichier), "ce fichier ne doit pas être dans le dépôt"
+        self.vrai = (fichier, titre, parties); print(f"« {titre} » : {tot:.1f} s")
+
     def legende(self, titre, texte, *tags):
         """de quoi la poster (onglet Publier de Rushs) : titre YouTube (100 signes), légende, hashtags sans #. C'est Ewan qui
         parle, à la première personne ; il relit et change ce qu'il veut."""
@@ -156,6 +163,18 @@ class Vlog:
         else: print("  ! pas de légende pour la poster : v.legende(titre, texte, *tags)")
         if self.piste:
             plan, dos, vol, creux, dev = self.piste; vues, exp = getattr(self, "vues", []), getattr(self, "explications", []); exp = exp + [(m["start"], m["end"]) for m in self.motion if m["kind"] == "bot" and m.get("lines")]; print("la musique passe devant :", musique.niveaux(self.longueur, self.parle, creux, dev, vues, exp)[1]); r = musique.bande(plan, self.longueur, f"{sortie}/{nom}.m4a", dos, self.parle, vol, creux, None, dev, vues, exp); e["music"] = {"file": f"{nom}.m4a", "title": titre or " + ".join(dict.fromkeys(p["m"] for p in plan))}; print("musique", r)
+            if getattr(self, "vrai", None):
+                f, t, parts = self.vrai; x = musique.lire(f, 22050, 1); d = musique.niveaux(self.longueur, self.parle, creux, dev, vues, exp)[0] + vol
+                for p in parts:  # (réglé sur le passage joué, pas sur tout le morceau : un couplet calme sonnerait trop bas)
+                    a, b = int((p["a"] - .5) * 200), int(p["fin"] * 200); d[max(0, a):b] -= max(musique.lufs(f, p.get("de", 0), p["fin"] - p["a"]), musique.lufs(f) - 8)
+                    if p is parts[-1]: d[b:] = d[b - 1]
+                L = [[0.0, round(float(d[0]), 1)]]
+                for i in range(10, len(d), 10):  # (des points seulement là où ça bouge)
+                    if abs(d[i] - L[-1][1]) >= .5:
+                        if i / 200 - L[-1][0] > .06: L.append([round((i - 10) / 200, 2), L[-1][1]])
+                        L.append([round(i / 200, 2), round(float(d[i]), 1)])
+                e["music"]["song"] = {"title": t, "duration": round(len(x) / 22050, 2), "levels": L, "parts": [{"from": p.get("de", 0), "at": p["a"], "end": p["fin"], "in": p.get("entree", .02), "out": p.get("sortie", .6)} for p in parts]}
+        elif getattr(self, "vrai", None): raise SystemExit("v.chanson demande aussi v.musique : la musique libre joue ailleurs, et partout sur les autres réseaux")
         # Claude trop bavard ? (Ewan, 28 déc. : « intervenir un peu moins souvent »)
         ap = [m for m in self.motion if m["kind"] == "bot"]; dit = sum(len(m["lines"]) for m in ap)
         if len(ap) > 2 + self.longueur / 20: print(f"  ! Claude apparaît {len(ap)} fois en {self.longueur:.0f} s : trop")

@@ -83,7 +83,9 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
   une musique que TikTok a sous licence, jusqu'à environ une minute, pour un usage personnel et non commercial. Donc : 55 s au plus par
   vidéo en tout, sur les moments d'images ; du libre pour le reste ; jamais quand il parle de Vanzon, d'un parrainage ou d'un sponsor.
   Le fichier vient de lui (acheté) : je ne télécharge rien. Vérifier d'abord que le titre existe dans « Ajouter un son ».
-  JAMAIS dans public/packs ni dans le dépôt (publics) : il faut un autre chemin jusqu'à Rushs. YouTube bloque un Short de plus d'une
+  JAMAIS dans public/packs ni dans le dépôt (publics) : `v.musique(...)` partout comme d'habitude, puis `v.chanson(fichier, titre,
+  parties)` ; seuls les instants et les niveaux partent, il choisit son fichier une fois dans Rushs, sur son téléphone. Décoché, la
+  musique libre joue partout : c'est la même vidéo pour les autres réseaux. YouTube bloque un Short de plus d'une
   minute avec un morceau reconnu ; Instagram peut couper le son.
 - **La musique** : moderne (lo-fi, hip-hop, électro, funk, synthé), jamais les morceaux « vidéo d'entreprise » ou de dessin animé.
   17 dB sous sa voix quand il parle, 5 dB dessous dans un court silence, 1 dB dessous quand il montre.
