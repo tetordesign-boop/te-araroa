@@ -77,7 +77,7 @@ Un mot qui joue a besoin d'une seconde : fondre deux sous-titres en un si la phr
   vidéo. Un morceau connu ne s'incruste pas : TikTok peut couper le son. Pour un morceau précis : export sans musique (Réglages,
   « Musique »), puis « Ajouter un son » dans TikTok ; là, un seul volume pour tout le morceau.
 - **La musique** : moderne (lo-fi, hip-hop, électro, funk, synthé), jamais les morceaux « vidéo d'entreprise » ou de dessin animé.
-  Discrète : 5 dB sous sa voix quand il se tait, 16 dB dessous quand il parle.
+  17 dB sous sa voix quand il parle, 5 dB dessous dans un court silence, 1 dB dessous quand il montre.
 - **Les effets** : peu, et bas.
 
 ## Le montage « documentaire » (Ewan, 30 déc. : « apprends à faire ça »)
