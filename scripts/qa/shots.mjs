@@ -439,6 +439,7 @@ const studioDuo = (id) => async (p) => {
 const studioDoc = (id) => async (p) => {
   const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname, logs = []; p.on("console", (m) => { if (/cut|studio|WebGL|THREE|shader/i.test(m.text())) logs.push(m.text().slice(0, 300)); });
   p.on("dialog", (d) => void d.accept());
+  await p.evaluate(() => { try { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); } catch (_) {} });
   await p.evaluate(([json, film]) => {
     const real = window.fetch, bytes = Uint8Array.from(atob(film), (c) => c.charCodeAt(0));
     window.fetch = (u, o) => { const s = String(u?.url ?? u); return /\/packs\/doc-cut\.mp4/.test(s) ? Promise.resolve(new Response(bytes, { headers: { "content-type": "video/mp4", "content-length": String(bytes.length) } })) : /\/packs\/[^/]+\.json/.test(s) ? Promise.resolve(new Response(json, { headers: { "content-type": "application/json" } })) : real(u, o); };
@@ -458,6 +459,7 @@ const studioDoc = (id) => async (p) => {
   await p.getByRole("button", { name: "Exporter la vidéo" }).click();
   await p.locator(".sheet__card").getByText(/C'est prêt|L'export n'a pas marché/).first().waitFor({ timeout: 330000 }).catch(() => {});
   console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 200)).catch(() => "no result"), "|", [...new Set(logs)].join(" / ") || "no message");
+  const dl = p.waitForEvent("download", { timeout: 60000 }).catch(() => null); await p.locator('button:has-text("Enregistrer ou partager")').click().catch(() => {}); const d = await dl; if (d) await d.saveAs(`${OUT}/${id}-export.mp4`); console.log(`  ${id} SAYS saved:`, !!d);
 };
 
 // Rushs says when a newer version is online, and one tap reloads it (version.json made to differ from this build)
