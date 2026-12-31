@@ -83,7 +83,7 @@ export function ReelView({ reel: r }: { reel: Reel }) {
           ) : auto ? null : (
             <>
               {!byHandNow && <button type="button" class="btn btn--primary rv__go" disabled={!!stops.length} onClick={() => setHand(true)}>{later ? `Programmer pour ${when(r.at!)}` : "Publier maintenant"}</button>}
-              <button type="button" class="link rv__buffer" onClick={() => go({ name: "accounts" })}>Tout envoyer d'un coup avec Buffer (facultatif)</button>
+              <button type="button" class="link rv__buffer" onClick={() => go({ name: "accounts" })}>Tout envoyer d'un coup avec Buffer</button>
             </>
           )}
       </footer>

@@ -39,7 +39,7 @@ export function Accounts() {
 
       <section class={`rv__box${on ? " is-done" : ""}`}>
         <h2>2. Buffer, qui publie pour toi</h2>
-        {!on && <p class="hint">Facultatif : sans lui, tu programmes dans chaque appli depuis la page du réel, sans compte ni clé.</p>}
+        {!on && <p class="hint">Sans lui, tu peux toujours programmer dans chaque appli depuis la page du réel.</p>}
         {on ? (
           <>
             {NETS.map((n) => {
@@ -55,8 +55,8 @@ export function Accounts() {
           <>
             <ol class="rv__steps">
               <li>Crée un compte gratuit sur <a href="https://buffer.com" target="_blank" rel="noreferrer">buffer.com</a>.</li>
-              <li>Ajoutes-y Instagram (compte professionnel ou créateur), TikTok et YouTube. Trois réseaux sont gratuits.</li>
-              <li>Dans <a href="https://publish.buffer.com/settings/api" target="_blank" rel="noreferrer">Réglages, API</a>, crée une clé avec toutes les permissions, et colle-la ici.</li>
+              <li>Ajoutes-y TikTok, Instagram (compte professionnel ou créateur) et ta page Facebook. Trois réseaux sont gratuits.</li>
+              <li>Dans <a href="https://publish.buffer.com/settings/api" target="_blank" rel="noreferrer">Réglages, API</a>, crée une clé avec toutes les permissions, pour un an, et colle-la ici.</li>
             </ol>
             <form class="rv__form" onSubmit={(e) => { e.preventDefault(); void doing(async () => { const s = await server.key(key.trim()); setKey(""); setAccount(s); say(s.channels.length ? "Tes réseaux sont connectés" : "Clé acceptée : ajoute maintenant tes réseaux dans Buffer", 5000); }); }}>
               <input class="input" type="password" autocomplete="off" placeholder="Clé Buffer" aria-label="Clé Buffer" value={key} disabled={!inside} onInput={(e) => setKey((e.target as HTMLInputElement).value)} />

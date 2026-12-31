@@ -36,7 +36,7 @@ export function Publish() {
   const coming = all.filter((r) => state(r) !== "posted" && r.at).sort((a, b) => a.at! - b.at!);
   const waiting = all.filter((r) => state(r) !== "posted" && !r.at);
   const groups: [string, Reel[]][] = day ? [[cap(long(day)), byDay.get(day) ?? []]] : [["À venir", coming], ["Sans date", waiting], ["Publiés", posted]];
-  const open = account.value?.channels.filter((c) => c.ok) ?? [], ok = !!session.value && !!account.value?.connected && open.length > 0;
+  const open = account.value?.channels.filter((c) => c.ok) ?? [], keyed = !!session.value && !!account.value?.connected, ok = keyed && open.length > 0;
 
   return (
     <div class="home pub">
@@ -44,6 +44,12 @@ export function Publish() {
         <div class="brand"><Mark size={22} /><h1>Publier</h1></div>
         {ok && <button type="button" class="pub__acc is-ok" onClick={() => go({ name: "accounts" })}><i />{`${open.length} réseau${open.length > 1 ? "x" : ""}`}</button>}
       </header>
+      {!ok && (
+        <button type="button" class="pub__link" onClick={() => go({ name: "accounts" })}>
+          <span><strong>{keyed ? "Ajoute tes réseaux dans Buffer" : "Colle ta clé Buffer"}</strong><span>{keyed ? "Ta clé est enregistrée, il ne manque plus qu'eux." : "Une seule fois, et tes vidéos partent partout d'un coup."}</span></span>
+          <Icon name="right" />
+        </button>
+      )}
 
       <section class="cal" aria-label="Calendrier des réels">
         <div class="cal__top">
@@ -73,7 +79,7 @@ export function Publish() {
         <Icon name="plus" size={22} /><span>{day && day >= today ? `Un réel pour le ${Number(day.slice(8))}` : "Ajouter un réel"}</span>
       </label>
 
-      {!all.length && <p class="hint">Choisis une vidéo finie, écris sa légende une fois, donne une date : je te guide dans chaque appli.</p>}
+      {!all.length && <p class="hint">Choisis une vidéo finie, écris sa légende une fois, donne une date : {ok ? "elle part partout toute seule." : "je te guide dans chaque appli."}</p>}
       {groups.map(([title, list]) => (list.length > 0 || day) && (
         <section class="pub__group" key={title}>
           <h2>{title}{day && <button type="button" onClick={() => setDay(null)}>Tout voir</button>}</h2>
