@@ -58,7 +58,8 @@ Ce que Claude relit avant chaque vidéo. Le duo fait la série : le sentier est 
   apparition, l'étiquette dit « CLAUDE, SON IA » (`{"tag": …}`), et c'est tout.
 - **Il se présente dans CHAQUE vidéo, et il arrive chaque fois autrement** (Ewan, 30 déc., 19 h 48 : « introduit toujours Claude dans la vidéo, manière
   différente d'arrivée »). L'arrivée part de l'image : un câble, une branche, une poche, une rivière. Déjà faites : la chute du haut (4, 5), le bas de
-  l'image à côté de la chèvre (6), la tyrolienne sur le câble de son pont (7, `enter="zip"`). Sa première réplique dit qui il est.
+  l'image à côté de la chèvre (6), la tyrolienne sur le câble de son pont (7, `enter="zip"`). Il sort de son
+  sac à dos, derrière son épaule (8, `enter="sac"`, avec le détourage en `mask` : la veille il avait dit « moi, je reste dans le sac »). Sa première réplique dit qui il est.
 - Il reste petit (`size` autour de 1, 1,4 au plus quand il arrête la bande). C'est un élément en plus, jamais l'image.
 - Le texte est vers le milieu de l'écran (`y` = .6), petit, l'anglais dessous en lettres droites, jamais en italique.
 
@@ -183,3 +184,10 @@ noir. Il est détouré de sa propre image, un mot énorme passe derrière sa tê
   écrit sur le panneau du pont), « plein de ponts » → quatre (Captain Creek, Pelorus, Fishtail, Pelorus : DOC et Herenga ā Nuku), l'image qui tourne pour
   le vertige, 826 m en deux tours Eiffel et demie (3D, 330 m l'une), la radio où le genou puis l'orteil s'allument, le jeu de combat contre la montée
   (COMBO ×826), demain expliqué : son image dans une fenêtre, le vrai profil des trois étapes dessous, la règle de 9,6 km posée deux fois.
+- *Jour 8 (31 déc.)*, Rocks Hut → Starveall Hut, 19,9 km, +1 246 m, la veille de Noël (sa note : « annonce directement le jour au début »). Scènes (`motion8.ts`) :
+  JOUR 8 sur un panneau de gare à palettes dès la première image, sa casquette passe devant ; le compteur qui hésite avec lui entre 10 et 11 (10,6) ; « nouveau biome »,
+  un bloc de terrain en 3D (la ceinture minérale : la roche est trop pauvre pour les arbres, Te Ara) ; le carnet des trois huts, un coup de tampon à chacune ; la
+  boussole folle (3D) jusqu'à « trouvé » ; la batterie qui se remplit d'eau ; le choix comme dans un jeu (dormir ici, la prochaine hut) ; la jauge d'équilibre sur les
+  cailloux ; la montagne d'en face qui grandit, faite de sa propre image ; la guirlande du réveillon ; ses bandes noires du coucher de soleil remplies par la nuit,
+  le profil du jour en constellation. Claude : +1 246 m contre 826 la veille, 3,4 km, perdu « 1re fois sur 3 » (son récit), 900 m en 6 km, 8 traversées, Joyeux Noël.
+  Musique : il dit « on met de la musique », la libre s'arrête et « Le Graal » démarre ; il éclate sur la coupe après « let's go » ; くじら島より sous le réveillon, il s'ouvre sur le coucher de soleil.

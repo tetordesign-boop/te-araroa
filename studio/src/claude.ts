@@ -16,6 +16,7 @@ import { KINDS4, PICS } from "./render/motion4";
 import { KINDS5 } from "./render/motion5";
 import { KINDS6 } from "./render/motion6";
 import { KINDS7 } from "./render/motion7";
+import { KINDS8 } from "./render/motion8";
 
 const safeName = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "projet";
 
@@ -75,7 +76,7 @@ export async function makeFinishZip(project: Project, onProgress: (label: string
 }
 
 const KINDS: TextKind[] = ["hook", "caption", "label", "end"];
-const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta", ...KINDS3, ...KINDS4, ...KINDS5, ...KINDS6, ...KINDS7, "doc"];
+const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta", ...KINDS3, ...KINDS4, ...KINDS5, ...KINDS6, ...KINDS7, ...KINDS8, "doc"];
 const fin = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined);
 /** a line of [lng, lat] (at most 3000 points), or undefined */
 function pathOf(v: unknown): number[][] | undefined {
@@ -128,7 +129,7 @@ const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.
 
 const times = (v: unknown, length: number): number => num(v, 0, length, 0);
 const list = (v: unknown, n: number): Record<string, unknown>[] => (Array.isArray(v) ? v : []).slice(0, n).filter((x): x is Record<string, unknown> => !!x && typeof x === "object");
-const WAYS: BotWay[] = ["left", "right", "bottom", "fall", "pop", "peek", "zip"];
+const WAYS: BotWay[] = ["left", "right", "bottom", "fall", "pop", "peek", "zip", "sac"];
 const wayOf = (v: unknown) => (WAYS.includes(v as BotWay) ? (v as BotWay) : undefined);
 
 /** Claude's lines and acts, in one of his appearances (times from its start) */

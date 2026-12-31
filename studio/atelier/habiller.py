@@ -138,10 +138,13 @@ class Vlog:
         if trop.max() > 4: j = int(trop.argmax()); print(f"  (un choc à {j / 50:.1f} s aurait dépassé de {trop.max():.0f} dB : retenu)")
         c = np.minimum(c, 1 - 20 * np.log10(pic + 1e-6))  # (un choc, un rire : jamais poussé au-delà du plein)
         k = np.hanning(11); c = np.convolve(np.pad(c, 5, mode="edge"), k / k.sum(), "valid"); out = [[0.0, round(float(c[0]), 1)]]
-        for i in range(1, n):
-            if abs(c[i] - out[-1][1]) >= .5 or i == n - 1:
-                if i / 50 - out[-1][0] > .05: out.append([round((i - 1) / 50, 2), out[-1][1]])
-                out.append([round(i / 50, 2), round(float(c[i]), 1)])
+        for pas in (.5, .7, .9, 1.2, 1.6):  # (une longue vidéo : des points un peu plus espacés, Rushs en garde 2000)
+            out = out[:1]
+            for i in range(1, n):
+                if abs(c[i] - out[-1][1]) >= pas or i == n - 1:
+                    if i / 50 - out[-1][0] > .05: out.append([round((i - 1) / 50, 2), out[-1][1]])
+                    out.append([round(i / 50, 2), round(float(c[i]), 1)])
+            if len(out) < 2000: break
         self.niv = out; assert len(out) < 2000; db = lambda z: 10 * np.log10(z + 1e-9); fin = db(e) + c
         for a, b in sorted(self.brut):  # ce qui reste faible ou couvert, phrase par phrase
             i, j = int(a * 50), int(b * 50); w = m[i:j] > 0
@@ -172,6 +175,7 @@ class Vlog:
         self.motion.append(m)
         if enter in ("left", "right"):
             for i in range(3): self.son("click-tap-soft", a + .2 + i * .24, -27)   # (ses petits pas, à peine)
+        elif enter == "sac": pass  # (il sort de son sac : les bruits sont dans le script)
         elif enter == "zip": self.son("zip-in-soft", a + .05, -11); self.son("mechanical-ratchet-light", a + .9, -19)
         elif enter == "fall": self.son("whoosh-fast-soft", a + .3, -22); self.son("impact-medium-soft", a + .46, -16)
         else: self.son("swish-soft", a + .08, -25)

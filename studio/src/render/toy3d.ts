@@ -4,6 +4,7 @@
 
 import * as T from "three";
 import { archivo, setFace as face } from "./faces";
+import { biome as makeBiome, compass as makeCompass, type Biome, type Compass, type Scene8 } from "./toys8";
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); }, out = (x: number, p = 3) => 1 - Math.pow(1 - clamp(x), p);
@@ -147,6 +148,13 @@ class Toys {
     this.pile.position.y = -p.out * high; this.gl.render(this.pile, c); this.check(); return { feet };
   }
 
+  // day 8's (toys8.ts), built the first time they are shown
+  private needle?: Scene8<Compass>;
+  private ground?: Scene8<Biome>;
+  private show<P>(s: Scene8<P>, p: P, W: number, H: number) { this.size(W, H); s.cam.aspect = W / H; s.at(p); this.gl.render(s.scene, s.cam); this.check(); }
+  compass(p: Compass, W: number, H: number) { this.show((this.needle ??= makeCompass(this.road.environment!)), p, W, H); }
+  biome(p: Biome, W: number, H: number) { this.show((this.ground ??= makeBiome(this.road.environment!)), p, W, H); }
+
   private size(W: number, H: number) { if (this.canvas.width !== W || this.canvas.height !== H) this.gl.setSize(W, H, false); this.cam.aspect = W / H; }
   private check() { if (this.failed) throw new Error(this.failed); }
 
@@ -184,3 +192,6 @@ function toys(): Toys | null { if (never || typeof document === "undefined") ret
 export function camper(p: Van, W: number, H: number) { const s = toys(); if (!s) return null; try { const at = s.camper(p, W, H); return { canvas: s.canvas, ...at }; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }
 export function sandfly(p: Fly, W: number, H: number) { const s = toys(); if (!s) return null; try { const at = s.sandfly(p, W, H); return { canvas: s.canvas, ...at }; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }
 export function towers(p: Stack, W: number, H: number) { const s = toys(); if (!s) return null; try { const at = s.towers(p, W, H); return { canvas: s.canvas, ...at }; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }
+/** the compass, the block of ground: their canvas, or null where there is no 3D */
+export function compass(p: Compass, W: number, H: number) { const s = toys(); if (!s) return null; try { s.compass(p, W, H); return s.canvas; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }
+export function biome(p: Biome, W: number, H: number) { const s = toys(); if (!s) return null; try { s.biome(p, W, H); return s.canvas; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }
