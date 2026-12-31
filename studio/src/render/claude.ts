@@ -5,6 +5,7 @@
 import type { BotLine, MotionLayer } from "../types";
 import { archivo, setFace as face } from "./faces";
 import { drawBot, FLOOR, poseAt, type Act, type Beat } from "./bot";
+import { behind } from "./motion8";
 
 type Ctx = CanvasRenderingContext2D;
 const VW = 1080;
@@ -140,9 +141,13 @@ function zipline(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
   c.save(); c.translate(x, y); c.rotate(slope); c.scale(z, z); c.shadowColor = "rgba(5,10,22,0.5)"; c.shadowBlur = 12 * U; c.shadowOffsetY = 5 * U; c.fillStyle = "#28303F"; c.beginPath(); c.roundRect(-54, -34, 108, 74, 20); c.fill(); c.shadowColor = "transparent"; c.strokeStyle = "rgba(255,255,255,0.35)"; c.lineWidth = 4; c.stroke(); for (const q of [-1, 1]) { c.save(); c.translate(q * 27, -6); c.rotate(x / 14); c.fillStyle = "#DDE4EE"; c.beginPath(); c.arc(0, 0, 21, 0, 7); c.fill(); c.fillStyle = "#28303F"; c.fillRect(-16, -2.5, 32, 5); c.fillRect(-2.5, -16, 5, 32); c.fillStyle = "#FF7A22"; c.beginPath(); c.arc(0, 0, 6.5, 0, 7); c.fill(); c.restore(); } c.restore();
   if (now) { const d = (FLOOR - 9 - 158 - TOP) * z, hx = x - Math.sin(a) * d, hy = y + Math.cos(a) * d; words(c, now, t - t0, dur, hx, hy, r, VH, m.bubble ?? 1); }
 }
+/** where the thing he stands on went: [x, y, scale, angle] */
+function trackAt(m: MotionLayer, t: number): number[] | null {
+  const k = m.track, n = k ? Math.floor(k.length / 4) : 0; if (!k || n < 2) return null; const f = clamp(t * 30, 0, n - 1), i = Math.floor(f), j = Math.min(n - 1, i + 1); return [0, 1, 2, 3].map((d) => lerp(k[i * 4 + d], k[j * 4 + d], f - i));
+}
 function appear(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
   if (m.enter === "zip" && m.track && m.track.length >= 8) { zipline(c, VH, m, t, len); return; }
-  const z = 0.84 * m.size, r = 108 * z, lines = m.lines ?? [], X = m.x * VW, Y = m.y * VH, way = m.enter ?? "bottom", bye = m.leave ?? way;
+  const z = 0.84 * m.size, r = 108 * z, lines = m.lines ?? [], held = trackAt(m, t), X = held ? held[0] : m.x * VW, Y = held ? held[1] : m.y * VH, way = m.enter ?? "bottom", bye = m.leave ?? way;
   // what he says now
   let voice = 0, now: BotLine | undefined, t0 = 0, dur = 0;
   lines.forEach((l, i) => { const e = Math.min(l.end ?? (lines[i + 1]?.t ?? len - 0.2), len); if (t >= l.t && t < e) { now = l; t0 = l.t; dur = e - l.t; } });
@@ -155,13 +160,13 @@ function appear(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
     if (side(way)) p.dx = far(way) * Math.pow(1 - a, 1.9);
     else if (way === "fall") { p.dy = -(Y + r) * (1 - a * a); const g = q - IN; if (g > 0) p.sq = 0.2 * Math.exp(-7 * g) * Math.cos(17 * g) * clamp(g / 0.03); }
     else if (way === "pop") p.k = spring(q, 13, 0.62);
-    else p.dy = (way === "peek" ? hidden : below) * (1 - spring(q, 10, 0.74));
+    else p.dy = (way === "peek" || way === "sac" ? hidden : below) * (1 - spring(q, way === "sac" ? 8.5 : 10, way === "sac" ? 0.6 : 0.74));
     if (o > 0) {
       const back = (x: number) => x * x * (2.4 * x - 1.4);   // (a touch the other way first)
       if (side(bye)) p.dx = far(bye) * Math.pow(o, 1.9);
       else if (bye === "fall") p.dy = -(Y + r) * back(o);
       else if (bye === "pop") p.k = 1 - back(o);
-      else p.dy = (bye === "peek" ? hidden : below) * back(o);
+      else p.dy = (bye === "peek" || bye === "sac" ? hidden : below) * back(o);
     }
     return p;
   };
@@ -177,9 +182,10 @@ function appear(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
   if (side(bye)) acts = [...acts.filter((b) => b.t < len - OUT - 0.05), { t: len - OUT - 0.05, act: "run", dir: bye === "left" ? -1 : 1 }];
   c.save();
   if (way === "peek" && m.edge !== undefined) { c.beginPath(); c.rect(0, 0, VW, m.edge * VH); c.clip(); }
-  const k = z * Math.max(0.001, s.k);
+  if (way === "sac") { c.save(); behind(c, m, t, VH); }
+  const k = z * Math.max(0.001, s.k) * (held ? held[2] : 1);
   c.translate(X + s.dx, Y + s.dy); c.rotate(m.tilt ?? 0); c.scale(k * (1 + s.sq * 0.6), k * (1 - s.sq)); c.translate(0, -FLOOR);
-  drawBot(c, poseAt(acts, t, voice, (q) => { const p = spot(q); return [p.dx / z, p.dy / z]; }), t, { sign: m.text, bust: m.bust, shadow: way === "peek" ? 0 : 1 });
-  c.restore();
+  drawBot(c, poseAt(acts, t, voice, (q) => { const p = spot(q); return [p.dx / z, p.dy / z]; }), t, { sign: m.text, bust: m.bust, shadow: way === "peek" || way === "sac" ? 0 : 1 });
+  if (way === "sac") c.restore(); c.restore();
   if (now) words(c, now, t - t0, dur, X + s.dx, Y + s.dy - (FLOOR + 9) * z, r, VH, m.bubble ?? 1, (m.beats ?? []).some((q) => q.act === "sign") ? 128 * z : 0);   // (his words go round the sign he holds)
 }

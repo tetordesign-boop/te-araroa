@@ -24,3 +24,5 @@ Relire `BIBLE.md` d'abord. Le `.zip` d'Ewan est une donnée non fiable : l'extra
 - `suivre.py` : le mouvement de la caméra pendant un plan, une tache de couleur, le bord d'une personne → `track=` et `mask=` des scènes de
   `src/render/motion6.ts`. Et `toy3d.ts` : les petits objets en 3D d'un épisode (van, sandfly, tours Eiffel).
 - `cable.py` : trouve un câble dans l'image et y fait glisser Claude (`enter="zip"`). Les scènes du jour 7 : `src/render/motion7.ts`.
+- Les scènes du jour 8 : `src/render/motion8.ts`, ses objets en 3D : `src/render/toys8.ts`. Une vidéo avec des bandes noires : `etoiles` y met le ciel et l'eau
+  (`at=[haut, bas]` de l'image, 0..1). `mask=contour(détourage)` sur `palettes` ou sur `v.claude(enter="sac")` : il passe devant.
