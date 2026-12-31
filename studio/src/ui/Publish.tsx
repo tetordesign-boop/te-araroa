@@ -5,7 +5,7 @@ import { videosOnly } from "../brain/edit";
 import { dayKey, here, inFrance, moments, netName, NETS, shift, span, STATE, stateOf, weeks, when, type Reel } from "../publish/model";
 import { account, addReel, going } from "../publish/reels";
 import { reels } from "../publish/reels";
-import { session } from "../publish/server";
+import { kept } from "../publish/server";
 import { go } from "../store";
 import { Icon, Mark } from "./bits";
 import { Tabs } from "./Tabs";
@@ -36,7 +36,7 @@ export function Publish() {
   const coming = all.filter((r) => state(r) !== "posted" && r.at).sort((a, b) => a.at! - b.at!);
   const waiting = all.filter((r) => state(r) !== "posted" && !r.at);
   const groups: [string, Reel[]][] = day ? [[cap(long(day)), byDay.get(day) ?? []]] : [["À venir", coming], ["Sans date", waiting], ["Publiés", posted]];
-  const open = account.value?.channels.filter((c) => c.ok) ?? [], keyed = !!session.value && !!account.value?.connected, ok = keyed && open.length > 0;
+  const open = account.value?.channels.filter((c) => c.ok) ?? [], keyed = !!kept.value && !!account.value?.connected, ok = keyed && open.length > 0;
 
   return (
     <div class="home pub">

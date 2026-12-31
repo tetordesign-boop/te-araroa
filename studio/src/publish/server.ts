@@ -1,5 +1,6 @@
-// The way to Buffer, through the site's own server (supabase/functions/publier): his sign-in (the Carnet's account), the
-// Buffer key (typed here once, kept over there), the video in pieces, the posts. Nothing else of Rushs goes out.
+// The way to Buffer, through the site's own server (supabase/functions/publier), which keeps nothing: his Buffer key
+// (pasted here once, kept on this phone, sent along with each request), the video in pieces, the posts. Nothing else of
+// Rushs goes out.
 
 import { signal } from "@preact/signals";
 import type { Net } from "./model";
@@ -12,39 +13,21 @@ export class ServerError extends Error { constructor(public code: string, messag
 /** no signal, or a server that doesn't answer: worth another try later, on its own */
 export const passing = (e: unknown) => e instanceof ServerError && ["offline", "down", "too_many", "server"].includes(e.code);
 
-// ---------------------------------------------------------------- his sign-in, kept on the phone
-interface Session { access: string; refresh: string; until: number }
-const KEPT = "rushs-session";
-const read = (): Session | null => { try { const s = JSON.parse(localStorage.getItem(KEPT) ?? "null"); return s?.refresh ? s : null; } catch { return null; } };
-export const session = signal<Session | null>(typeof localStorage === "undefined" ? null : read());
-function keep(s: Session | null) {
-  session.value = s;
-  try { if (s) localStorage.setItem(KEPT, JSON.stringify(s)); else localStorage.removeItem(KEPT); } catch { /* until the app closes */ }
+// ---------------------------------------------------------------- his Buffer key, kept on the phone
+interface Kept { key: string; org?: string }
+const KEPT = "rushs-cle";
+const read = (): Kept | null => { try { const k = JSON.parse(localStorage.getItem(KEPT) ?? "null"); return k?.key ? k : null; } catch { return null; } };
+export const kept = signal<Kept | null>(typeof localStorage === "undefined" ? null : read());
+function keep(k: Kept | null) {
+  kept.value = k;
+  // (rushs-session: the sign-in this key replaced)
+  try { if (k) localStorage.setItem(KEPT, JSON.stringify(k)); else localStorage.removeItem(KEPT); localStorage.removeItem("rushs-session"); } catch { /* until the app closes */ }
 }
-async function auth(grant: string, body: unknown): Promise<Session> {
-  let r: Response;
-  try { r = await fetch(`${SERVER}/auth/v1/token?grant_type=${grant}`, { method: "POST", headers: { apikey: PUBLIC_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
-  catch { throw new ServerError("offline", "Pas de réseau : la connexion en demande un peu"); }
-  const j = await r.json().catch(() => ({})) as { access_token?: string; refresh_token?: string; expires_in?: number };
-  if (r.status >= 500 || r.status === 429) throw new ServerError("down", "Le serveur ne répond pas, réessaie dans un instant");
-  if (!r.ok || !j.access_token || !j.refresh_token) throw new ServerError("signin", grant === "password" ? "E-mail ou mot de passe incorrect" : "Reconnecte-toi avec ton compte du Carnet");
-  return { access: j.access_token, refresh: j.refresh_token, until: Date.now() + (j.expires_in ?? 3600) * 1000 };
-}
-export async function signIn(email: string, password: string) { keep(await auth("password", { email: email.trim().toLowerCase(), password })); }
-export function signOut() { keep(null); }
-let renewing: Promise<Session> | null = null;
-async function token(): Promise<string> {
-  const s = session.value;
-  if (!s) throw new ServerError("signin", "Connecte-toi avec ton compte du Carnet");
-  if (s.until > Date.now() + 90_000) return s.access;
-  // (one renewal at a time: each one replaces the last)
-  renewing ??= auth("refresh_token", { refresh_token: s.refresh }).then((n) => { keep(n); return n; }, (e) => { if (e instanceof ServerError && e.code === "signin") keep(null); throw e; }).finally(() => { renewing = null; });
-  return (await renewing).access;
-}
+const own = () => { if (!kept.value) throw new ServerError("no_key", "Colle ta clé Buffer"); return kept.value.key; };
 
 // ---------------------------------------------------------------- calls
 export interface Channel { id: string; net: Net; name: string; ok: boolean; link: string | null }
-export interface State { connected: boolean; channels: Channel[] }
+export interface State { connected: boolean; org?: string; channels: Channel[] }
 export interface Post { id: string; status: string; at: string | null; link: string | null; error: string | null }
 
 function answer(status: number, text: string): unknown {
@@ -55,30 +38,34 @@ function answer(status: number, text: string): unknown {
   if (j?.error) throw new ServerError(j.error, j.message ?? "Le serveur a refusé");
   throw new ServerError("down", "Le serveur ne répond pas, réessaie dans un instant");
 }
-async function call<T>(what: string, body: unknown = {}): Promise<T> {
-  const t = await token();
+async function call<T>(what: string, body: unknown = {}, key = own()): Promise<T> {
   let r: Response;
-  try { r = await fetch(`${FN}?do=${what}`, { method: "POST", headers: { apikey: PUBLIC_KEY, Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
-  catch { throw new ServerError("offline", "Pas de réseau"); }
+  try { r = await fetch(`${FN}?do=${what}`, { method: "POST", headers: { apikey: PUBLIC_KEY, "x-cle": key, "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  catch { throw new ServerError("offline", "Pas de réseau : réessaie quand tu en as un peu"); }
   return answer(r.status, await r.text()) as T;
 }
 export const server = {
-  state: () => call<State>("etat"),
-  key: (key: string) => call<State>("cle", { key }),
-  forget: () => call<State>("oublier"),
-  start: (name: string, size: number) => call<{ url: string }>("envoi", { name, size }),
+  async state() { const k = own(), s = await call<State>("etat", {}, k); if (kept.value?.key === k) keep({ key: k, org: s.org }); return s; },
+  /** a new key: kept only once Buffer knows it */
+  async key(key: string) {
+    if (!/^[\x21-\x7e]{12,400}$/.test(key)) throw new ServerError("bad_key", "Ce n'est pas une clé entière : recopie-la avec «\u00a0Copy key\u00a0» dans Buffer");
+    const s = await call<State>("etat", {}, key); keep({ key, org: s.org });
+    return s;
+  },
+  forget() { keep(null); },
+  start: (name: string, size: number) => call<{ url: string }>("envoi", { name, size, org: kept.value?.org }),
   where: (url: string) => call<{ at: number; asset: string | null }>("ou", { url }),
-  post: (b: { asset: string; at: string | null; posts: { net: Net; text: string; title: string }[]; again: boolean }) => call<{ posts: Partial<Record<Net, Post>> }>("publier", b),
+  post: (b: { asset: string; at: string | null; posts: { net: Net; text: string; title: string }[]; again: boolean }) => call<{ posts: Partial<Record<Net, Post>> }>("publier", { ...b, org: kept.value?.org }),
   follow: (ids: string[]) => call<{ posts: Record<string, Post | null> }>("suivi", { ids }),
   cancel: (ids: string[]) => call<{ left: string[] }>("annuler", { ids }),
   /** one piece of the video; an XMLHttpRequest, the only one that tells how much has already left */
   async piece(url: string, at: number, bytes: ArrayBuffer, onSent: (n: number) => void, signal: AbortSignal): Promise<{ at: number; asset: string | null }> {
-    const t = await token();
+    const key = own();
     return new Promise((resolve, reject) => {
       const x = new XMLHttpRequest(), stop = () => x.abort();
       const off = () => signal.removeEventListener("abort", stop);
       x.open("POST", `${FN}?do=morceau`);
-      x.setRequestHeader("apikey", PUBLIC_KEY); x.setRequestHeader("Authorization", `Bearer ${t}`); x.setRequestHeader("Content-Type", "application/octet-stream");
+      x.setRequestHeader("apikey", PUBLIC_KEY); x.setRequestHeader("x-cle", key); x.setRequestHeader("Content-Type", "application/octet-stream");
       x.setRequestHeader("x-envoi", url); x.setRequestHeader("x-depuis", String(at));
       x.timeout = 140_000;
       x.upload.onprogress = (e) => onSent(e.loaded);

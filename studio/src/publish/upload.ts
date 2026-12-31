@@ -32,7 +32,9 @@ export async function upload(way: Way, blob: Blob, name: string, from: { url?: s
         at = w.at;
       }
       lost = false;
-      const bytes = await blob.slice(at, at + size).arrayBuffer(), t0 = Date.now(), base = at;
+      // (the last piece is a small one: its answer carries the video's id, the one answer not to lose)
+      const rest = blob.size - at, now = size >= rest && rest > MIN ? rest - MIN : size;
+      const bytes = await blob.slice(at, at + now).arrayBuffer(), t0 = Date.now(), base = at;
       hooks.progress(at, false);
       const r = await way.piece(url, at, bytes, (n) => hooks.progress(Math.min(blob.size, base + n), false), signal);
       if (r.asset) { hooks.progress(blob.size, false); return r.asset; }

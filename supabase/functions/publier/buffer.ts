@@ -125,6 +125,17 @@ export function buffer(key: string, f: Fetch = fetch) {
       if (!r.ok) throw uploadError(r.status);
       return Number(r.headers.get("upload-offset") ?? 0);
     },
+    /** Back after a cut: how far the upload got. All of it there, but the answer that gave the video's id was lost: an
+     * empty last piece asks for it once more (not promised by Buffer's documentation; without it, the phone sends again). */
+    async again(url: string): Promise<{ at: number; asset: string | null }> {
+      const r = await f(url, { method: "HEAD", headers: { ...auth, "Tus-Resumable": "1.0.0" } });
+      if (!r.ok) throw uploadError(r.status);
+      const at = Number(r.headers.get("upload-offset") ?? 0), size = Number(r.headers.get("upload-length") ?? 0);
+      if (!size || at < size) return { at, asset: null };
+      const p = await f(url, { method: "PATCH", headers: { ...auth, "Tus-Resumable": "1.0.0", "Upload-Offset": String(at), "Content-Type": "application/offset+octet-stream" }, body: new Uint8Array(0) as unknown as BodyInit }).catch(() => null);
+      const j = p?.ok && p.status !== 204 ? await p.json().catch(() => null) as { id?: string } | null : null;
+      return { at, asset: typeof j?.id === "string" ? j.id : null };
+    },
 
     /** The same video on each network, at that time (none: right away). One refusal doesn't stop the others.
      * `again`: the phone never got the answer to its first request; what already exists is found, not posted twice. */

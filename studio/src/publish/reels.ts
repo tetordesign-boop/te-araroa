@@ -8,7 +8,7 @@ import { busy, say } from "../store";
 import { trekDay } from "../style";
 import type { Project } from "../types";
 import { blocking, captionFor, titleFor, type Net, type Reel, type Sent } from "./model";
-import { passing, server, ServerError, session, type Post, type State } from "./server";
+import { kept, passing, server, ServerError, type Post, type State } from "./server";
 import { upload } from "./upload";
 
 export const reels = signal<Reel[]>([]);
@@ -29,8 +29,8 @@ export async function bootReels() {
   try { account.value = JSON.parse(localStorage.getItem(ACCOUNT) ?? "null"); } catch { /* asked again */ }
   settle(); document.addEventListener("visibilitychange", () => { if (!document.hidden) settle(); });
   if (reels.value.some((r) => r.job && !r.job.error)) void run();
-  if (session.value) void refresh();
-  window.addEventListener("online", () => { if (session.value) void refresh(); });
+  if (kept.value) void refresh();
+  window.addEventListener("online", () => { if (kept.value) void refresh(); });
 }
 export function change(id: string, f: (r: Reel) => void) {
   reels.value = reels.value.map((r) => { if (r.id !== id) return r; const c = structuredClone(r); f(c); return c; });
@@ -89,7 +89,7 @@ export function setAccount(s: State | null) {
   try { if (s) localStorage.setItem(ACCOUNT, JSON.stringify(s)); else localStorage.removeItem(ACCOUNT); } catch { /* asked again next time */ }
 }
 /** can this network be scheduled right now? */
-export const linked = (n: Net) => !!session.value && !!account.value?.connected && account.value.channels.some((c) => c.net === n && c.ok);
+export const linked = (n: Net) => !!kept.value && !!account.value?.connected && account.value.channels.some((c) => c.net === n && c.ok);
 
 // ---------------------------------------------------------------- the journey
 const sentOf = (p: Post): Sent => ({

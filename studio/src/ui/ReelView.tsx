@@ -6,7 +6,7 @@ import { loadFile } from "../db";
 import { shareFile } from "../claude";
 import { blocking, captionFor, fromField, here, inFrance, missing, moments, NATIVE, netName, NETS, stateOf, TITLE_MAX, titleFor, toField, when, type Net, type Reel } from "../publish/model";
 import { account, byHand, change, going, halt, handOnly, launch, linked, removeReel, todo, unschedule } from "../publish/reels";
-import { session } from "../publish/server";
+import { kept } from "../publish/server";
 import { go, say } from "../store";
 import { fmt, Icon, Seg } from "./bits";
 
@@ -14,7 +14,7 @@ export function ReelView({ reel: r }: { reel: Reel }) {
   const s = stateOf(r), g = going.value?.id === r.id ? going.value : null;
   const open = Object.values(r.posts ?? {}).some((p) => !p.hand && (p.status === "scheduled" || p.status === "sending"));
   const locked = s === "going" || open || s === "posted";
-  const auto = !!session.value && !!account.value?.connected;
+  const auto = !!kept.value && !!account.value?.connected;
   // (with Buffer: only the networks that aren't linked there are left to do by hand; without it: all of them)
   const manual = auto ? handOnly(r) : r.nets, next = auto ? todo(r) : [];
   const [own, setOwn] = useState<Net | null>(null);
@@ -68,7 +68,7 @@ export function ReelView({ reel: r }: { reel: Reel }) {
           : s === "scheduled" && !open ? <p class="rv__going">{r.nets.every((n) => r.posts?.[n]) ? `Tout est programmé pour ${when(r.at ?? Date.now())}. Ton téléphone peut rester éteint.` : `Reste ${r.nets.filter((n) => !r.posts?.[n]).map(netName).join(" et ")}.`}</p>
           : open ? (
             <>
-              <p class="rv__going">Programmé pour {when(r.at!)}{next.length ? `, sauf ${next.map(netName).join(" et ")}` : ". Ton téléphone peut rester éteint"}.</p>
+              <p class="rv__going">{r.at! <= Date.now() ? "C'est en route, ça sort dans un instant" : `Programmé pour ${when(r.at!)}`}{next.length ? `, sauf ${next.map(netName).join(" et ")}` : r.at! <= Date.now() ? "" : ". Ton téléphone peut rester éteint"}.</p>
               {manual.some((n) => r.posts?.[n]?.status !== "sent") && <p class="hint">Reste {manual.filter((n) => r.posts?.[n]?.status !== "sent").map(netName).join(" et ")}, à la main plus bas.</p>}
               <div class="row">
                 {next.length > 0 && <button type="button" class="btn btn--primary" onClick={() => launch(r.id, false)}>Réessayer {next.map(netName).join(" et ")}</button>}
