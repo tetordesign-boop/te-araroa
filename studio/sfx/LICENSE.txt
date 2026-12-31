@@ -1,0 +1,4 @@
+These sounds come from the Wyzowl SFX Kit (github.com/wyzowl/sfx-kit), released under CC0 1.0 Universal
+(public domain dedication): free to use, change and share, no attribution required.
+
+verre-casse and verre-fissure were made for Rushs out of the kit's "foley-glass-touch" (CC0) and synthesis: same terms.
