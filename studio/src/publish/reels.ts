@@ -7,6 +7,7 @@ import { MediaError, mediabunny, openInput } from "../media/probe";
 import { busy, say } from "../store";
 import { trekDay } from "../style";
 import type { Project } from "../types";
+import { fit } from "./fit";
 import { blocking, captionFor, titleFor, type Net, type Reel, type Sent } from "./model";
 import { kept, passing, server, ServerError, type Post, type State } from "./server";
 import { upload } from "./upload";
@@ -15,7 +16,7 @@ export const reels = signal<Reel[]>([]);
 /** his Buffer account, as last seen (null: never asked) */
 export const account = signal<State | null>(null);
 /** how far the upload under way is, 0..1 */
-export const going = signal<{ id: string; done: number; waiting: boolean } | null>(null);
+export const going = signal<{ id: string; done: number; waiting: boolean; /** its sound is being seen to */ prep?: boolean } | null>(null);
 
 const KEY = "reels", ACCOUNT = "rushs-buffer";
 let writing: Promise<unknown> = Promise.resolve();
@@ -149,10 +150,32 @@ async function run() {
     }
   } finally { running = false; stop = null; going.value = null; void lock?.release().catch(() => {}); }
 }
+/** the video as Buffer passes it on untouched; if this phone can't make it, it goes as it is */
+async function ready(id: string, old: string) {
+  going.value = { id, done: 0, waiting: false, prep: true };
+  // (written down first: should the phone close the app on so big a file, the next try sends it as it is)
+  change(id, (x) => { x.fit = true; });
+  await writing;
+  const key = `reel-${uid()}`;
+  try {
+    const better = await fit(await loadFile(old));
+    if (better) {
+      // (kept in memory only, it would be lost with the app: the one already on the phone stays)
+      if ((await saveFile(key, better)) === "mem" || !find(id)) await deleteFile(key);
+      else {
+        change(id, (x) => { x.fileKey = key; x.size = better.size; });
+        await writing;
+        await deleteFile(old).catch(() => {});
+      }
+    }
+  } catch (e) { console.warn("fit", e); await deleteFile(key).catch(() => {}); }
+  going.value = { id, done: 0, waiting: false };
+}
 async function one(id: string, signal: AbortSignal) {
   let r = find(id)!;
-  // 1. the video, unless Buffer already has it
-  if (!r.asset || Date.now() - r.asset.at > FRESH) {
+  // 1. the video, unless Buffer already has it (one sent before `fit` existed goes again, if nothing hangs on it)
+  if (!r.asset || Date.now() - r.asset.at > FRESH || (!r.fit && r.fileKey && !Object.values(r.posts ?? {}).some((p) => p.id && !p.hand))) {
+    if (!r.fit && !r.job!.url && r.fileKey) { await ready(id, r.fileKey); r = find(id)!; if (!r?.job || signal.aborted) throw new ServerError("stopped", "Envoi arrêté"); }
     if (!r.fileKey) throw new Error("La vidéo n'est plus sur le téléphone : ajoute-la à nouveau");
     const file = await loadFile(r.fileKey);
     const asset = await upload(server, file, `${r.id}.mp4`, { url: r.job!.url, sent: r.job!.sent }, {

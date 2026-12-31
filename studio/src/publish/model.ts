@@ -42,6 +42,8 @@ export interface Reel {
   job?: { now: boolean; url?: string; sent: number; /** the scheduling was asked once already, its answer never came */ asked?: boolean; error?: string };
   /** the video at Buffer, and since when (left unused, it is thrown away after 7 days) */
   asset?: { id: string; at: number };
+  /** its sound was seen to (fit.ts), so that Buffer leaves the picture as it was exported */
+  fit?: true;
   posts?: Partial<Record<Net, Sent>>;
 }
 
@@ -78,6 +80,7 @@ export function missing(r: Reel): string[] {
     const long = captionFor(r, n).length, max = NETS.find((x) => x.id === n)!.max;
     if (long > max) out.push(`Légende trop longue pour ${netName(n)} : ${long} signes, ${max} maximum.`);
   }
+  if (r.nets.includes("instagram") && r.size > 300e6) out.push(`Trop lourde pour Instagram : ${Math.round(r.size / 1e6)} Mo, 300 maximum. Exporte-la à nouveau depuis Rushs.`);
   if (r.nets.includes("youtube") && r.duration > 180) out.push("Plus de 3 minutes : YouTube n'en fera pas un Short.");
   if (r.nets.includes("youtube") && r.width > r.height) out.push("Vidéo couchée : YouTube n'en fera pas un Short.");
   return out;

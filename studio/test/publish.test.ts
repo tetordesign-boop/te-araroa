@@ -36,6 +36,10 @@ describe("words", () => {
     expect(missing(reel({ duration: 200 })).length).toBe(1);
     expect(blocking(reel({ duration: 200 }))).toEqual([]);
   });
+  it("stops a video too heavy for Instagram before it leaves the phone", () => {
+    const heavy = { size: 316e6, nets: ["instagram", "tiktok"] as Reel["nets"] };
+    expect(blocking(reel(heavy))[0]).toContain("316 Mo"); expect(blocking(reel({ ...heavy, nets: ["tiktok"] }))).toEqual([]); expect(blocking(reel({ ...heavy, size: 279e6 }))).toEqual([]);
+  });
   it("knows where a reel stands", () => {
     expect(stateOf(reel())).toBe("draft");
     expect(stateOf(reel({ at: 1 }))).toBe("ready");

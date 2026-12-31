@@ -43,6 +43,20 @@ export async function pickCodecs(size = { w: 1080, h: 1920 }) {
   return { video, audio };
 }
 
+/** What the sound weighs: 112 kbit/s, because above 128 Buffer re-encodes the whole video, picture included (publish/fit.ts);
+ * null when this phone can't make AAC. */
+export async function soundRate(): Promise<number | null> {
+  const mb = await mediabunny();
+  if ((await pickCodecs()).audio !== "aac") return null;
+  for (const bitrate of [112_000, 96_000]) if (await mb.canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: SAMPLE_RATE, bitrate })) return bitrate;
+  return null;
+}
+/** …and the whole file: 300 MB is the most Instagram takes through Buffer */
+export const FILE_MAX = 280e6;
+/** the picture's bitrate: a little over the source's own, but a long video stays under FILE_MAX */
+export const pictureRate = (own: number | null, seconds: number) =>
+  Math.round(Math.min(own ? Math.min(16e6, Math.max(8e6, own * 1.1)) : 12e6, Math.max(4e6, (FILE_MAX * 8) / Math.max(1, seconds) - 130_000)));
+
 /** The whole soundtrack, mixed offline: the video's own sound (it waits during the pauses), the music, the effects. */
 export async function mixSound(project: Project, signal?: AbortSignal): Promise<AudioBuffer | null> {
   const mb = await mediabunny();
@@ -128,13 +142,13 @@ export async function exportVideo(project: Project, onProgress: (p: ExportProgre
   const ctx = canvas.getContext("2d", { alpha: false })!;
 
   // the video keeps its own frame rate (each of its frames, at its own time) and a bitrate at least its own
-  let fps = FPS, bitrate = 12_000_000;
+  let fps = FPS, bitrate = pictureRate(null, length);
   const probe = await openInput(await loadFile(rush.fileKey));
   try {
     const track = await probe.getPrimaryVideoTrack();
     const st = track ? await track.computePacketStats(300) : null;
     if (st && Number.isFinite(st.averagePacketRate) && st.averagePacketRate > 5) fps = Math.min(120, st.averagePacketRate);
-    if (st && Number.isFinite(st.averageBitrate) && st.averageBitrate > 0) bitrate = Math.round(Math.min(16e6, Math.max(8e6, st.averageBitrate * 1.1)));
+    if (st && Number.isFinite(st.averageBitrate) && st.averageBitrate > 0) bitrate = pictureRate(st.averageBitrate, length);
   } finally {
     probe.dispose();
   }
@@ -149,7 +163,7 @@ export async function exportVideo(project: Project, onProgress: (p: ExportProgre
   lastExportFps = nominal;
   onProgress({ stage: "son", done: 0 });
   const sound = acodec ? await mixSound(project, signal) : null;
-  const audioSource = sound && acodec ? new mb.AudioBufferSource({ codec: acodec, bitrate: 192_000 }) : null;
+  const audioSource = sound && acodec ? new mb.AudioBufferSource({ codec: acodec, bitrate: (await soundRate()) ?? 128_000 }) : null;
   if (audioSource) output.addAudioTrack(audioSource);
   const abort = () => { void output.cancel(); };
   signal?.addEventListener("abort", abort);

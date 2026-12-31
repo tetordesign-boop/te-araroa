@@ -59,7 +59,7 @@ export function ReelView({ reel: r }: { reel: Reel }) {
           </>
         ) : s === "going" ? (
           <>
-            <p class="rv__going">{!g ? "En file d'attente" : g.waiting ? "Plus de réseau : je reprends dès qu'il revient" : g.done >= 1 ? "Vidéo envoyée, je programme" : `Envoi de la vidéo, ${Math.round(g.done * 100)} %`}</p>
+            <p class="rv__going">{!g ? "En file d'attente" : g.prep ? "Je prépare la vidéo" : g.waiting ? "Plus de réseau : je reprends dès qu'il revient" : g.done >= 1 ? "Vidéo envoyée, je programme" : `Envoi de la vidéo, ${Math.round(g.done * 100)} %`}</p>
             <div class="bar"><div class="bar__fill" style={{ transform: `scaleX(${Math.max(0.02, g?.done ?? 0)})` }} /></div>
             <p class="hint">Garde Rushs ouvert. Si tu le fermes, l'envoi reprend où il en était.</p>
             <button type="button" class="btn" onClick={() => halt(r.id)}>Arrêter</button>

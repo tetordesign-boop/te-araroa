@@ -360,3 +360,11 @@ describe("a file newer than the app", () => {
     expect(r.unknown).toBe(2);
   });
 });
+
+describe("the weight of an export", () => {
+  it("stays close to the source, and under what Instagram takes when it is long", async () => {
+    const { FILE_MAX, pictureRate } = await import("../src/render/export");
+    expect(pictureRate(15e6, 77)).toBe(16e6); expect(pictureRate(4e6, 60)).toBe(8e6); expect(pictureRate(null, 60)).toBe(12e6);
+    for (const s of [120, 162, 300, 420]) expect(((pictureRate(15e6, s) + 112_000) * s) / 8, `${s}s`).toBeLessThanOrEqual(FILE_MAX);
+  });
+});
