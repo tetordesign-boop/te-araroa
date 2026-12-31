@@ -435,6 +435,24 @@ const studioDuo = (id) => async (p) => {
   console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 200)).catch(() => "no result"));
 };
 
+// day 8's scenes on a made-up video: stills in this engine, and what they cost
+const studioJ8 = (id) => async (p) => {
+  const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname, ts = [0.9, 2.6, 7.75, 9.7, 12.7, 16.45, 19.7, 22.1, 24.65, 30.2, 34.45, 40.6, 42.2, 45.35, 48.2, 52.5, 54.45, 56.55], cols = 8;
+  p.on("dialog", (d) => void d.accept());
+  await p.evaluate((json) => { const real = window.fetch; window.fetch = (u, o) => (/\/packs\/[^/]+\.json/.test(String(u?.url ?? u)) ? Promise.resolve(new Response(json, { headers: { "content-type": "application/json" } })) : real(u, o)); }, readFileSync(fx("j8.json"), "utf8"));
+  await p.locator(".cta input[type=file]").setInputFiles(fx("rush-talk.mp4")); await p.waitForSelector(".finish .step", { timeout: 120000 }); await p.waitForSelector(".busy", { state: "detached", timeout: 120000 }).catch(() => {});
+  await p.getByRole("button", { name: "Récupérer de Claude" }).click(); await p.waitForTimeout(3500);
+  console.log(`  ${id} SAYS import: ${await p.locator(".toast").allInnerTexts().then((l) => l.join(" | ")).catch(() => "?")} / ${await p.locator(".stage__time").innerText().catch(() => "?")}`);
+  await p.evaluate(([n, cols]) => { const c = document.createElement("canvas"); c.width = cols * 300; c.height = Math.ceil(n / cols) * 533; window.__sheet = c; }, [ts.length, cols]);
+  for (const [i, t] of ts.entries()) {
+    await p.evaluate((t) => { const s = document.querySelector(".scrub"); s.value = String(t); s.dispatchEvent(new Event("input", { bubbles: true })); }, t); await p.waitForTimeout(i ? 1200 : 4000);
+    await p.evaluate(([i, cols]) => { const c = document.querySelector(".stage__canvas"), h = Math.min(533, (300 * c.height) / c.width); window.__sheet.getContext("2d").drawImage(c, (i % cols) * 300, Math.floor(i / cols) * 533, 300, h); }, [i, cols]);
+  }
+  writeFileSync(`${OUT}/${id}-scenes.jpg`, Buffer.from((await p.evaluate(() => window.__sheet.toDataURL("image/jpeg", 0.88))).split(",")[1], "base64")); console.log(`  ${id} SAYS stills done`);
+  await p.getByRole("button", { name: "Exporter la vidéo" }).click(); await p.locator(".sheet__card").getByText(/C'est prêt|L'export n'a pas marché/).first().waitFor({ timeout: 900000 });
+  console.log(`  ${id} SAYS export:`, await p.locator(".sheet__card").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 200)).catch(() => "no result"));
+};
+
 // the documentary cut (made-up video and matte): cut-out, 3D objects, breaking wall, preview and export
 const studioDoc = (id) => async (p) => {
   const fx = (f) => new URL(`./fixtures/${f}`, import.meta.url).pathname, logs = []; p.on("console", (m) => { if (/cut|studio|WebGL|THREE|shader/i.test(m.text())) logs.push(m.text().slice(0, 300)); });
@@ -630,6 +648,7 @@ const shots = JSON.parse(process.env.SHOTS_JSON || "null") ?? [
   // a rush where someone speaks and a B-roll: the derush (the words as the sound, B-roll over them)
   { id: "r-studio-faces", ctx: mobile(true), url: "studio/", plain: 1500, act: studioFaces("r-studio-faces") },
   { id: "r-studio-faces-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 1500, act: studioFaces("r-studio-faces-wk") },
+  { id: "j8-studio-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioJ8("j8-studio-wk") },
   { id: "r-studio-duo", ctx: mobile(true), url: "studio/", plain: 3000, act: studioDuo("r-studio-duo") },
   { id: "r-studio-publier-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioPublier("r-studio-publier-wk") },
   { id: "r-studio-fig-wk", engine: "webkit", ctx: mobile(true), url: "studio/", plain: 3000, act: studioFig("r-studio-fig-wk") },
@@ -925,7 +944,7 @@ for (const s of shots) {
   page.on("response", (r) => { if (r.status() >= 400) errs.push(`HTTP ${r.status()} ${short(r.url())}`); });
   page.on("requestfailed", (r) => { const f = r.failure()?.errorText || "failed"; if (!/ERR_ABORTED|cancelled|NS_BINDING_ABORTED/i.test(f)) errs.push(`FAILED ${f} ${short(r.url())}`); });
   // (a wedged engine must not eat the whole run: past this, the scene's context is closed and the run goes on)
-  const limit = s.id.startsWith("ss-fly") ? 1900 : s.id.startsWith("r-studio") ? 420 : s.engine === "webkit" ? 150 : 240;
+  const limit = s.id.startsWith("j8-") ? 1300 : s.id.startsWith("ss-fly") ? 1900 : s.id.startsWith("r-studio") ? 420 : s.engine === "webkit" ? 150 : 240;
   const dog = setTimeout(() => { errs.push(`watchdog: scene stopped after ${limit} s`); ctx.close().catch(() => {}); }, limit * 1000);
   const t0 = Date.now();
   let status = "ok";
