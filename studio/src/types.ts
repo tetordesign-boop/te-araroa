@@ -87,7 +87,9 @@ export type MotionKind = "chip" | "count" | "map" | "profile" | "link" | "pulse"
   | "camper" | "feux" | "batons" | "plante" | "balise" | "pipette" | "bazar" | "replay" | "sandfly"
   // day 7: an x-ray, swing bridges, vertigo, Eiffel towers, a fight, tomorrow's plan (render/motion7.ts)
   | "scan" | "radio" | "passerelle" | "ponts" | "vertige" | "eiffel" | "combat" | "plan"
-  | "palettes" | "compteur" | "biome" | "carnet" | "boussole" | "recharge" | "choix" | "equilibre" | "grandit" | "guirlande" | "etoiles";
+  | "palettes" | "compteur" | "biome" | "carnet" | "boussole" | "recharge" | "choix" | "equilibre" | "grandit" | "guirlande" | "etoiles"
+  | "redresse" | "colis" | "ami" | "planche" | "emballe" | "barre" | "fleurs" | "regards" | "metre" | "griffes" | "museau"
+  | "grains" | "sommeil" | "ferry" | "aura" | "paupieres" | "egaliseur" | "arrivee" | "sacs" | "avis";
 
 /** A word behind him (or in front), as wide as `fit` of the frame, its foot at `y`. With `to`, a number counting up. */
 export interface DocWord { s: string; t: number; y: number; x?: number; fit?: number; high?: number; tall?: number; until?: number; front?: boolean; tone?: "ink" | "light" | "tint"; from?: number; to?: number; len?: number }

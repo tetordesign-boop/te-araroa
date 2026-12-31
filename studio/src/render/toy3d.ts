@@ -5,6 +5,7 @@
 import * as T from "three";
 import { archivo, setFace as face } from "./faces";
 import { biome as makeBiome, compass as makeCompass, type Biome, type Compass, type Scene8 } from "./toys8";
+import { possum as makePossum, sacks as makeSacks, wrap as makeWrap, type Possum, type Sacks, type Scene9, type Wrap } from "./toys9";
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); }, out = (x: number, p = 3) => 1 - Math.pow(1 - clamp(x), p);
@@ -155,6 +156,15 @@ class Toys {
   compass(p: Compass, W: number, H: number) { this.show((this.needle ??= makeCompass(this.road.environment!)), p, W, H); }
   biome(p: Biome, W: number, H: number) { this.show((this.ground ??= makeBiome(this.road.environment!)), p, W, H); }
 
+  // days 2 and 3's (toys9.ts)
+  private beast?: Scene9<Possum>;
+  private lunch?: Scene9<Wrap>;
+  private food?: Scene9<Sacks>;
+  private see<P>(s: Scene9<P>, p: P, W: number, H: number) { this.size(W, H); if (s.cam instanceof T.PerspectiveCamera) s.cam.aspect = W / H; s.at(p); this.gl.render(s.scene, s.cam); this.check(); }
+  possum(p: Possum, W: number, H: number) { this.see((this.beast ??= makePossum(this.road.environment!)), p, W, H); }
+  wrap(p: Wrap, W: number, H: number) { this.see((this.lunch ??= makeWrap(this.road.environment!)), p, W, H); }
+  sacks(p: Sacks, W: number, H: number) { this.see((this.food ??= makeSacks(this.road.environment!)), p, W, H); }
+
   private size(W: number, H: number) { if (this.canvas.width !== W || this.canvas.height !== H) this.gl.setSize(W, H, false); this.cam.aspect = W / H; }
   private check() { if (this.failed) throw new Error(this.failed); }
 
@@ -195,3 +205,6 @@ export function towers(p: Stack, W: number, H: number) { const s = toys(); if (!
 /** the compass, the block of ground: their canvas, or null where there is no 3D */
 export function compass(p: Compass, W: number, H: number) { const s = toys(); if (!s) return null; try { s.compass(p, W, H); return s.canvas; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }
 export function biome(p: Biome, W: number, H: number) { const s = toys(); if (!s) return null; try { s.biome(p, W, H); return s.canvas; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }
+export function possum(p: Possum, W: number, H: number) { const s = toys(); if (!s) return null; try { s.possum(p, W, H); return s.canvas; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }
+export function wrap(p: Wrap, W: number, H: number) { const s = toys(); if (!s) return null; try { s.wrap(p, W, H); return s.canvas; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }
+export function sacks(p: Sacks, W: number, H: number) { const s = toys(); if (!s) return null; try { s.sacks(p, W, H); return s.canvas; } catch (e) { console.warn("toys", e); never = true; one = null; return null; } }

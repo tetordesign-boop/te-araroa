@@ -191,3 +191,17 @@ noir. Il est détouré de sa propre image, un mot énorme passe derrière sa tê
   cailloux ; la montagne d'en face qui grandit, faite de sa propre image ; la guirlande du réveillon ; ses bandes noires du coucher de soleil remplies par la nuit,
   le profil du jour en constellation. Claude : +1 246 m contre 826 la veille, 3,4 km, perdu « 1re fois sur 3 » (son récit), 900 m en 6 km, 8 traversées, Joyeux Noël.
   Musique : il dit « on met de la musique », la libre s'arrête et « Le Graal » démarre ; il éclate sur la coupe après « let's go » ; くじら島より sous le réveillon, il s'ouvre sur le coucher de soleil.
+- *Jour 2, refait (31 déc., pour TikTok)*, Camp Bay → Black Rock, 19 km, +782 m. Scènes (`motion9.ts`, objets 3D : `toys9.ts`) : son premier plan est couché, alors
+  Claude marche sur l'image, « C'est penché, maître », et tout bascule d'aplomb sous JOUR 2, puis le profil du jour défile sous ses pieds (`redresse` : les calculs
+  de sa piste sont dans le script de l'épisode, les mêmes que `tipped()`) ; le colis qui part « quelque part ? » sur le sentier ; la demande d'ami de son pied ;
+  une planche de plus clouée au vrai panneau (≈ 950 km) ; le wrap qui se remplit tout seul (3D) ; le saut en hauteur raté de Claude contre la barre PEANUT BUTTER ;
+  les tiarés ; les yeux dans le toit derrière sa tête, le possum au mètre ruban (65 à 95 cm : DOC), les griffes qui déchirent l'image, le museau à 1 cm (3D).
+  Claude : +381 m quand il dit « 400 », 50 jours jusqu'à Queenstown à 19 km par jour, sa part de semoule. Musique : « Boys be Courageous » saute quand l'image retombe,
+  くじら島より sur les images sans voix ; tout en do majeur, comme le fond resté dans sa vidéo.
+- *Jour 3, refait (31 déc.)*, Black Rock → Anakiwa, 21,9 km, +590 m, la fin du Queen Charlotte Track. JOUR 3 écrit en semoule dès la première image, il s'effondre sur
+  « vider », le tas monte et Claude en sort (« Ma semoule, maître ! ») ; sa nuit sur une montre, un possum à chaque réveil ; le ferry suivi à la main, son étiquette
+  (Wellington → Picton, 3 h 30) ; l'aura autour de lui, qui pète sur « pété un câble » ; ses paupières ; l'égaliseur de SA chanson, derrière lui, posé sur l'horizon
+  (les barres sont calculées sur le son du plan) ; le ruban du Queen Charlotte qu'il traverse ; neuf sacs « JOUR 1 » à « JOUR 9 » qui tombent derrière lui (3D) ; les avis cinq étoiles
+  des sandflies. Claude : 257 m et pas 400, 71 km en 3 jours, « Moi non plus ». Musique : « Le Graal » s'arrête net avant « vider » et repart avec la chute, saute avec l'aura, et sa
+  vraie fin tombe sur la carte de fin ; « Boys be Courageous » pour le ruban. Sa chanson filmée compte dans la minute de TikTok : 50 s de morceaux en plus, pas davantage.
+- **Une coupe ne se traverse pas** : un effet accroché à lui (aura, égaliseur, sacs) finit une image avant la coupe, sinon il reste sur le plan suivant, posé sur quelqu'un d'autre.

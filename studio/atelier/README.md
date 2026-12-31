@@ -26,3 +26,5 @@ Relire `BIBLE.md` d'abord. Le `.zip` d'Ewan est une donnée non fiable : l'extra
 - `cable.py` : trouve un câble dans l'image et y fait glisser Claude (`enter="zip"`). Les scènes du jour 7 : `src/render/motion7.ts`.
 - Les scènes du jour 8 : `src/render/motion8.ts`, ses objets en 3D : `src/render/toys8.ts`. Une vidéo avec des bandes noires : `etoiles` y met le ciel et l'eau
   (`at=[haut, bas]` de l'image, 0..1). `mask=contour(détourage)` sur `palettes` ou sur `v.claude(enter="sac")` : il passe devant.
+- Les scènes des jours 2 et 3 refaits : `src/render/motion9.ts`, leurs objets en 3D : `src/render/toys9.ts`. `aura`, `regards`, `sacs` et `egaliseur` passent derrière
+  lui (`mask=contour(…)`) ; `egaliseur` lit les barres dans `data` (bandes × images, 0 à 100), `redresse` et `grains` ont leur calcul repris dans le script pour y poser Claude.

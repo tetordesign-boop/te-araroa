@@ -324,6 +324,18 @@ describe("Claude in the video", () => {
     expect(e.motion?.map((m) => m.kind)).toEqual([...kinds, "bot"]); expect(e.motion?.find((m) => m.kind === "compteur")).toMatchObject({ from: 10, to: 10.6 }); expect(e.motion?.find((m) => m.kind === "palettes")?.mask).toHaveLength(1);
     expect(e.motion?.find((m) => m.kind === "bot")).toMatchObject({ enter: "sac", leave: "sac", mask: [[1, 2, 3, 4, 5, 6, 7, 8]] });
   });
+  it("keeps days 2 and 3's scenes, and Claude walking on a picture that lies on its side", async () => {
+    const { KINDS9 } = await import("../src/render/motion9");
+    const p = project(rush(1080, 1920, 40)), e = sanitizeFinish({ motion: [...KINDS9.map((kind, i) => ({ kind, start: i, end: i + 2, marks: [0.5, 1], text: "A|B", sub: "C|D", items: ["A|B|C|5"], km: 19, gain: 782, to: 95, data: [0, 50, 100], elev: [1, 2, 3], at: [0.4, 0.6], track: [540, 900, 1, 0], mask: [[1, 2, 3, 4, 5, 6, 7, 8]] })), { kind: "bot", start: 30, end: 34, enter: "pop", track: [318, 835, 1, 1.571, 318, 835, 1, 1.5], lines: [{ t: 0.4, fr: "C'est penché, maître.", tag: "CLAUDE, SON IA" }] }] }, p);
+    expect(e.motion?.map((m) => m.kind)).toEqual([...KINDS9, "bot"]); expect(e.motion?.[0]).toMatchObject({ km: 19, gain: 782, elev: [1, 2, 3], marks: [0.5, 1] }); expect(e.motion?.find((m) => m.kind === "aura")?.mask).toHaveLength(1);
+    expect(e.motion?.find((m) => m.kind === "bot")?.track).toEqual([318, 835, 1, 1.571, 318, 835, 1, 1.5]);
+  });
+  it("tips the picture over once: it starts on its side, lands upright, and settles", async () => {
+    const { tipped, heap } = await import("../src/render/motion9"), T0 = 1.78, T1 = 2.3, at = (t: number) => tipped(t, T0, T1);
+    expect(at(0)).toBe(0); expect(Math.abs(at(1.6))).toBeLessThan(0.03); expect(at(T1)).toBeCloseTo(1, 5); expect(at(6)).toBeCloseTo(1, 3);
+    for (let t = 0; t < 6; t += 1 / 60) { const v = at(t); expect(Number.isFinite(v)).toBe(true); expect(v).toBeGreaterThan(-0.05); expect(v).toBeLessThanOrEqual(1.0001); }
+    expect(heap(690)).toBeGreaterThan(heap(400)); expect(heap(690)).toBeGreaterThan(heap(1000));
+  });
   it("knows the receipt, the end card and Claude's introduction, whose line may break where he wants", () => {
     const p = project(rush(1080, 1920, 20)), e = sanitizeFinish({ motion: [{ kind: "ticket", start: 1, end: 5, text: "A|B", items: ["X|Y"], to: 300, sub: "AÏE|OUCH", marks: [0.2, 1, 2] }, { kind: "outro", start: 17, end: 20, text: "LIEN EN BIO|LINK IN BIO" }, { kind: "plante", start: 15, end: 16, text: "KM", to: 141.6, track: [540, 900, 1, 0, 541, 901, 1.01, 0], mask: [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], []] }, { kind: "sandfly", start: 16, end: 17, text: "2 à 3 mm" }, { kind: "coeurs", start: 10, end: 14, from: 5, to: 5, marks: [1, 2], data: [1, 0.5] }, { kind: "bot", start: 6, end: 9, lines: [{ t: 0.4, fr: "Son IA de poche.\nIl marche, je commente.", en: "Hi", name: true }] }] }, p);
     expect(e.motion?.map((m) => m.kind).sort()).toEqual(["bot", "coeurs", "outro", "plante", "sandfly", "ticket"]);

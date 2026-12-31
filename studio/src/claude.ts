@@ -17,6 +17,7 @@ import { KINDS5 } from "./render/motion5";
 import { KINDS6 } from "./render/motion6";
 import { KINDS7 } from "./render/motion7";
 import { KINDS8 } from "./render/motion8";
+import { KINDS9 } from "./render/motion9";
 
 const safeName = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "projet";
 
@@ -76,7 +77,7 @@ export async function makeFinishZip(project: Project, onProgress: (label: string
 }
 
 const KINDS: TextKind[] = ["hook", "caption", "label", "end"];
-const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta", ...KINDS3, ...KINDS4, ...KINDS5, ...KINDS6, ...KINDS7, ...KINDS8, "doc"];
+const MOTIONS: MotionKind[] = ["chip", "count", "map", "profile", "link", "pulse", "card", "tube", "title", "stat", "place", "route", "sticker", "impact", "cta", ...KINDS3, ...KINDS4, ...KINDS5, ...KINDS6, ...KINDS7, ...KINDS8, ...KINDS9, "doc"];
 const fin = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined);
 /** a line of [lng, lat] (at most 3000 points), or undefined */
 function pathOf(v: unknown): number[][] | undefined {

@@ -184,8 +184,8 @@ function appear(c: Ctx, VH: number, m: MotionLayer, t: number, len: number) {
   if (way === "peek" && m.edge !== undefined) { c.beginPath(); c.rect(0, 0, VW, m.edge * VH); c.clip(); }
   if (way === "sac") { c.save(); behind(c, m, t, VH); }
   const k = z * Math.max(0.001, s.k) * (held ? held[2] : 1);
-  c.translate(X + s.dx, Y + s.dy); c.rotate(m.tilt ?? 0); c.scale(k * (1 + s.sq * 0.6), k * (1 - s.sq)); c.translate(0, -FLOOR);
+  const lean = (m.tilt ?? 0) + (held ? held[3] : 0); c.translate(X + s.dx, Y + s.dy); c.rotate(lean); c.scale(k * (1 + s.sq * 0.6), k * (1 - s.sq)); c.translate(0, -FLOOR);
   drawBot(c, poseAt(acts, t, voice, (q) => { const p = spot(q); return [p.dx / z, p.dy / z]; }), t, { sign: m.text, bust: m.bust, shadow: way === "peek" || way === "sac" ? 0 : 1 });
   if (way === "sac") c.restore(); c.restore();
-  if (now) words(c, now, t - t0, dur, X + s.dx, Y + s.dy - (FLOOR + 9) * z, r, VH, m.bubble ?? 1, (m.beats ?? []).some((q) => q.act === "sign") ? 128 * z : 0);   // (his words go round the sign he holds)
+  if (now) words(c, now, t - t0, dur, X + s.dx + Math.sin(held ? held[3] : 0) * (FLOOR + 9) * z, Y + s.dy - Math.cos(held ? held[3] : 0) * (FLOOR + 9) * z, r, VH, m.bubble ?? 1, (m.beats ?? []).some((q) => q.act === "sign") ? 128 * z : 0);   // (his words go round the sign he holds)
 }

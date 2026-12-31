@@ -10,6 +10,7 @@ KIT = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/medi
 SONS = set(re.findall(r'^\s*"([a-z0-9-]+)":', KIT, re.M))
 FX = re.findall(r'"(\w+)"', re.search(r"export const FX[^=]*= \[(.*?)\]", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/render/mots.ts")).read())[1])
 # un bruit discret pour les mots qui jouent (nom, retard, dB)
+ACTS = re.findall(r'"(\w+)"', re.search(r"export const ACTS = \[(.*?)\]", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../src/render/bot.ts")).read(), re.S)[1])
 BRUITS = {"feu": ("whoosh-medium-soft", 0, -20), "glisse": ("swish-soft", .02, -17), "eau": ("props-splash", .05, -23), "lourd": ("impact-medium-soft", .17, -17), "casse": ("impact-medium-soft", .02, -18), "tombe": ("notification-failure-deflate", .4, -25), "brille": ("shimmer-short-soft", .15, -25), "froid": ("shimmer-short-soft", .1, -27), "compte": ("data-countup-short", 0, -22), "tampon": ("impact-medium-soft", .06, -18), "vite": ("whoosh-fast-soft", .08, -20)}
 # Claude parle familier, sans insultes (Ewan, 29 déc.) : un gros mot est rare (un par vidéo au plus) et toujours masqué
 GROS = r"\b(putain|merde|bordel|chi(?:er|ant|asse)|conn?(?:ard|asse|erie)?s?|cul|foutre|gueule|encul\w*|salop\w*|couilles?|bite|fuck\w*|shit\w*|damn|bitch|ass(?:hole)?|bloody)\b"
@@ -163,6 +164,7 @@ class Vlog:
     #      over=True : ses mots au-dessus de sa tête. enter="zip" : en tyrolienne, avec track=[x, y, 1, balancement]×30/s (sa poulie sur un
     #      câble de l'image) et data=[pente du câble] par image (jour 7, /tmp/j7/pistes.py : la ligne du câble trouvée image par image)
     def claude(self, a, b, x=.24, y=.67, size=1.0, enter="left", leave=None, acts=((0, "idle"),), say=(), bruit=True, aparte=False, **kw):
+        for q in acts: assert q[1] in ACTS, f"geste inconnu : {q[1]} (src/render/bot.ts)"  # (Rushs le compterait comme « pas connu » et réclamerait une mise à jour)
         L = []
         for t, fin, fr, en, *o in say:
             fr, k1 = masque(fr); en, _ = masque(en); self.gros += k1; o = dict(o[0]) if o else {}; h, db, sp = o.pop("humeur", 0), o.pop("db", None), o.get("speed", 1); need = parle.duree(fr, sp)
